@@ -104,6 +104,7 @@ async function fetchAndParse(url, label = 'source') {
   } catch (err) {
     console.log(`${label}: pdf.js failed (${err.message}); using the built-in extractor`)
   }
+  if (DRY_RUN) console.log(`--dry-run: ${label}: pdf.js gave ${text.length} chars, ${parseLTARows(text).length} rows. First lines:\n${text.split('\n').slice(0, 40).join('\n')}`)
   if (parseLTARows(text).length < 5) text = extractPdfText(buf)
   if (text.length < 500) throw new Error(`PDF text extraction too short (${text.length} chars)`)
   return text
@@ -123,7 +124,6 @@ async function main() {
       const parsed = parseLTARows(text)
       const month = registrationMonth(text)
       console.log(`${src.label}: ${text.length} chars, ${parsed.length} rows, covers ${month ?? 'unknown month'}`)
-      if (DRY_RUN && parsed.length < 5) console.log(`--dry-run: extracted text sample:\n${text.slice(0, 1500)}\n…\n${text.slice(Math.floor(text.length / 2), Math.floor(text.length / 2) + 1500)}`)
       if (parsed.length < 5) {
         errors.push(`${src.label}: parsed only ${parsed.length} rows`)
         continue
