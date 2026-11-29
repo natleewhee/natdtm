@@ -43,6 +43,8 @@ const CARS_JSON_PATH = path.join(__dirname, '..', 'public', 'data', 'cars.json')
 const LTA_STATS_URL = 'https://www.lta.gov.sg/content/dam/ltagov/who_we_are/statistics_and_publications/statistics/pdf/M032-Car_Cost_Update.pdf'
 const ONEMOTORING_BASE = 'https://onemotoring.lta.gov.sg/content/dam/onemotoring/Buying/Car_Cost_Update'
 const DRY_RUN = process.argv.includes('--dry-run')
+// --save-pdf DIR: keep each downloaded PDF (for debugging the parser).
+const SAVE_DIR = process.argv.includes('--save-pdf') ? process.argv[process.argv.indexOf('--save-pdf') + 1] : null
 
 function candidateSources() {
   return [
@@ -58,13 +60,14 @@ function registrationMonth(text) {
   return m ? `${m[1]} ${m[2]}` : null
 }
 
-async function fetchAndParse(url) {
+async function fetchAndParse(url, label = 'source') {
   const res = await fetch(url, {
     headers: { Accept: 'application/pdf,*/*' },
     signal: AbortSignal.timeout(30000),
   })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const buf = await res.arrayBuffer()
+  if (SAVE_DIR) await writeFile(path.join(SAVE_DIR, `${label.replace(/\W+/g, '_')}.pdf`), Buffer.from(buf))
   const text = extractPdfText(buf)
   if (text.length < 500) throw new Error(`PDF text extraction too short (${text.length} chars)`)
   return text
@@ -80,7 +83,7 @@ async function main() {
   const errors = []
   for (const src of candidateSources()) {
     try {
-      const text = await fetchAndParse(src.url)
+      const text = await fetchAndParse(src.url, src.label)
       const parsed = parseLTARows(text)
       const month = registrationMonth(text)
       console.log(`${src.label}: ${text.length} chars, ${parsed.length} rows, covers ${month ?? 'unknown month'}`)

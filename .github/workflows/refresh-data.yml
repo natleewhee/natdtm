@@ -53,8 +53,17 @@ jobs:
       - name: Dry run (fetch + parse only)
         if: inputs.dry_run
         run: |
-          node scripts/refresh-cars.mjs --dry-run || echo "::warning::car-price dry run failed"
+          mkdir -p lta-pdf
+          node scripts/refresh-cars.mjs --dry-run --save-pdf lta-pdf || echo "::warning::car-price dry run failed"
           node scripts/refresh-coe-history.mjs --dry-run || echo "::warning::COE dry run failed"
+
+      - name: Keep the downloaded LTA PDF for parser debugging
+        if: inputs.dry_run
+        uses: actions/upload-artifact@v4
+        with:
+          name: lta-car-cost-pdf
+          path: lta-pdf/
+          retention-days: 7
 
       # continue-on-error: a car-price parse failure must not skip the COE
       # refresh below. Before this, every weekly run from late July 2026
