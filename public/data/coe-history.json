@@ -1,7 +1,7 @@
 {
   "_meta": {
-    "note": "COE bidding history, Cat A and Cat B premiums. LTA DataMall's COEResult endpoint only ever returns the current + previous bidding exercise — there is no historical range endpoint — so this file has no way to be backfilled with past data. It accumulates going forward, one entry per bidding exercise, via scripts/refresh-coe-history.mjs run on a schedule (see .github/workflows/refresh-data.yml). Backfilled from a user-provided LTA export (2010-01 to 2026-07) on 2026-07-19; continues to build forward via the scheduled refresh script from there.",
-    "updated": "2026-07-19"
+    "note": "COE bidding history, Cat A and Cat B premiums. LTA DataMall's COEResult endpoint only ever returns the current + previous bidding exercise \u2014 there is no historical range endpoint \u2014 so this file has no way to be backfilled with past data. It accumulates going forward, one entry per bidding exercise, via scripts/refresh-coe-history.mjs run on a schedule (see .github/workflows/refresh-data.yml). Backfilled from a user-provided LTA export (2010-01 to 2026-07) on 2026-07-19; continues to build forward via the scheduled refresh script from there. Jul 2026 2nd to Nov 2026 2nd added on 2026-11-30 from data.gov.sg's LTA COE dataset (Aug-Nov) and LTA results as reported by motorist.sg (Jul 2nd; successful bids not published there, so set equal to quota, as both categories were oversubscribed).",
+    "updated": "2026-11-30"
   },
   "history": [
     {
@@ -5868,6 +5868,141 @@
         "bids": 863
       },
       "recordedAt": "2026-07-19T09:22:53.103Z"
+    },
+    {
+      "month": "2026-07",
+      "biddingNo": 2,
+      "catA": {
+        "premium": 126000,
+        "quota": 1245,
+        "bids": 1245
+      },
+      "catB": {
+        "premium": 129890,
+        "quota": 871,
+        "bids": 871
+      },
+      "recordedAt": "2026-11-29T18:00:00.000Z"
+    },
+    {
+      "month": "2026-08",
+      "biddingNo": 1,
+      "catA": {
+        "premium": 123890,
+        "quota": 1226,
+        "bids": 1220
+      },
+      "catB": {
+        "premium": 129910,
+        "quota": 926,
+        "bids": 913
+      },
+      "recordedAt": "2026-11-29T18:00:00.000Z"
+    },
+    {
+      "month": "2026-08",
+      "biddingNo": 2,
+      "catA": {
+        "premium": 128501,
+        "quota": 1197,
+        "bids": 1193
+      },
+      "catB": {
+        "premium": 131001,
+        "quota": 936,
+        "bids": 930
+      },
+      "recordedAt": "2026-11-29T18:00:00.000Z"
+    },
+    {
+      "month": "2026-09",
+      "biddingNo": 1,
+      "catA": {
+        "premium": 133009,
+        "quota": 1195,
+        "bids": 1152
+      },
+      "catB": {
+        "premium": 135001,
+        "quota": 934,
+        "bids": 910
+      },
+      "recordedAt": "2026-11-29T18:00:00.000Z"
+    },
+    {
+      "month": "2026-09",
+      "biddingNo": 2,
+      "catA": {
+        "premium": 131890,
+        "quota": 1193,
+        "bids": 1191
+      },
+      "catB": {
+        "premium": 133000,
+        "quota": 927,
+        "bids": 925
+      },
+      "recordedAt": "2026-11-29T18:00:00.000Z"
+    },
+    {
+      "month": "2026-10",
+      "biddingNo": 1,
+      "catA": {
+        "premium": 130001,
+        "quota": 1232,
+        "bids": 1232
+      },
+      "catB": {
+        "premium": 130100,
+        "quota": 945,
+        "bids": 938
+      },
+      "recordedAt": "2026-11-29T18:00:00.000Z"
+    },
+    {
+      "month": "2026-10",
+      "biddingNo": 2,
+      "catA": {
+        "premium": 132004,
+        "quota": 1191,
+        "bids": 1187
+      },
+      "catB": {
+        "premium": 131901,
+        "quota": 923,
+        "bids": 923
+      },
+      "recordedAt": "2026-11-29T18:00:00.000Z"
+    },
+    {
+      "month": "2026-11",
+      "biddingNo": 1,
+      "catA": {
+        "premium": 139001,
+        "quota": 1189,
+        "bids": 1189
+      },
+      "catB": {
+        "premium": 132334,
+        "quota": 959,
+        "bids": 959
+      },
+      "recordedAt": "2026-11-29T18:00:00.000Z"
+    },
+    {
+      "month": "2026-11",
+      "biddingNo": 2,
+      "catA": {
+        "premium": 130100,
+        "quota": 1193,
+        "bids": 1130
+      },
+      "catB": {
+        "premium": 125600,
+        "quota": 951,
+        "bids": 951
+      },
+      "recordedAt": "2026-11-29T18:00:00.000Z"
     }
   ]
 }

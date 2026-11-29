@@ -18,9 +18,9 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import { carToDbRow } from '../src/lib/drive/carCatalog.js'
-import { entryToDbRow } from '../src/lib/drive/coe-history.js'
-import { getSupabaseWriteClient } from '../src/lib/shared/supabase.js'
+import { carToDbRow } from '../src/lib/drive/carCatalog.ts'
+import { entryToDbRow } from '../src/lib/drive/coe-history.ts'
+import { getSupabaseWriteClient } from '../src/lib/shared/supabase.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 

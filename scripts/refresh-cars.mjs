@@ -19,62 +19,86 @@
 // it isn't. Skipped (not failed) when Supabase env vars are absent, same
 // as scripts/refresh-coe-history.mjs's own COE-history write.
 //
-// Usage: node scripts/refresh-cars.mjs
+// Usage: node scripts/refresh-cars.mjs [--dry-run]
 
 import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import {
   getPdfNumbers, extractPdfText, parseLTARows, buildPriceMaps, isLowCoverage, MIN_COVERAGE,
-} from '../src/lib/drive/lta-parse.js'
-import { omvToLtv } from '../src/lib/drive/calc.js'
-import { carToDbRow } from '../src/lib/drive/carCatalog.js'
-import { getSupabaseWriteClient } from '../src/lib/shared/supabase.js'
+} from '../src/lib/drive/lta-parse.ts'
+import { omvToLtv } from '../src/lib/drive/calc.ts'
+import { carToDbRow } from '../src/lib/drive/carCatalog.ts'
+import { getSupabaseWriteClient } from '../src/lib/shared/supabase.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CARS_JSON_PATH = path.join(__dirname, '..', 'public', 'data', 'cars.json')
-const LTA_BASE = 'https://onemotoring.lta.gov.sg/content/dam/onemotoring/Buying/Car_Cost_Update'
+// LTA publishes the Car Cost Update as statistics table "M032" and
+// overwrites that one file each month — the number is a table ID, not a
+// month counter. The live copy is on www.lta.gov.sg; the older OneMotoring
+// path still serves a stale copy (Nov 2025 COE), which is what this script
+// kept reading — and failing to parse — every week from late July to
+// November 2026. Tried in order; the OneMotoring month-guess candidates
+// stay as a last resort in case LTA moves the file back.
+const LTA_STATS_URL = 'https://www.lta.gov.sg/content/dam/ltagov/who_we_are/statistics_and_publications/statistics/pdf/M032-Car_Cost_Update.pdf'
+const ONEMOTORING_BASE = 'https://onemotoring.lta.gov.sg/content/dam/onemotoring/Buying/Car_Cost_Update'
+const DRY_RUN = process.argv.includes('--dry-run')
 
-async function fetchAndParse(pdfNum) {
-  const url = `${LTA_BASE}/${pdfNum}-Car_Cost_Update.pdf`
+function candidateSources() {
+  return [
+    { label: 'lta.gov.sg M032', url: LTA_STATS_URL },
+    ...getPdfNumbers().map((n) => ({ label: `OneMotoring ${n}`, url: `${ONEMOTORING_BASE}/${n}-Car_Cost_Update.pdf` })),
+  ]
+}
+
+// "Cost (S$) For Cars Registered in Jul 2026" — the month the PDF covers.
+// Logged and stored in _meta so a stale source is visible, not silent.
+function registrationMonth(text) {
+  const m = text.match(/Cars Registered in\s+([A-Z][a-z]{2,8})\s+(20\d\d)/)
+  return m ? `${m[1]} ${m[2]}` : null
+}
+
+async function fetchAndParse(url) {
   const res = await fetch(url, {
     headers: { Accept: 'application/pdf,*/*' },
     signal: AbortSignal.timeout(30000),
   })
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${pdfNum}`)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const buf = await res.arrayBuffer()
   const text = extractPdfText(buf)
-  if (text.length < 500) throw new Error(`PDF text extraction too short for ${pdfNum}`)
+  if (text.length < 500) throw new Error(`PDF text extraction too short (${text.length} chars)`)
   return text
 }
 
 async function main() {
-  // LTA doesn't publish on a strict monthly cadence — getPdfNumbers()
-  // returns several months of candidates, newest first, so a normal
-  // publishing delay doesn't 404 every attempt.
-  const candidates = getPdfNumbers()
-
-  let pdfText = ''
+  // Take the first source that both downloads AND parses into enough
+  // rows — a reachable-but-unparseable stale copy must not stop the
+  // search the way it did before (it returned 0 rows and aborted).
+  let rows = []
   let pdfUsed = ''
+  let regMonth = null
   const errors = []
-  for (const pdfNum of candidates) {
+  for (const src of candidateSources()) {
     try {
-      pdfText = await fetchAndParse(pdfNum)
-      pdfUsed = pdfNum
+      const text = await fetchAndParse(src.url)
+      const parsed = parseLTARows(text)
+      const month = registrationMonth(text)
+      console.log(`${src.label}: ${text.length} chars, ${parsed.length} rows, covers ${month ?? 'unknown month'}`)
+      if (parsed.length < 5) {
+        errors.push(`${src.label}: parsed only ${parsed.length} rows`)
+        continue
+      }
+      rows = parsed
+      pdfUsed = src.label
+      regMonth = month
       break
     } catch (err) {
-      errors.push(`${pdfNum}: ${err.message}`)
+      errors.push(`${src.label}: ${err.message}`)
     }
   }
 
-  if (!pdfText) {
-    console.error('Could not fetch any LTA PDF:\n' + errors.join('\n'))
-    process.exit(1)
-  }
-
-  const rows = parseLTARows(pdfText)
-  if (rows.length < 5) {
-    console.error(`Parsed only ${rows.length} rows from ${pdfUsed} — parser likely needs an update. Aborting without writing.`)
+  if (rows.length === 0) {
+    console.error('No LTA Car Cost Update source gave usable rows — parser likely needs an update. Aborting without writing.\n' + errors.join('\n'))
     process.exit(1)
   }
 
@@ -84,15 +108,22 @@ async function main() {
   // its own — a hand-rolled version that skips the delete leaves the
   // PREVIOUS (more expensive) trim's OMV attached to the new cheapest
   // price, which is how cars.json ended up with loanCap/coe fields that
-  // disagreed with their own omv (see omvToLtv's comment in calc.js).
+  // disagreed with their own omv (see omvToLtv's comment in calc.ts).
   const { priceMap, omvMap, vesMap } = buildPriceMaps(rows)
 
   const matchedCars = Object.keys(priceMap).length
   console.log(`Parsed ${pdfUsed}: ${rows.length} rows, matched ${matchedCars} cars (${((matchedCars / rows.length) * 100).toFixed(0)}% coverage).`)
 
   if (isLowCoverage(matchedCars)) {
-    console.error(`Matched only ${matchedCars} cars — below the ${MIN_COVERAGE}-car sanity threshold. This usually means MATCH_TERMS in src/lib/lta-parse.js needs updating for new model names. Aborting without writing cars.json.`)
+    console.error(`Matched only ${matchedCars} cars — below the ${MIN_COVERAGE}-car sanity threshold. This usually means MATCH_TERMS in src/lib/drive/lta-parse.ts needs updating for new model names. Aborting without writing cars.json.`)
     process.exit(1)
+  }
+
+  if (DRY_RUN) {
+    console.log('--dry-run: sample matches (id: price / omv / ves):')
+    for (const id of Object.keys(priceMap).slice(0, 25)) console.log(`  ${id}: ${priceMap[id]} / ${omvMap[id] ?? '-'} / ${vesMap[id] ?? '-'}`)
+    console.log('--dry-run: not writing cars.json or Supabase.')
+    return
   }
 
   const raw = await readFile(CARS_JSON_PATH, 'utf-8')
@@ -133,7 +164,7 @@ async function main() {
     ...data._meta,
     updated: new Date().toISOString().slice(0, 10),
     count: data.cars.length,
-    note: `${data._meta?.note?.split(' Prices updated from')[0] ?? ''} Prices updated from LTA ${pdfUsed} where available.`.trim(),
+    note: `${data._meta?.note?.split(' Prices updated from')[0] ?? ''} Prices updated from LTA ${pdfUsed}${regMonth ? ` (cars registered in ${regMonth})` : ''} where available.`.trim(),
   }
 
   await writeFile(CARS_JSON_PATH, JSON.stringify(data, null, 2) + '\n', 'utf-8')
@@ -147,7 +178,7 @@ async function main() {
   const { error } = await supabase.from('cars').upsert(data.cars.map(carToDbRow), { onConflict: 'id' })
   if (error) {
     // Non-fatal: the JSON file above is already written and is the real
-    // source of truth. A failed mirror write means car-catalog/route.js
+    // source of truth. A failed mirror write means car-catalog/route.ts
     // falls back to that JSON (or a stale Supabase row) until the next run.
     console.error(`Supabase upsert failed (JSON file was still written successfully): ${error.message}`)
     return
