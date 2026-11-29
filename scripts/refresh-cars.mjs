@@ -67,6 +67,11 @@ async function fetchAndParse(url, label = 'source') {
   })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const buf = await res.arrayBuffer()
+  if (DRY_RUN) {
+    const raw = Buffer.from(buf).toString('latin1')
+    const count = (re) => (raw.match(re) || []).length
+    console.log(`--dry-run: ${label}: ${buf.byteLength} bytes, header ${raw.slice(0, 8)}, FlateDecode ${count(/FlateDecode/g)}, ObjStm ${count(/\/ObjStm/g)}, ToUnicode ${count(/\/ToUnicode/g)}, Type0 ${count(/\/Type0/g)}, Identity-H ${count(/Identity-H/g)}`)
+  }
   if (SAVE_DIR) await writeFile(path.join(SAVE_DIR, `${label.replace(/\W+/g, '_')}.pdf`), Buffer.from(buf))
   const text = extractPdfText(buf)
   if (text.length < 500) throw new Error(`PDF text extraction too short (${text.length} chars)`)
@@ -87,6 +92,7 @@ async function main() {
       const parsed = parseLTARows(text)
       const month = registrationMonth(text)
       console.log(`${src.label}: ${text.length} chars, ${parsed.length} rows, covers ${month ?? 'unknown month'}`)
+      if (DRY_RUN && parsed.length < 5) console.log(`--dry-run: extracted text sample:\n${text.slice(0, 1500)}\n…\n${text.slice(20000, 21500)}`)
       if (parsed.length < 5) {
         errors.push(`${src.label}: parsed only ${parsed.length} rows`)
         continue
