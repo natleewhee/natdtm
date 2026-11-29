@@ -245,3 +245,19 @@ test('Oct 2026 layout: a row with no distributor quote (four dashes) is skipped'
   const text = '1 ALFA ROMEO JUNIOR ELETTRICA A 100 E 57 A 36000 11000 42000 -22500 -7500 350 130001 60000 190000 - - - -'
   assert.equal(parseLTARows(text).length, 0)
 })
+
+// Each of these LTA names used to land on a different car's catalog id
+// (Oct 2026 dry run): a cheaper sibling won the "cheapest trim" pick.
+test('matchToId: sibling models no longer borrow another car id', () => {
+  assert.equal(matchToId('honda step wgn 2.0 e:hev spada'), null)
+  assert.equal(matchToId('honda zr-v 2.0 e:hev'), 'zrv')
+  assert.equal(matchToId('kia ev5 earth long range'), null)
+  assert.equal(matchToId('subaru solterra xt'), null)
+  assert.equal(matchToId('toyota lexus lm350h luxury'), null)
+  assert.equal(matchToId('nissan kicks premium plus 1.2l e-power'), null)
+  assert.equal(matchToId('byd seal 6 premium'), null)
+  assert.equal(matchToId('byd sealion 8 dynamic dm-i'), null)
+  assert.equal(matchToId('byd seal premium'), 'bydseal')
+  assert.equal(matchToId('byd denza d9 elite'), null)
+  assert.equal(matchToId('volvo es90 plus'), null)
+})

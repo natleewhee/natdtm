@@ -44,6 +44,9 @@ const CARS_JSON_PATH = path.join(__dirname, '..', 'public', 'data', 'cars.json')
 const LTA_STATS_URL = 'https://www.lta.gov.sg/content/dam/ltagov/who_we_are/statistics_and_publications/statistics/pdf/M032-Car_Cost_Update.pdf'
 const ONEMOTORING_BASE = 'https://onemotoring.lta.gov.sg/content/dam/onemotoring/Buying/Car_Cost_Update'
 const DRY_RUN = process.argv.includes('--dry-run')
+// --rows FILE: skip the download and use rows saved by a --dry-run
+// (its DRYRUN_ROWS line), e.g. where LTA's site isn't reachable.
+const ROWS_FILE = process.argv.includes('--rows') ? process.argv[process.argv.indexOf('--rows') + 1] : null
 // --save-pdf DIR: keep each downloaded PDF (for debugging the parser).
 const SAVE_DIR = process.argv.includes('--save-pdf') ? process.argv[process.argv.indexOf('--save-pdf') + 1] : null
 
@@ -120,7 +123,13 @@ async function main() {
   let pdfUsed = ''
   let regMonth = null
   const errors = []
-  for (const src of candidateSources()) {
+  if (ROWS_FILE) {
+    const saved = JSON.parse(await readFile(ROWS_FILE, 'utf-8'))
+    rows = saved.rows
+    pdfUsed = saved.source
+    regMonth = saved.regMonth
+  }
+  for (const src of ROWS_FILE ? [] : candidateSources()) {
     try {
       const text = await fetchAndParse(src.url, src.label)
       const parsed = parseLTARows(text)
@@ -167,7 +176,7 @@ async function main() {
     console.log(`--dry-run: every parsed row (id <- name = price / omv):\n  ${rows.map((r) => `${matchToId(r.name) ?? '-'} <- ${r.name} = ${r.sellingPrice} / ${r.omv}`).join('\n  ')}`)
     const unmatched = rows.filter((r) => !matchToId(r.name)).map((r) => `${r.name} = ${r.sellingPrice}`)
     console.log(`--dry-run: ${unmatched.length} unmatched LTA rows:\n  ${unmatched.join('\n  ')}`)
-    console.log(`DRYRUN_MAPS ${JSON.stringify({ source: pdfUsed, regMonth, priceMap, omvMap, vesMap })}`)
+    console.log(`DRYRUN_ROWS ${JSON.stringify({ source: pdfUsed, regMonth, rows })}`)
     console.log('--dry-run: not writing cars.json or Supabase.')
     return
   }
