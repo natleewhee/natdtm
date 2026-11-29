@@ -340,6 +340,11 @@ export function parseLTARows(text: string): Array<{name: string, sellingPrice: n
     // Skip header/note lines that match row numbers coincidentally
     if (content.match(/^(Cost|Difference|VES|Regn|COE|Total|Selling|Make|SN\s)/i)) continue
 
+    // From the Oct 2026 layout on, a model with no distributor quote ends in
+    // four dashes (columns 19-22). Without this skip, the fallback below
+    // would take the government-cost total as if it were a selling price.
+    if (/(?:\s-){4}\s*$/.test(' ' + content)) continue
+
     // Extract numbers from the content
     // LTA prices are formatted without commas in the extracted text
     const numTokens = content.match(/-?\d{3,7}/g)
@@ -395,7 +400,12 @@ export function parseLTARows(text: string): Array<{name: string, sellingPrice: n
       // "SEALION 7", "MAZDA 2"). Without this distinction the name gets
       // truncated before the trim number, and matchToId() — whose terms often
       // include that digit — fails to match the car at all.
-      if (/^\d{2,}/.test(tokens[i]) && nameTokens.length > 0) break
+      //
+      // Only a pure 4+ digit token (engine cc) ends the name here: BMW and
+      // AVATR model numbers ("116", "318I", "07") are 2-3 digits and belong
+      // to the name. Everything numeric after the name is caught by the COE
+      // category check above, which comes first in the current layout.
+      if (/^\d{4,}$/.test(tokens[i]) && nameTokens.length > 0) break
       if (/^[A-Z]/.test(tokens[i]) || tokens[i].match(/^[A-Z0-9\.\-\#\:\/\(\)]+$/)) {
         nameTokens.push(tokens[i])
       }

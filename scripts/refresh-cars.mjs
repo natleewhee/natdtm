@@ -82,7 +82,9 @@ async function pdfjsText(bytes) {
       lines.push(rows.get(y).sort((a, b) => a.x - b.x).map((r) => r.s).join(' '))
     }
   }
-  return lines.join('\n')
+  // LTA prints thousands separators ("36,233"); parseLTARows reads bare
+  // digits, so strip the commas inside numbers.
+  return lines.join('\n').replace(/(\d),(?=\d{3}\b)/g, '$1')
 }
 
 async function fetchAndParse(url, label = 'source') {
@@ -104,7 +106,7 @@ async function fetchAndParse(url, label = 'source') {
   } catch (err) {
     console.log(`${label}: pdf.js failed (${err.message}); using the built-in extractor`)
   }
-  if (DRY_RUN) console.log(`--dry-run: ${label}: pdf.js gave ${text.length} chars, ${parseLTARows(text).length} rows. First lines:\n${text.split('\n').slice(0, 40).join('\n')}`)
+  if (DRY_RUN) console.log(`--dry-run: ${label}: pdf.js gave ${text.length} chars, ${parseLTARows(text).length} rows. First lines:\n${text.split('\n').slice(20, 26).join('\n')}`)
   if (parseLTARows(text).length < 5) text = extractPdfText(buf)
   if (text.length < 500) throw new Error(`PDF text extraction too short (${text.length} chars)`)
   return text
