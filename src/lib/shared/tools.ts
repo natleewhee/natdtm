@@ -24,6 +24,8 @@
 export type Tool = {
   id: string
   name: string
+  /** The decision this tool answers, in the visitor's words (home page cards). */
+  question: string
   label: string
   eyebrow: string
   route: string
@@ -39,6 +41,7 @@ export const TOOLS = [
   {
     id: 'insure',
     name: 'InsureCheck',
+    question: 'Am I covered enough?',
     label: 'Insure',
     eyebrow: 'Insure',
     route: '/insure',
@@ -50,6 +53,7 @@ export const TOOLS = [
   {
     id: 'drive',
     name: 'DriveReady',
+    question: 'Can I afford this car?',
     label: 'Drive',
     eyebrow: 'Drive',
     route: '/drive',
@@ -64,6 +68,7 @@ export const TOOLS = [
   {
     id: 'etf',
     name: 'WhatETF',
+    question: 'Which funds should I buy?',
     label: 'Invest',
     eyebrow: 'Invest',
     route: '/etf',
@@ -81,6 +86,7 @@ export const TOOLS = [
   {
     id: 'house',
     name: 'HouseMuch',
+    question: 'What do I actually make if I sell?',
     label: 'House',
     eyebrow: 'House',
     route: '/house',
@@ -92,6 +98,7 @@ export const TOOLS = [
   {
     id: 'retire',
     name: 'RetireWell',
+    question: 'Will I have enough to retire?',
     label: 'Retire',
     eyebrow: 'Retire',
     route: '/retire',
@@ -103,6 +110,7 @@ export const TOOLS = [
   {
     id: 'tax',
     name: 'TaxWise',
+    question: 'What is each tax relief really worth?',
     label: 'Tax',
     eyebrow: 'Tax',
     route: '/tax',
@@ -114,6 +122,7 @@ export const TOOLS = [
   {
     id: 'ledger',
     name: 'MyLedger',
+    question: 'What if I sell, buy or upgrade?',
     label: 'MyLedger',
     eyebrow: 'Everything',
     route: '/ledger',
