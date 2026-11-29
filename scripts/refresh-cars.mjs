@@ -25,7 +25,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import {
-  getPdfNumbers, extractPdfText, parseLTARows, buildPriceMaps, isLowCoverage, MIN_COVERAGE,
+  getPdfNumbers, extractPdfText, parseLTARows, buildPriceMaps, matchToId, isLowCoverage, MIN_COVERAGE,
 } from '../src/lib/drive/lta-parse.ts'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { omvToLtv } from '../src/lib/drive/calc.ts'
@@ -164,6 +164,9 @@ async function main() {
   if (DRY_RUN) {
     console.log('--dry-run: sample matches (id: price / omv / ves):')
     for (const id of Object.keys(priceMap).slice(0, 25)) console.log(`  ${id}: ${priceMap[id]} / ${omvMap[id] ?? '-'} / ${vesMap[id] ?? '-'}`)
+    const unmatched = rows.filter((r) => !matchToId(r.name)).map((r) => `${r.name} = ${r.sellingPrice}`)
+    console.log(`--dry-run: ${unmatched.length} unmatched LTA rows:\n  ${unmatched.join('\n  ')}`)
+    console.log(`DRYRUN_MAPS ${JSON.stringify({ source: pdfUsed, regMonth, priceMap, omvMap, vesMap })}`)
     console.log('--dry-run: not writing cars.json or Supabase.')
     return
   }
