@@ -9,11 +9,16 @@ async function fillStep(page, fields) {
   }
 }
 
-test('a new visitor sees the setup card and the tools, not empty tiles', async ({ page }) => {
+test('a new visitor sees the pitch, a labelled sample and one card per decision', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'See your whole picture in one place' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Your whole Singapore money picture/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Set up my numbers/ })).toHaveAttribute('href', '/start')
+  const sample = page.getByRole('group', { name: "What you'll see" })
+  await expect(sample).toContainText('Sample household')
+  await expect(sample).toContainText('Net worth')
+  await expect(page.getByRole('heading', { name: 'Or start with one decision' })).toBeVisible()
   await expect(page.locator('a.home-tool-card')).toHaveCount(7)
+  await expect(page.locator('a.home-tool-card[href="/insure"]')).toContainText('Am I covered enough?')
   await expect(page.getByRole('heading', { name: /^Your money/ })).toHaveCount(0)
 })
 
@@ -35,12 +40,17 @@ test('onboarding fills the dashboard and pre-fills the tools', async ({ page }) 
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('heading', { name: /^Your money/ })).toBeVisible()
   const tiles = page.locator('.dash-tiles')
-  // 350k home equity + 40k invested
-  await expect(tiles.getByRole('link', { name: /Net worth\s*S\$390,000/ })).toBeVisible()
+  // Net worth leads the page: 350k home equity + 40k invested
+  await expect(page.locator('.dash-hero').getByRole('link', { name: /Net worth\s*S\$390,000/ })).toBeVisible()
   await expect(tiles.getByRole('link', { name: /Debt servicing \(TDSR\)\s*17\.5%/ })).toBeVisible()
   await expect(tiles.getByRole('link', { name: /Income tax this year/ })).toContainText('S$')
   // Insights: TDSR headroom, SRS per S$1,000, living costs not counted.
-  await expect(page.getByLabel('What your numbers say').locator('.dash-insight')).toHaveCount(3)
+  // The top one is the hero's next step; the other two sit below.
+  await expect(page.getByRole('group', { name: 'Your next step' })).toBeVisible()
+  await expect(page.getByLabel('What your numbers say').locator('.dash-insight')).toHaveCount(2)
+  // Returning visitors get the compact calculator list.
+  await expect(page.getByRole('heading', { name: 'All calculators' })).toBeVisible()
+  await expect(page.locator('a.home-tool-card')).toHaveCount(7)
   await expect(page.getByText(/S\$3,000\/mo of TDSR room left/)).toBeVisible()
 
   await page.goto('/tax')
@@ -131,7 +141,7 @@ test('privacy mode masks every figure on the dashboard and is remembered', async
   // No amount, rate or score digit is left in the tiles or insights.
   // Public rules (the 55% TDSR limit, the S$15,300 SRS cap, "per S$1,000")
   // stay readable; nothing of the user's own is left.
-  const raw = (await dash.locator('.dash-tiles, .dash-insights').allInnerTexts()).join(' ')
+  const raw = (await dash.locator('.dash-hero, .dash-tiles, .dash-insights').allInnerTexts()).join(' ')
   const text = raw.replace(/55%|S\$15,300|S\$1,000(?![\d,])/g, '')
   expect(text).not.toMatch(/S\$\s?\d/)
   expect(text).not.toMatch(/\d+(\.\d+)?%/)

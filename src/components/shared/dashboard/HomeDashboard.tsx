@@ -1,7 +1,10 @@
 'use client'
 
 // src/components/shared/dashboard/HomeDashboard.tsx
-// The "Your money" block on the home page (super-app plan U8).
+// The home page's main feature: the "Your money" snapshot (super-app
+// plan U8). A new visitor gets the pitch plus a preview built from a
+// sample household; a returning one gets their net worth, one next step,
+// and the rest of their numbers underneath.
 //
 // The store lives in localStorage, so the server cannot know whether this
 // visitor has numbers. Server render (and the first client render, for
@@ -17,6 +20,7 @@ import { summarise, formatTile } from '@/lib/ledger/summary'
 import { buildInsights } from '@/lib/shared/insights'
 import { getTool } from '@/lib/shared/tools'
 import { needsBackup } from '@/lib/shared/transfer'
+import { sampleNumbers } from '@/lib/shared/sampleHousehold'
 import { maskFigures, readPrivacy, setPrivacy, subscribeToPrivacy } from '@/lib/shared/privacy'
 import ToolIcon from '@/components/shared/ToolIcon'
 
@@ -74,17 +78,66 @@ function EyeGlyph({ off }: { off?: any; }) {
   )
 }
 
-export default function HomeDashboard() {
+/** Which home page this visitor gets: null while the store is unknown (server render, hydration). */
+export function useHomeView() {
   const snapshot = useSyncExternalStore(subscribeToNumbers, readStoreSnapshot, getServerSnapshot)
-  // Privacy mode: off by default, remembered per device (lib/shared/privacy.ts).
-  const hide = useSyncExternalStore(subscribeToPrivacy, readPrivacy, () => false)
-
-  const view = useMemo(() => {
+  return useMemo(() => {
     if (snapshot === SERVER) return null
     const data = loadMyNumbers()
     const summary = summarise(data)
     return { summary, insights: summary.hasData ? buildInsights(data) : [], profileName: getActiveProfileName(), backup: needsBackup(summary.hasData) }
   }, [snapshot])
+}
+
+/** The first-visit hero: what the site does, one button, and a labelled sample of the result. */
+function NewVisitorHero() {
+  const sample = useMemo(() => summarise(sampleNumbers()), [])
+  const byId = Object.fromEntries(sample.tiles.map((t) => [t.id, t]))
+  const nextStep = useMemo(() => buildInsights(sampleNumbers())[0] ?? null, [])
+  const small = ['capacity', 'tdsr', 'insure', 'tax'].map((id) => byId[id]).filter(Boolean)
+  return (
+    <section className="dash dash--empty" aria-labelledby="dash-start-title">
+      <div className="dash-pitch">
+        <p className="dash-pitch-tag">Free · no account · stays in your browser</p>
+        <h1 id="dash-start-title" className="dash-pitch-title">Your whole Singapore money picture, on one screen.</h1>
+        <p className="dash-pitch-copy">
+          Answer six quick questions once. See your net worth, how much a bank will still lend you,
+          your insurance gaps and your tax bill, and what changes when you buy a car or a home.
+        </p>
+        <div className="dash-pitch-actions">
+          <Link href="/start" className="dash-start-btn">Set up my numbers · 2 min</Link>
+          <a href="#tools" className="dash-pitch-skip">Or jump to a calculator ↓</a>
+        </div>
+      </div>
+      <div className="dash-sample" role="group" aria-labelledby="dash-sample-title">
+        <div className="dash-sample-head">
+          <h2 id="dash-sample-title" className="dash-sample-title">What you&apos;ll see</h2>
+          <span className="dash-sample-tag">Sample household</span>
+        </div>
+        {byId.netWorth && (
+          <div className="dash-sample-hero">
+            <span className="dash-tile-label">{byId.netWorth.label}</span>
+            <span className="dash-sample-value">{formatTile(byId.netWorth)}</span>
+          </div>
+        )}
+        <div className="dash-sample-grid">
+          {small.map((t) => (
+            <div key={t.id} className={`dash-sample-cell${t.tone === 'warn' ? ' dash-sample-cell--warn' : ''}`}>
+              <span className="dash-tile-label">{t.label}</span>
+              <span className="dash-sample-cell-value">{formatTile(t)}</span>
+            </div>
+          ))}
+        </div>
+        {nextStep && <p className="dash-sample-next"><strong>Next step:</strong> {nextStep.title}</p>}
+      </div>
+    </section>
+  )
+}
+
+export default function HomeDashboard() {
+  const view = useHomeView()
+  // Privacy mode: off by default, remembered per device (lib/shared/privacy.ts).
+  const hide = useSyncExternalStore(subscribeToPrivacy, readPrivacy, () => false)
 
   if (!view) {
     return <section className="dash dash--pending" aria-hidden="true" />
@@ -92,28 +145,21 @@ export default function HomeDashboard() {
 
   const { summary, insights, profileName, backup } = view
 
-  if (!summary.hasData) {
-    return (
-      <section className="dash dash--empty" aria-labelledby="dash-start-title">
-        <div>
-          <h2 id="dash-start-title" className="dash-start-title">See your whole picture in one place</h2>
-          <p className="dash-start-copy">
-            Answer six quick questions once and every calculator opens already filled in.
-            Your numbers stay in this browser.
-          </p>
-        </div>
-        <Link href="/start" className="dash-start-btn">Set up my numbers · 2 min</Link>
-      </section>
-    )
-  }
+  if (!summary.hasData) return <NewVisitorHero />
+
+  const mask = hide ? maskFigures : (x: any) => x
+  const netWorth = summary.tiles.find((t) => t.id === 'netWorth')
+  const netValue = netWorth ? formatTile(netWorth) : null
+  const rest = summary.tiles.filter((t) => t.id !== 'netWorth')
+  const [nextStep, ...moreInsights] = insights
 
   return (
     <section className={`dash${hide ? ' dash--private' : ''}`} aria-labelledby="dash-title">
       <div className="dash-head">
-        <h2 id="dash-title" className="dash-title">
+        <h1 id="dash-title" className="dash-title">
           Your money{profileName ? <span className="dash-profile"> · {profileName}</span> : null}
           {hide && <span className="dash-private-tag">Numbers hidden</span>}
-        </h2>
+        </h1>
         <div className="dash-actions">
           <button
             type="button" className="dash-privacy"
@@ -126,14 +172,43 @@ export default function HomeDashboard() {
           <Link href="/start" className="dash-update">Update my numbers</Link>
         </div>
       </div>
-      <div className="dash-tiles">
-        {summary.tiles.map((t) => <Tile key={t.id} t={t} hide={hide} />)}
+
+      <div className="dash-hero">
+        {netWorth && (
+          <Link href={getTool(netWorth.toolId)!.route} className="dash-hero-worth">
+            <span className="dash-hero-label">{netWorth.label}</span>
+            {netValue != null
+              ? <span className="dash-hero-value">{mask(netValue)}</span>
+              : <span className="dash-tile-add">+ Add your balances</span>}
+            <span className="dash-hero-sub">{mask(netWorth.sub)}</span>
+            {netWorth.checked && <span className="dash-tile-checked">Checked {netWorth.checked}</span>}
+          </Link>
+        )}
+        {nextStep && (
+          <div className="dash-next" role="group" aria-label="Your next step">
+            <p className="dash-next-eyebrow">Your next step</p>
+            <p className="dash-next-title">{mask(nextStep.title)}</p>
+            <p className="dash-next-fact">{mask(nextStep.fact)}</p>
+            <Link href={nextStep.href} className="dash-next-btn">{nextStep.linkLabel}</Link>
+          </div>
+        )}
       </div>
-      {insights.length > 0 && (
+
+      <div className="dash-tiles">
+        {rest.map((t) => <Tile key={t.id} t={t} hide={hide} />)}
+      </div>
+      {moreInsights.length > 0 && (
         <div className="dash-insights" aria-label="What your numbers say">
-          {insights.map((i) => <InsightCard key={i.id} insight={i} hide={hide} />)}
+          {moreInsights.map((i) => <InsightCard key={i.id} insight={i} hide={hide} />)}
         </div>
       )}
+      <Link href="/ledger" className="dash-plan">
+        <span>
+          <span className="dash-plan-title">Thinking about a big move?</span>
+          <span className="dash-plan-copy">Sell the flat, buy a car, upgrade: see what each one does to these numbers first.</span>
+        </span>
+        <span className="dash-plan-cta">Plan it in MyLedger →</span>
+      </Link>
       {backup && (
         <p className="dash-backup">
           These numbers live only in this browser. <Link href="/me">Back up or send them to your phone →</Link>
