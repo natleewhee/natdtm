@@ -164,6 +164,7 @@ async function main() {
   if (DRY_RUN) {
     console.log('--dry-run: sample matches (id: price / omv / ves):')
     for (const id of Object.keys(priceMap).slice(0, 25)) console.log(`  ${id}: ${priceMap[id]} / ${omvMap[id] ?? '-'} / ${vesMap[id] ?? '-'}`)
+    console.log(`--dry-run: every parsed row (id <- name = price / omv):\n  ${rows.map((r) => `${matchToId(r.name) ?? '-'} <- ${r.name} = ${r.sellingPrice} / ${r.omv}`).join('\n  ')}`)
     const unmatched = rows.filter((r) => !matchToId(r.name)).map((r) => `${r.name} = ${r.sellingPrice}`)
     console.log(`--dry-run: ${unmatched.length} unmatched LTA rows:\n  ${unmatched.join('\n  ')}`)
     console.log(`DRYRUN_MAPS ${JSON.stringify({ source: pdfUsed, regMonth, priceMap, omvMap, vesMap })}`)
