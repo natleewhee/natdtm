@@ -24,7 +24,12 @@ name: Refresh car data
 on:
   schedule:
     - cron: '0 4 * * 1' # every Monday, 04:00 UTC (~12:00 SGT)
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Fetch and parse only; print what would change, write nothing, open no PRs'
+        type: boolean
+        default: false
 
 jobs:
   refresh:
@@ -45,7 +50,28 @@ jobs:
       # SUPABASE_SERVICE_ROLE_KEY is optional here — both scripts skip the
       # Supabase mirror write (not fail) when it's unset, so this workflow
       # keeps working even before those secrets are added to the repo.
+      - name: Dry run (fetch + parse only)
+        if: inputs.dry_run
+        run: |
+          mkdir -p lta-pdf
+          node scripts/refresh-cars.mjs --dry-run --save-pdf lta-pdf || echo "::warning::car-price dry run failed"
+          node scripts/refresh-coe-history.mjs --dry-run || echo "::warning::COE dry run failed"
+
+      - name: Keep the downloaded LTA PDF for parser debugging
+        if: inputs.dry_run
+        uses: actions/upload-artifact@v4
+        with:
+          name: lta-car-cost-pdf
+          path: lta-pdf/
+          retention-days: 7
+
+      # continue-on-error: a car-price parse failure must not skip the COE
+      # refresh below. Before this, every weekly run from late July 2026
+      # aborted here and the COE history quietly stopped updating too.
       - name: Run car price refresh script
+        id: cars
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -55,6 +81,7 @@ jobs:
       # top-of-file note on why this job merges its own PRs. Cheap either
       # way: cars.json is data, not code, so these almost always just pass.
       - name: Validate before opening/merging any PR
+        if: steps.cars.outcome == 'success'
         run: |
           npm run lint
           npm test
@@ -62,6 +89,7 @@ jobs:
 
       - name: Open PR if cars.json changed
         id: cars_pr
+        if: steps.cars.outcome == 'success'
         uses: peter-evans/create-pull-request@v6
         with:
           commit-message: 'chore: refresh car prices from LTA'
@@ -70,7 +98,7 @@ jobs:
             Automated refresh via `.github/workflows/refresh-data.yml` and
             `scripts/refresh-cars.mjs`. Only opens when the parsed LTA PDF
             matched enough cars to pass the coverage sanity check (see
-            `isLowCoverage` in `src/lib/drive/lta-parse.js`) and produced
+            `isLowCoverage` in `src/lib/drive/lta-parse.ts`) and produced
             an actual diff — auto-merges after lint/test/build pass in
             this same job, since the scraper's matching, while heuristic,
             already gates on that coverage check.
@@ -91,6 +119,7 @@ jobs:
       # data.gov.sg hiccup here never blocks the car-price refresh above.
       - name: Run COE history refresh script
         id: coe_history
+        if: ${{ !inputs.dry_run }}
         continue-on-error: true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -126,3 +155,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh pr merge --squash --delete-branch --admin "${{ steps.coe_pr.outputs.pull-request-number }}"
+
+      # Surface a car-price failure as a red run AFTER the COE refresh has
+      # had its chance — continue-on-error above would otherwise hide it.
+      - name: Fail the run if the car-price refresh failed
+        if: steps.cars.outcome == 'failure'
+        run: |
+          echo "::error::Car-price refresh failed; see the 'Run car price refresh script' step. COE refresh still ran."
+          exit 1

@@ -13,8 +13,9 @@
 // migration and its reasoning).
 //
 // Unlike DataMall's COEResult (current + previous exercise only), this
-// dataset holds the FULL history back to 2010 — this script only pulls the
-// last 20 rows to build up incrementally as before, but a proper one-time
+// dataset holds the FULL history back to 2010 — this script pulls the
+// last 100 rows (~10 bidding exercises across 5 categories), so a few
+// missed weekly runs still self-heal without a gap; a proper one-time
 // backfill of the whole dataset is now possible and is a reasonable future
 // enhancement, not attempted here to keep this change to a fix rather than
 // a new feature.
@@ -26,7 +27,7 @@
 // mirror that src/app/drive/api/coe-history serves from when configured.
 // Skipped (not failed) when Supabase env vars are absent.
 //
-// Usage: node scripts/refresh-coe-history.mjs (no env vars required for
+// Usage: node scripts/refresh-coe-history.mjs [--dry-run] (no env vars required for
 // the data.gov.sg fetch itself; Supabase env vars are optional)
 
 import { readFile, writeFile } from 'node:fs/promises'
@@ -34,13 +35,13 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import {
   parseCoeResultToEntries, coerceDatastoreRecord, mergeHistoryEntries, entryToDbRow,
-} from '../src/lib/drive/coe-history.js'
-import { getSupabaseWriteClient } from '../src/lib/shared/supabase.js'
+} from '../src/lib/drive/coe-history.ts'
+import { getSupabaseWriteClient } from '../src/lib/shared/supabase.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const HISTORY_PATH = path.join(__dirname, '..', 'public', 'data', 'coe-history.json')
 const DATASET_ID = 'd_69b3380ad7e51aff3a7dcc84eba52b8a'
-const ENDPOINT = `https://data.gov.sg/api/action/datastore_search?resource_id=${DATASET_ID}&limit=20&sort=${encodeURIComponent('month desc,bidding_no desc')}`
+const ENDPOINT = `https://data.gov.sg/api/action/datastore_search?resource_id=${DATASET_ID}&limit=100&sort=${encodeURIComponent('month desc,bidding_no desc')}`
 
 async function main() {
   const res = await fetch(ENDPOINT, {
@@ -63,6 +64,12 @@ async function main() {
   if (incoming.length === 0) {
     console.error('No paired Cat A/Cat B results found in the data.gov.sg response — nothing to merge.')
     process.exit(1)
+  }
+
+  if (process.argv.includes('--dry-run')) {
+    for (const e of incoming) console.log(`  ${e.month} #${e.biddingNo}: A ${e.catA.premium} / B ${e.catB.premium}`)
+    console.log(`--dry-run: fetched ${incoming.length} exercises; not writing.`)
+    return
   }
 
   const raw = await readFile(HISTORY_PATH, 'utf-8')

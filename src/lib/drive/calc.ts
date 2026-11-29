@@ -171,17 +171,15 @@ export { resolveJointSharePct } from '../shared/jointShare.ts'
 // ─── COE FALLBACK CONSTANTS ──────────────────────────────────────────────────
 // Updated manually after each LTA bidding (~2x/month).
 // Used when the live data.gov.sg fetch hasn't completed yet or fails.
-// Source: 2026-07 1st bidding exercise, from a user-provided LTA export
-// (public/data/coe-history.json has the full series). That export is
-// month-level only, so COE_FALLBACK_AS_OF below is the 1st of that month as
-// a placeholder, not the exact bidding date.
-export const COE_FALLBACK = { catA: 129000, catB: 130889 }
+// Source: 2026-11 2nd bidding exercise (closed 18 Nov 2026), LTA results via
+// data.gov.sg (public/data/coe-history.json has the full series).
+export const COE_FALLBACK = { catA: 130100, catB: 125600 }
 // Date this fallback pair was last updated from an actual LTA bidding result.
 // Bidding happens ~2x/month, so treat this as stale after ~45 days — the UI
 // uses isCoeFallbackStale() to warn when the constant above hasn't been
 // refreshed in a while, since a silently-stale hardcoded number is worse
 // than an explicit warning.
-export const COE_FALLBACK_AS_OF = '2026-07-01' // Jul 2026 1st bidding (day approximated — source data is month-level only)
+export const COE_FALLBACK_AS_OF = '2026-11-18' // Nov 2026 2nd bidding close date
 
 /**
  * Whether the hardcoded COE_FALLBACK pair is stale (bidding happens
