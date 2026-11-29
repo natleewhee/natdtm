@@ -81,7 +81,7 @@ export const MATCH_TERMS = {
   mera200:     ['mercedes benz a200', 'mercedes benz b180', 'mercedes benz cla 180'],
   merc200:     ['mercedes benz c180', 'mercedes benz c200', 'mercedes benz cle'],
   mere200:     ['mercedes benz e200'],
-  merglb:      ['mercedes benz glb'],
+  merglb:      ['mercedes benz glb 180'],
   merglc:      ['mercedes benz glc200', 'mercedes benz glc 200'],
   mergle:      ['mercedes benz gle'],
   mereqa:      ['mercedes benz eqa'],
