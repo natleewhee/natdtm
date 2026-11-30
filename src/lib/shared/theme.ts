@@ -48,6 +48,8 @@ export const DARK = {
   // only thing that marks where the control is, so it has to clear
   // WCAG 1.4.11's 3:1 non-text minimum against both bg and surface.
   borderControl: '#75655a',
+  // Native widgets (date picker icon, scrollbars) follow this.
+  colorScheme: 'dark',
   shadow: '0 1px 3px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.25)',
   shadowMd: '0 2px 8px rgba(0,0,0,0.35), 0 8px 24px rgba(0,0,0,0.3)',
 }
@@ -64,6 +66,7 @@ export const LIGHT = {
   blue: '#3574a8', blueBg: '#e6f0f8', blueText: '#204d6e',
   iceBg: '#f0e9df', iceText: '#76675a', surface2: '#f3ece2',
   borderControl: '#9c8a76',
+  colorScheme: 'light',
   shadow: '0 1px 3px rgba(43,32,25,0.08), 0 4px 16px rgba(43,32,25,0.06)',
   shadowMd: '0 2px 8px rgba(43,32,25,0.1), 0 8px 24px rgba(43,32,25,0.08)',
 }

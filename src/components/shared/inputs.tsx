@@ -178,7 +178,7 @@ export function DateInput({ id, label, hint, value, onChange }: { id?: any; labe
       <Label id={id}>{label}</Label>
       <input
         id={id} type="date" value={value ?? ''} onChange={onChange} aria-describedby={hintId}
-        style={{ ...fieldStyle(false, { padding: '10px 12px', fontSize: C.base, fontFamily: C.fontBody, border: C.border }), colorScheme: 'dark' }}
+        style={{ ...fieldStyle(false, { padding: '10px 12px', fontSize: C.base, fontFamily: C.fontBody, border: C.border }), colorScheme: C.colorScheme as CSSProperties['colorScheme'] }}
       />
       <Hint id={hintId}>{hint}</Hint>
     </div>
@@ -230,10 +230,14 @@ export function Slider({ id, label, hint, value, onChange, min, max, step = 1, u
   )
 }
 
-/** Two/three-way pill toggle. `options`: [{ value, label }]. */
-export function Segmented({ options, value, onChange }: { options?: any; value?: any; onChange?: any; }) {
+/**
+ * Two/three-way pill toggle. `options`: [{ value, label }]. Name the group
+ * for screen readers with `labelledBy` (the id of the visible question) or
+ * `ariaLabel` (when there is no visible text to point at).
+ */
+export function Segmented({ options, value, onChange, labelledBy, ariaLabel }: { options?: any; value?: any; onChange?: any; labelledBy?: string; ariaLabel?: string; }) {
   return (
-    <div style={{ display: 'inline-flex', background: C.surface, border: `1.5px solid ${C.borderControl}`, borderRadius: C.r, padding: 3, gap: 2 }}>
+    <div role="group" aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : ariaLabel} style={{ display: 'inline-flex', background: C.surface, border: `1.5px solid ${C.borderControl}`, borderRadius: C.r, padding: 3, gap: 2 }}>
       {options.map((opt: any) => (
         <button
           key={opt.value} type="button" onClick={() => onChange(opt.value)}

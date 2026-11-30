@@ -53,3 +53,30 @@ test('the legacy --l-* CSS tokens stay retired', () => {
   const offenders = [...FILES, { path: 'src/app/globals.css', src: css }].filter((f) => /--l-[a-z]/.test(f.src)).map((f) => f.path)
   assert.deepEqual(offenders, [])
 })
+
+test('every <Segmented> names its group with labelledBy= or ariaLabel=', () => {
+  // A bare Segmented is a row of aria-pressed buttons with no question
+  // attached, so a screen reader cannot say what is being chosen.
+  // src/app/tax/page.tsx is exempt until the TaxWise a11y change lands.
+  const EXEMPT = new Set(['src/app/tax/page.tsx'])
+  const unnamed: string[] = []
+  for (const f of FILES) {
+    if (EXEMPT.has(f.path)) continue
+    let from = 0
+    for (;;) {
+      const i = f.src.indexOf('<Segmented', from)
+      if (i === -1) break
+      const end = f.src.indexOf('/>', i)
+      const tag = f.src.slice(i, end)
+      if (!/\b(labelledBy|ariaLabel)=/.test(tag)) unnamed.push(`${f.path}:${f.src.slice(0, i).split('\n').length}`)
+      from = end
+    }
+  }
+  assert.deepEqual(unnamed, [])
+})
+
+test('DateInput follows the theme colour scheme instead of hard-coding dark', () => {
+  const src = readFileSync(join(ROOT, 'src/components/shared/inputs.tsx'), 'utf8')
+  assert.doesNotMatch(src, /colorScheme:\s*'(dark|light)'/)
+  assert.match(src, /colorScheme: C\.colorScheme/)
+})

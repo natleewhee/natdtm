@@ -72,8 +72,8 @@ function StartForm() {
         {s.id === 'you' && (<>
           <NumberInput id="ob-age" label="Age" value={a.age} onChange={set('age')} suffix="yrs" />
           <div>
-            <span className="start-label">Residency</span>
-            <Segmented value={a.residency} onChange={pick('residency')} options={[{ value: 'citizen', label: 'Citizen / PR' }, { value: 'foreigner', label: 'Foreigner' }]} />
+            <span id="ob-residency-label" className="start-label">Residency</span>
+            <Segmented labelledBy="ob-residency-label" value={a.residency} onChange={pick('residency')} options={[{ value: 'citizen', label: 'Citizen / PR' }, { value: 'foreigner', label: 'Foreigner' }]} />
           </div>
         </>)}
         {s.id === 'income' && (<>
@@ -87,8 +87,8 @@ function StartForm() {
         </>)}
         {s.id === 'home' && (<>
           <div>
-            <span className="start-label">Do you own a home?</span>
-            <Segmented value={a.home} onChange={pick('home')} options={[{ value: 'none', label: 'No' }, { value: 'hdb', label: 'HDB' }, { value: 'private', label: 'Private' }]} />
+            <span id="ob-home-label" className="start-label">Do you own a home?</span>
+            <Segmented labelledBy="ob-home-label" value={a.home} onChange={pick('home')} options={[{ value: 'none', label: 'No' }, { value: 'hdb', label: 'HDB' }, { value: 'private', label: 'Private' }]} />
           </div>
           {a.home !== 'none' && (<>
             <MoneyInput id="ob-home-value" label="What it would sell for today" value={a.homeValue} onChange={set('homeValue')} />
@@ -98,8 +98,8 @@ function StartForm() {
         </>)}
         {s.id === 'car' && (<>
           <div>
-            <span className="start-label">Do you own a car?</span>
-            <Segmented value={a.car} onChange={pick('car')} options={[{ value: 'none', label: 'No' }, { value: 'own', label: 'Yes' }]} />
+            <span id="ob-car-label" className="start-label">Do you own a car?</span>
+            <Segmented labelledBy="ob-car-label" value={a.car} onChange={pick('car')} options={[{ value: 'none', label: 'No' }, { value: 'own', label: 'Yes' }]} />
           </div>
           {a.car === 'own' && (<>
             <MoneyInput id="ob-car-value" label="What it is worth today" value={a.carValue} onChange={set('carValue')} hint="Roughly its PARF/COE rebate plus resale margin." />

@@ -78,6 +78,7 @@ function InputsFor({ move, onInput, cars }: { move?: any; onInput?: any; cars?: 
           <MoneyInput id={`${move.id}-amt`} label="Amount" value={inp.amount} onChange={set('amount')} />
           <div style={{ alignSelf: 'end', paddingBottom: 4 }}>
             <Segmented
+              ariaLabel="Direction of the transfer"
               options={[{ value: 'in', label: 'Into invest.' }, { value: 'out', label: 'Out to cash' }]}
               value={inp.direction} onChange={(v: any) => onInput({ ...inp, direction: v })}
             />
