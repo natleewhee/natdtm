@@ -8,7 +8,8 @@
 // fails on advice wording.
 
 import { buildBaselineState, calcTDSR, TDSR_LIMIT } from '../ledger/calc.ts'
-import { SRS_CAP_CITIZEN_PR } from '../tax/calc.ts'
+import { SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER } from '../tax/calc.ts'
+import { ratePercent } from './money.ts'
 
 const DAY = 86_400_000
 const money = (n: number) => `S$${Math.round(n).toLocaleString('en-SG')}`
@@ -61,12 +62,15 @@ export const RULES = [
   {
     id: 'srs-per-thousand',
     applies: (d: { tax: { marginalRate: any } }) => (d.tax?.marginalRate || 0) > 0,
-    build: (d: { tax: { marginalRate: any } }) => {
+    build: (d: { tax: { marginalRate: any, inputs?: { residency?: string } } }) => {
+      // marginalRate is stored as a fraction (0.07 = 7%).
       const rate = d.tax.marginalRate
+      const foreigner = d.tax.inputs?.residency === 'foreigner'
+      const cap = foreigner ? SRS_CAP_FOREIGNER : SRS_CAP_CITIZEN_PR
       return {
         priority: 60,
-        title: `Each S$1,000 of SRS lowers your tax by about ${money(rate * 10)}`,
-        fact: `At your ${rate}% marginal rate, SRS contributions reduce chargeable income dollar for dollar, up to ${money(SRS_CAP_CITIZEN_PR)} a year for citizens and PRs. Crossing into a lower bracket changes the figure.`,
+        title: `Each S$1,000 of SRS lowers your tax by about ${money(rate * 1000)}`,
+        fact: `At your ${ratePercent(rate)}% marginal rate, SRS contributions reduce chargeable income dollar for dollar, up to ${money(cap)} a year for ${foreigner ? 'foreigners' : 'citizens and PRs'}. Crossing into a lower bracket changes the figure.`,
       }
     },
     toolId: 'tax', href: '/tax', linkLabel: 'Price every relief in TaxWise',

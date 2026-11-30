@@ -11,7 +11,7 @@ const store = (n = 1, fat = 0) => JSON.stringify({
     id: `p${i + 1}`, name: i ? `Profile ${i + 1}` : 'Me', createdAt: 1, updatedAt: 2,
     data: {
       version: 7,
-      tax: { monthlyTakeHome: 7600, annualTax: 6200, marginalRate: 11.5, age: 34, savedAt: 1, inputs: { monthlySalary: '9000', note: 'x'.repeat(fat) } },
+      tax: { monthlyTakeHome: 7600, annualTax: 6200, marginalRate: 0.115, age: 34, savedAt: 1, inputs: { monthlySalary: '9000', note: 'x'.repeat(fat) } },
       retire: { salary: 9000, oaBalance: 90000, saBalance: 60000, maBalance: 40000, savedAt: 1 },
       insureHistory: [{ score: 70, date: '2026-01-01' }],
     },

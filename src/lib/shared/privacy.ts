@@ -8,7 +8,7 @@
 // useSyncExternalStore.
 
 import { TDSR_LIMIT } from '../ledger/calc.ts'
-import { SRS_CAP_CITIZEN_PR } from '../tax/calc.ts'
+import { SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER } from '../tax/calc.ts'
 
 const KEY = 'ndtm_privacy_v1'
 const EVENT = 'ndtm:privacy-change'
@@ -28,6 +28,7 @@ const sgd = (n: number) => `S$${n.toLocaleString('en-SG')}`
 export const PUBLIC_FIGURES = [
   `${Math.round(TDSR_LIMIT * 100)}%`,
   sgd(SRS_CAP_CITIZEN_PR),
+  sgd(SRS_CAP_FOREIGNER),
   'S$1,000',
 ]
 const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

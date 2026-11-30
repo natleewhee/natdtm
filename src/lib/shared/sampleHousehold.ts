@@ -21,7 +21,7 @@ export function sampleNumbers(now: number = Date.now()): Record<string, any> {
     house: { outstandingBalance: 380_000, monthlyInstalment: 1_900, propertyValue: 720_000, propertyType: 'hdb', savedAt: now - 12 * DAY },
     retire: { salary: 8_500, oaBalance: 95_000, saBalance: 60_000, maBalance: 45_000, investmentBalance: 25_000, monthlyContribution: 600, savedAt: now - 20 * DAY },
     insure: { monthlyPremium: 280, score: 64, savedAt: now - 30 * DAY },
-    tax: { monthlyTakeHome: 6_500, annualTax: 4_100, marginalRate: 11.5, age: 33, savedAt: now - 5 * DAY },
+    tax: { monthlyTakeHome: 6_500, annualTax: 4_100, marginalRate: 0.115, age: 33, savedAt: now - 5 * DAY },
     drive: null, etf: null, flow: null, ledger: null, insureHistory: null,
   }
 }

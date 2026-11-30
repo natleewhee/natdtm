@@ -38,7 +38,7 @@ test('no digit of a real figure survives on a masked dashboard', () => {
     house: { outstandingBalance: 400000, monthlyInstalment: 2000, propertyValue: 1200000, savedAt: now },
     retire: { salary: 10000, oaBalance: 120000, saBalance: 80000, maBalance: 50000, monthlyContribution: 800, savedAt: now },
     insure: { score: 72, monthlyPremium: 350, savedAt: now - 400 * 864e5 },
-    tax: { annualTax: 6200, marginalRate: 11.5, monthlyTakeHome: 7600, savedAt: now },
+    tax: { annualTax: 6200, marginalRate: 0.115, monthlyTakeHome: 7600, savedAt: now },
   }
   const texts = [
     ...summarise(d, now).tiles.flatMap((t) => [formatTile(t), t.sub]),
