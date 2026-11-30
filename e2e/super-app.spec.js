@@ -52,6 +52,9 @@ test('onboarding fills the dashboard and pre-fills the tools', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'All calculators' })).toBeVisible()
   await expect(page.locator('a.home-tool-card')).toHaveCount(7)
   await expect(page.getByText(/S\$3,000\/mo of TDSR room left/)).toBeVisible()
+  // The marginal rate is stored as a fraction; the home page shows a percent.
+  await expect(page.getByText(/about S\$70/)).toBeVisible()
+  await expect(tiles.getByRole('link', { name: /Income tax this year/ })).toContainText('Marginal rate 7%')
 
   await page.goto('/tax')
   await expect(page.getByLabel('Age', { exact: true })).toHaveValue('34')
@@ -127,7 +130,7 @@ test('privacy mode masks every figure on the dashboard and is remembered', async
     localStorage.setItem('ndtm_my_numbers_v1', JSON.stringify({ schemaVersion: 1, activeProfileId: 'p1', profiles: [{ id: 'p1', name: 'Me', createdAt: 1, updatedAt: 2, data: { version: 7,
       house: { outstandingBalance: 400000, monthlyInstalment: 2000, propertyValue: 1200000, savedAt: now },
       retire: { salary: 10000, oaBalance: 120000, saBalance: 80000, maBalance: 50000, savedAt: now },
-      tax: { annualTax: 6200, marginalRate: 11.5, monthlyTakeHome: 7600, savedAt: now } } }] }))
+      tax: { annualTax: 6200, marginalRate: 0.115, monthlyTakeHome: 7600, savedAt: now } } }] }))
   })
   await page.reload()
   const dash = page.locator('section.dash')

@@ -12,7 +12,7 @@ const FIXTURE = {
   drive: { monthlyInstalment: 1_200, salary: 9_000, loanOutstanding: 60_000, carValue: 90_000, savedAt: NOW - 3 * DAY },
   retire: { salary: 10_000, oaBalance: 120_000, saBalance: 80_000, maBalance: 50_000, investmentBalance: 30_000, monthlyContribution: 800, savedAt: NOW - 200 * DAY },
   insure: { monthlyPremium: 350, score: 72, savedAt: NOW - DAY },
-  tax: { monthlyTakeHome: 7_600, annualTax: 6_200, marginalRate: 11.5, age: 34, savedAt: NOW },
+  tax: { monthlyTakeHome: 7_600, annualTax: 6_200, marginalRate: 0.115, age: 34, savedAt: NOW },
   etf: { portfolioValue: 45_000, monthlyContribution: 1_000, savedAt: NOW - 30 * DAY },
   flow: null, ledger: null, insureHistory: null,
 }

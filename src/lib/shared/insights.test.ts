@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildInsights, RULES } from './insights.ts'
+import { planOnboarding } from './onboarding.ts'
+import { summarise } from '../ledger/summary.ts'
+import { SRS_CAP_FOREIGNER } from '../tax/calc.ts'
 
 const NOW = Date.UTC(2026, 10, 25)
 const DAY = 86_400_000
@@ -9,7 +12,7 @@ const base = {
   retire: { salary: 10_000, savedAt: NOW },
   house: { monthlyInstalment: 2_000, outstandingBalance: 400_000, propertyValue: 1e6, savedAt: NOW },
   drive: { monthlyInstalment: 1_200, salary: 10_000, savedAt: NOW },
-  tax: { marginalRate: 11.5, annualTax: 6_000, monthlyTakeHome: 7_500, savedAt: NOW },
+  tax: { marginalRate: 0.115, annualTax: 6_000, monthlyTakeHome: 7_500, savedAt: NOW },
   insure: { score: 70, monthlyPremium: 300, savedAt: NOW - 400 * DAY },
 }
 const ids = (xs: any) => xs.map((x: any) => x.id)
@@ -38,6 +41,34 @@ test('SRS saving per S$1,000 follows the marginal rate', () => {
   assert.equal(srs.id, 'srs-per-thousand')
   assert.equal(srs.title, 'Each S$1,000 of SRS lowers your tax by about S$115')
   assert.match(srs.fact, /S\$15,300/)
+})
+
+test('real pipeline: onboarding S$8,000/mo age 34 reads 7% and S$70 on the home page', () => {
+  const { modules, inputs } = planOnboarding({ monthlySalary: '8000', age: '34' })
+  const d = { ...modules, tax: { ...modules.tax, inputs: inputs.tax, savedAt: NOW } }
+  const srs = buildInsights(d, { now: NOW, limit: 10 }).find((i) => i.id === 'srs-per-thousand')!
+  assert.match(srs.title, /about S\$70$/)
+  assert.match(srs.fact, /At your 7% marginal rate/)
+  assert.match(srs.fact, /S\$15,300/)
+  const tax = summarise(d, NOW).tiles.find((t: any) => t.id === 'tax')!
+  assert.equal(tax.sub, 'Marginal rate 7%')
+})
+
+test('the tax tile shows a fractional rate as a percent', () => {
+  const tax = summarise({ tax: base.tax }, NOW).tiles.find((t: any) => t.id === 'tax')!
+  assert.equal(tax.sub, 'Marginal rate 11.5%')
+})
+
+test('foreigners are quoted the foreigner SRS cap', () => {
+  const tax = { ...base.tax, marginalRate: 0.07, inputs: { residency: 'foreigner' } }
+  const [srs] = buildInsights({ tax }, { now: NOW })
+  assert.equal(srs.title, 'Each S$1,000 of SRS lowers your tax by about S$70')
+  assert.match(srs.fact, new RegExp(`S\\$${SRS_CAP_FOREIGNER.toLocaleString('en-SG')} a year for foreigners`))
+  assert.doesNotMatch(srs.fact, /S\$15,300/)
+  // The same saving through the real onboarding path.
+  const p = planOnboarding({ monthlySalary: '8000', age: '34', residency: 'foreigner' })
+  const real = buildInsights({ ...p.modules, tax: { ...p.modules.tax, inputs: p.inputs.tax } }, { now: NOW, limit: 10 }).find((i) => i.id === 'srs-per-thousand')!
+  assert.match(real.fact, /S\$35,700/)
 })
 
 test('insurance re-check appears only after a year', () => {

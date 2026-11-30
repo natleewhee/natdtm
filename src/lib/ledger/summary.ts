@@ -8,6 +8,7 @@
 import {
   buildBaselineState, calcNetWorth, calcTDSR, calcInvestmentCapacity, calcTakeHome, TDSR_LIMIT,
 } from './calc.ts'
+import { ratePercent } from '../shared/money.ts'
 
 /** After this many days a tile's figure is flagged as worth re-checking. */
 export const STALE_AFTER_DAYS = 180
@@ -148,7 +149,7 @@ export function summarise(myNumbers: Record<string, any>, now: number = Date.now
   if (filled.tax) {
     tile({
       id: 'tax', label: 'Income tax this year', value: d.tax.annualTax, format: 'sgd',
-      sub: d.tax.marginalRate ? `Marginal rate ${d.tax.marginalRate}%` : 'After reliefs',
+      sub: d.tax.marginalRate ? `Marginal rate ${ratePercent(d.tax.marginalRate)}%` : 'After reliefs',
       toolId: 'tax', savedAt: d.tax.savedAt,
     })
   } else {

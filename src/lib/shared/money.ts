@@ -13,6 +13,15 @@
 export const SGD = (n: number|null|undefined): string => `S$${Math.round(Number(n) || 0).toLocaleString('en-SG')}`
 
 /**
+ * A stored rate FRACTION (0.07) as a display percent number (7, 11.5).
+ * Rates are stored as fractions everywhere; this is the one place they
+ * become percents, rounded to one decimal.
+ * @param {number|null|undefined} rate
+ * @returns {number}
+ */
+export const ratePercent = (rate: number|null|undefined): number => Math.round((Number(rate) || 0) * 1000) / 10
+
+/**
  * Compact SGD for chips and summaries: S$1.2m, S$850k. Returns null for
  * zero, negative or missing amounts so callers can omit the chip.
  * @param {number|null|undefined} n
