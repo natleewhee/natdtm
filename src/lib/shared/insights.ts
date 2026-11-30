@@ -117,7 +117,7 @@ export const RULES = [
       return {
         priority: 75,
         title: `${money(r.room)} of tax relief room closes on 31 Dec`,
-        fact: `${what} made by 31 Dec ${w.year} count for YA ${w.year + 1}. ${money(r.room)} of room is left${r.foreigner ? '' : ' (CPF top-ups also depend on room under your MediSave and SA/RA limits)'}; using all of it would cut about ${money(r.saving)} of tax. ${days} ${days === 1 ? 'day' : 'days'} left.`,
+        fact: `${what} made by 31 Dec ${w.year} count for YA ${w.year + 1}. ${money(r.room)} of room is left${r.foreigner ? '' : ' (CPF top-ups also depend on room under your MediSave and SA/RA limits)'}; using all of it would cut about ${money(r.saving)} of tax. ${days} ${days === 1 ? 'day' : 'days'} left. SRS banks may set an earlier cut-off than 31 Dec.`,
       }
     },
     toolId: 'tax', href: '/tax', linkLabel: 'See the reliefs in TaxWise',

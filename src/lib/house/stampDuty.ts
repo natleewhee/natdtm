@@ -47,7 +47,8 @@ export const ABSD_REFERENCE = [
   { profile: 'Singapore Citizen, 2nd residential property', rate: '20%' },
   { profile: 'Singapore Citizen, 3rd+ residential property', rate: '30%' },
   { profile: 'Permanent Resident, 1st residential property', rate: '5%' },
-  { profile: 'Permanent Resident, 2nd+ residential property', rate: '30%' },
+  { profile: 'Permanent Resident, 2nd residential property', rate: '30%' },
+  { profile: 'Permanent Resident, 3rd+ residential property', rate: '35%' },
   { profile: 'Foreigner, any residential property', rate: '60%' },
   { profile: 'Entity (company / trustee)', rate: '65%' },
 ]

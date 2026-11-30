@@ -73,7 +73,7 @@ export default function RenewOrReplaceTheMath() {
         <P>The schedule depends on when the car&apos;s COE was issued. Budget 2026 cut the rebate and halved the cap for cars with COEs from the second February 2026 bidding exercise onwards; earlier cars keep the old schedule. The tool matches your current car and any used car by age, and treats a new car as registered today.</P>
         <Table rows={[
           ['Car Age at Deregistration', 'Revised (COE from 2nd Feb 2026)', 'Earlier cars'],
-          ['≤ 5 years', '30% (cap S$30,000)', '75% (cap S$60,000)'],
+          ['≤ 5 years', '30% (cap S$30,000)', '75% (cap S$60,000; no cap if registered before 15 Feb 2023)'],
           ['6 years', '25%', '70%'],
           ['7 years', '20%', '65%'],
           ['8 years', '15%', '60%'],

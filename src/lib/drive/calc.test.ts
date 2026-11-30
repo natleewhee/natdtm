@@ -91,6 +91,15 @@ test('calcPARF is capped at the Budget 2023 ceiling on the legacy schedule', () 
   approx(calcPARF(40_000, 5, 'legacy'), 30_000)    // 75% of 40k = 30k, under the cap
 })
 
+test('cars registered before 15 Feb 2023 get the uncapped schedule', () => {
+  assert.equal(parfRegimeFor('2023-02-14'), 'pre2023')
+  assert.equal(parfRegimeFor('2023-02-15'), 'legacy')
+  assert.equal(parfRegimeFor('2019-06-01'), 'pre2023')
+  approx(calcPARF(200_000, 5, 'pre2023'), 150_000) // 75% of 200k, no cap
+  approx(calcPARF(200_000, 8, 'pre2023'), 120_000) // 60% of 200k
+  assert.equal(calcPARF(200_000, 11, 'pre2023'), 0)
+})
+
 test('calcPARF is capped at $30,000 on the revised schedule', () => {
   approx(calcPARF(200_000, 5, 'revised2026'), 30_000) // 30% of 200k = 60k, capped to 30k
   approx(calcPARF(40_000, 5, 'revised2026'), 12_000)  // 30% of 40k, under the cap
@@ -131,7 +140,8 @@ test('parfRegimeFor falls back to the current schedule for an unparseable date',
 test('parfRegimeForAge dates the car from its age and today', () => {
   const now = new Date('2026-10-18')
   assert.equal(parfRegimeForAge(1, now), 'legacy')    // registered ~Oct 2025
-  assert.equal(parfRegimeForAge(5, now), 'legacy')
+  assert.equal(parfRegimeForAge(3, now), 'legacy')    // registered ~Oct 2023
+  assert.equal(parfRegimeForAge(5, now), 'pre2023')   // registered ~Oct 2021
   assert.equal(parfRegimeForAge(0.5, now), 'revised2026') // registered ~Apr 2026
   assert.equal(parfRegimeForAge(0, now), 'revised2026')
 })

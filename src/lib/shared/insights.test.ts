@@ -130,6 +130,8 @@ test('year-end reliefs: in the window it prices the room left with the optimiser
   assert.match(i.fact, new RegExp(`cut about S\\$${Math.round(opt.saving).toLocaleString('en-SG')} of tax`))
   assert.match(i.fact, new RegExp(`S\\$${Math.round(opt.used).toLocaleString('en-SG')} of room is left`))
   assert.match(i.fact, /made by 31 Dec 2026 count for YA 2027/)
+  // IRAS: an SRS operator may set an earlier cut-off than 31 Dec.
+  assert.match(i.fact, /SRS banks may set an earlier cut-off than 31 Dec\.$/)
   assert.match(i.fact, /SRS contributions and CPF cash top-ups/)
   assert.match(i.fact, /CPF top-ups also depend on room under your MediSave and SA\/RA limits/)
   assert.match(i.fact, /31 days left\./)

@@ -32,7 +32,7 @@ test('in December the home page shows the year-end relief deadline', async ({ pa
   await page.clock.setFixedTime('2026-12-01T10:00:00+08:00')
   await onboard(page, { withHome: true })
   await expect(page.getByText(/S\$23,300 of tax relief room closes on 31 Dec/).first()).toBeVisible()
-  await expect(page.getByText(/SRS contributions and CPF cash top-ups made by 31 Dec 2026 count for YA 2027\. S\$23,300 of room is left \(CPF top-ups also depend on room under your MediSave and SA\/RA limits\); using all of it would cut about S\$\d[\d,]* of tax\. 31 days left\./)).toBeVisible()
+  await expect(page.getByText(/SRS contributions and CPF cash top-ups made by 31 Dec 2026 count for YA 2027\. S\$23,300 of room is left \(CPF top-ups also depend on room under your MediSave and SA\/RA limits\); using all of it would cut about S\$\d[\d,]* of tax\. 31 days left\. SRS banks may set an earlier cut-off than 31 Dec\./)).toBeVisible()
   // The year-end fact covers SRS, so the per-S$1,000 insight steps aside and TDSR headroom stays.
   await expect(page.getByText(/Each S\$1,000 of SRS lowers your tax/)).toHaveCount(0)
   await expect(page.getByText(/of TDSR room left/).first()).toBeVisible()

@@ -169,7 +169,8 @@ Bought before ${SSD_REGIME_CUTOVER_DATE} (old schedule):
 Singapore Citizen, 2nd property   → 20%
 Singapore Citizen, 3rd+ property  → 30%
 Permanent Resident, 1st property  → 5%
-Permanent Resident, 2nd+ property → 30%
+Permanent Resident, 2nd property  → 30%
+Permanent Resident, 3rd+ property  → 35%
 Foreigner, any property           → 60%
 Entity (company / trustee)         → 65%`}</Formula>
           <Caveat>Reference rates as of {ABSD_AS_OF}, before any remission. Verify your exact bracket on IRAS.</Caveat>
