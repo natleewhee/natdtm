@@ -417,6 +417,7 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
             {hasJointLoan && (
               <div style={{ marginTop: 10, maxWidth: 320 }}>
                 <Segmented
+                  ariaLabel="Your share of the joint loan"
                   value={yourSharePct === '50' ? '50' : 'custom'}
                   onChange={(v: string) => setYourSharePct(v === '50' ? '50' : (yourSharePct === '50' ? '60' : yourSharePct))}
                   options={[{ value: '50', label: '50 / 50' }, { value: 'custom', label: 'Custom' }]}
@@ -463,8 +464,8 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 20 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-            <span style={{ fontSize: C.sm, fontWeight: 600, color: C.primary }}>Life & CI premiums (cash)</span>
-            <Segmented value={insuranceFrequency} onChange={setInsuranceFrequency} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'annual', label: 'Annual' }]} />
+            <span id="flow-insurance-freq-label" style={{ fontSize: C.sm, fontWeight: 600, color: C.primary }}>Life & CI premiums (cash)</span>
+            <Segmented labelledBy="flow-insurance-freq-label" value={insuranceFrequency} onChange={setInsuranceFrequency} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'annual', label: 'Annual' }]} />
           </div>
           <MoneyInput
             id="flow-insurance" label={insuranceFrequency === 'annual' ? 'Annual amount' : 'Monthly amount'}
@@ -474,8 +475,8 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
         </div>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-            <span style={{ fontSize: C.sm, fontWeight: 600, color: C.primary }}>Health insurance (from MediSave)</span>
-            <Segmented value={maHealthFrequency} onChange={setMaHealthFrequency} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'annual', label: 'Annual' }]} />
+            <span id="flow-ma-health-freq-label" style={{ fontSize: C.sm, fontWeight: 600, color: C.primary }}>Health insurance (from MediSave)</span>
+            <Segmented labelledBy="flow-ma-health-freq-label" value={maHealthFrequency} onChange={setMaHealthFrequency} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'annual', label: 'Annual' }]} />
           </div>
           <MoneyInput
             id="flow-ma-health" label={maHealthFrequency === 'annual' ? 'Annual amount' : 'Monthly amount'}
@@ -509,6 +510,7 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
 
       <SectionDivider label="Living expenses" />
       <Segmented
+        ariaLabel="Living expenses"
         value={livingMode} onChange={setLivingMode}
         options={[{ value: 'quick', label: 'Quick' }, { value: 'detailed', label: 'Detailed' }, { value: 'backsolve', label: "I don't know" }]}
       />
@@ -572,8 +574,9 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       </p>
 
       <div style={{ marginBottom: 14 }}>
-        <label style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>How do you pay income tax?</label>
+        <div id="flow-tax-payment-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>How do you pay income tax?</div>
         <Segmented
+          labelledBy="flow-tax-payment-label"
           value={taxPaymentMode} onChange={setTaxPaymentMode}
           options={[{ value: 'lump', label: 'One bill' }, { value: 'monthly', label: 'Monthly (GIRO)' }]}
         />
@@ -586,8 +589,8 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
 
       {taxPaymentMode === 'lump' && (
         <div style={{ maxWidth: 260, marginBottom: 14 }}>
-          <label style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 7 }}>Income tax bill lands in</label>
-          <select value={taxDueMonth} onChange={e => setTaxDueMonth(e.target.value)} style={{
+          <label htmlFor="flow-tax-due-month" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 7 }}>Income tax bill lands in</label>
+          <select id="flow-tax-due-month" value={taxDueMonth} onChange={e => setTaxDueMonth(e.target.value)} style={{
             width: '100%', boxSizing: 'border-box', background: C.surface, border: `1.5px solid ${C.border}`,
             borderRadius: C.r, padding: '11px 12px', color: C.primary, fontSize: C.lg, fontFamily: C.fontMono, fontWeight: 500,
           }}>

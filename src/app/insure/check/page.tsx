@@ -275,7 +275,7 @@ const fmtAmount = SGDCompact
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function AmountInput({ value, onChange, onUnknown, placeholder = 'e.g. 200k' }: { value?: any; onChange?: any; onUnknown?: any; placeholder?: any; }) {
+function AmountInput({ id, labelledBy, value, onChange, onUnknown, placeholder = 'e.g. 200k' }: { id?: string; labelledBy?: string; value?: any; onChange?: any; onUnknown?: any; placeholder?: any; }) {
   const [display, setDisplay] = useState(
     value ? Number(value).toLocaleString('en-SG') : ''
   )
@@ -317,6 +317,8 @@ function AmountInput({ value, onChange, onUnknown, placeholder = 'e.g. 200k' }: 
       <div style={s.inputPrefix}>
         <span style={s.prefix}>S$</span>
         <input
+          id={id}
+          aria-labelledby={labelledBy}
           type="text"
           inputMode="decimal"
           placeholder={placeholder}
@@ -336,9 +338,9 @@ function AmountInput({ value, onChange, onUnknown, placeholder = 'e.g. 200k' }: 
   )
 }
 
-function BandSelector({ options, value, onChange }: { options?: any; value?: any; onChange?: any; }) {
+function BandSelector({ options, value, onChange, labelledBy }: { options?: any; value?: any; onChange?: any; labelledBy?: string; }) {
   return (
-    <div style={s.pillRow}>
+    <div role="group" aria-labelledby={labelledBy} style={s.pillRow}>
       {options.map((opt: any) => (
         <button
           key={opt.value}
@@ -610,9 +612,10 @@ export default function CheckPage() {
 
       case 1: return (
         <>
-          <label style={s.label}>How old are you?</label>
+          <label htmlFor="ic-age" style={s.label}>How old are you?</label>
           <p style={s.hint}>Helps us tailor the guidance in your results.</p>
           <input
+            id="ic-age"
             type="number"
             inputMode="numeric"
             placeholder="e.g. 28"
@@ -625,7 +628,7 @@ export default function CheckPage() {
 
           <hr style={s.divider} />
 
-          <label style={s.label}>What is your income?</label>
+          <label htmlFor="ic-income" style={s.label}>What is your income?</label>
           <p style={s.hint}>
             Your gross salary in SGD. Tip: type <strong>60k</strong> for $60,000
             or <strong>1.2m</strong> for $1,200,000.
@@ -633,7 +636,7 @@ export default function CheckPage() {
 
           {/* Annual / Monthly toggle — annualIncome always stores the annual
               figure; the toggle only changes how it's displayed/entered. */}
-          <div style={s.toggle}>
+          <div role="group" aria-label="Income shown as" style={s.toggle}>
             {[
               { value: 'annual',  label: 'Annual' },
               { value: 'monthly', label: 'Monthly' },
@@ -650,6 +653,7 @@ export default function CheckPage() {
           </div>
 
           <AmountInput
+            id="ic-income"
             key={form.incomeMode ?? 'annual'}
             value={form.incomeMode === 'monthly'
               ? (parseNum(form.annualIncome) ? Math.round(parseNum(form.annualIncome) / 12) : '')
@@ -682,19 +686,19 @@ export default function CheckPage() {
             gap: '4px',
           }}>
             <span style={{ color: 'var(--color-accent)' }}>✓</span>
-            Your income is never stored or shared.
+            Your income stays in this browser and is never sent anywhere.
           </p>
         </>
       )
 
       case 2: return (
         <>
-          <label style={s.label}>Do you have hospitalisation insurance?</label>
+          <label id="ic-q-hospital" style={s.label}>Do you have hospitalisation insurance?</label>
           <p style={s.hint}>
             This includes MediShield Life top-ups and Integrated Shield Plans
             (AIA, Prudential, NTUC, etc.).
           </p>
-          <div style={s.optionGrid}>
+          <div role="group" aria-labelledby="ic-q-hospital" style={s.optionGrid}>
             {[
               { value: 'yes',    label: "Yes, I'm covered",     sub: null },
               { value: 'no',     label: "No, I don't have any", sub: null },
@@ -729,12 +733,12 @@ export default function CheckPage() {
 
       case 3: return (
         <>
-          <label style={s.label}>Who depends on your income?</label>
+          <label id="ic-q-dependents" style={s.label}>Who depends on your income?</label>
           <p style={s.hint}>
             This changes how much life/TPD cover you actually need: the
             benchmark drops a lot if no one relies on your income.
           </p>
-          <div style={s.optionGrid}>
+          <div role="group" aria-labelledby="ic-q-dependents" style={s.optionGrid}>
             {[
               { value: 'yes',    label: 'Yes: spouse, children, or parents' },
               { value: 'no',     label: "No one depends on my income" },
@@ -753,13 +757,13 @@ export default function CheckPage() {
 
           <hr style={s.divider} />
 
-          <label style={s.label}>How would you describe your risk tolerance?</label>
+          <label id="ic-q-risk" style={s.label}>How would you describe your risk tolerance?</label>
           <p style={s.hint}>
             This scales the coverage benchmarks up or down. &quot;Balanced&quot; is the
             standard most financial planners use. Change it if you want to
             deviate from that norm.
           </p>
-          <div style={s.optionGrid}>
+          <div role="group" aria-labelledby="ic-q-risk" style={s.optionGrid}>
             {Object.entries(RISK_PROFILES).map(([key, profile]) => (
               <button
                 key={key}
@@ -788,12 +792,12 @@ export default function CheckPage() {
 
       case 4: return (
         <>
-          <label style={s.label}>Do you have critical illness (CI) coverage?</label>
+          <label id="ic-q-ci" style={s.label}>Do you have critical illness (CI) coverage?</label>
           <p style={s.hint}>
             A CI policy pays a lump sum on diagnosis of major illnesses like
             cancer, heart attack, or stroke.
           </p>
-          <div style={s.optionGrid}>
+          <div role="group" aria-labelledby="ic-q-ci" style={s.optionGrid}>
             {[
               { value: 'yes',    label: 'Yes' },
               { value: 'no',     label: 'No' },
@@ -813,9 +817,10 @@ export default function CheckPage() {
           {form.hasCI === 'yes' && (
             <>
               <hr style={s.divider} />
-              <p style={s.sectionLabel}>CI sum assured</p>
+              <p id="ic-ci-amt" style={s.sectionLabel}>CI sum assured</p>
               {!form.ciUseBand ? (
                 <AmountInput
+                  labelledBy="ic-ci-amt"
                   value={form.ciAmount}
                   onChange={(v: any) => set('ciAmount', v)}
                   placeholder="e.g. 200k"
@@ -824,6 +829,7 @@ export default function CheckPage() {
               ) : (
                 <>
                   <BandSelector
+                    labelledBy="ic-ci-amt"
                     value={form.ciBand}
                     onChange={(v: any) => set('ciBand', v)}
                     options={ciBands()}
@@ -839,8 +845,8 @@ export default function CheckPage() {
 
               <hr style={s.divider} />
               <ECITooltip />
-              <p style={s.sectionLabel}>Do you also have early critical illness (ECI)?</p>
-              <div style={s.optionGrid}>
+              <p id="ic-q-eci" style={s.sectionLabel}>Do you also have early critical illness (ECI)?</p>
+              <div role="group" aria-labelledby="ic-q-eci" style={s.optionGrid}>
                 {[
                   { value: 'yes', label: 'Yes' },
                   { value: 'no',  label: 'No' },
@@ -858,9 +864,10 @@ export default function CheckPage() {
 
               {form.hasECI === 'yes' && (
                 <>
-                  <p style={{ ...s.sectionLabel, marginTop: '16px' }}>ECI sum assured</p>
+                  <p id="ic-eci-amt" style={{ ...s.sectionLabel, marginTop: '16px' }}>ECI sum assured</p>
                   {!form.eciUseBand ? (
                     <AmountInput
+                      labelledBy="ic-eci-amt"
                       value={form.eciAmount}
                       onChange={(v: any) => set('eciAmount', v)}
                       placeholder="e.g. 75k"
@@ -869,6 +876,7 @@ export default function CheckPage() {
                   ) : (
                     <>
                       <BandSelector
+                        labelledBy="ic-eci-amt"
                         value={form.eciBand}
                         onChange={(v: any) => set('eciBand', v)}
                         options={eciBands()}
@@ -890,12 +898,12 @@ export default function CheckPage() {
 
       case 5: return (
         <>
-          <label style={s.label}>Do you have life or TPD coverage?</label>
+          <label id="ic-q-life" style={s.label}>Do you have life or TPD coverage?</label>
           <p style={s.hint}>
             Life insurance pays out on death. Total Permanent Disability (TPD)
             pays if you can no longer work.
           </p>
-          <div style={s.optionGrid}>
+          <div role="group" aria-labelledby="ic-q-life" style={s.optionGrid}>
             {[
               { value: 'yes',    label: 'Yes' },
               { value: 'no',     label: 'No' },
@@ -915,9 +923,10 @@ export default function CheckPage() {
           {form.hasLife === 'yes' && (
             <>
               <hr style={s.divider} />
-              <p style={s.sectionLabel}>Life / TPD sum assured</p>
+              <p id="ic-life-amt" style={s.sectionLabel}>Life / TPD sum assured</p>
               {!form.lifeUseBand ? (
                 <AmountInput
+                  labelledBy="ic-life-amt"
                   value={form.lifeAmount}
                   onChange={(v: any) => set('lifeAmount', v)}
                   placeholder="e.g. 500k"
@@ -926,6 +935,7 @@ export default function CheckPage() {
               ) : (
                 <>
                   <BandSelector
+                    labelledBy="ic-life-amt"
                     value={form.lifeBand}
                     onChange={(v: any) => set('lifeBand', v)}
                     options={lifeBands()}
@@ -945,19 +955,20 @@ export default function CheckPage() {
 
       case 6: return (
         <>
-          <label style={s.label}>Do you have any outstanding loans?</label>
+          <label htmlFor="ic-debt" style={s.label}>Do you have any outstanding loans?</label>
           <p style={s.hint}>
             Mortgage, car loan, personal loan, education loan: the total you
             still owe. Optional. This raises your Life/TPD benchmark, because
             that cover can clear your debts so no one inherits them.
           </p>
           <AmountInput
+            id="ic-debt"
             value={form.outstandingDebt}
             onChange={(v: any) => set('outstandingDebt', v)}
             placeholder="e.g. 300k"
           />
 
-          <label style={{ ...s.label, marginTop: 28 }}>
+          <label htmlFor="ic-loan-payments" style={{ ...s.label, marginTop: 28 }}>
             What do you pay towards these loans each month?
           </label>
           <p style={s.hint}>
@@ -967,6 +978,7 @@ export default function CheckPage() {
             of them to your CI benchmark.
           </p>
           <AmountInput
+            id="ic-loan-payments"
             value={form.monthlyLoanPayments}
             onChange={(v: any) => set('monthlyLoanPayments', v)}
             placeholder="e.g. 2,500"
@@ -976,13 +988,13 @@ export default function CheckPage() {
 
       case 7: return (
         <>
-          <label style={s.label}>How much do you pay for all policies?</label>
+          <label htmlFor="ic-premium" style={s.label}>How much do you pay for all policies?</label>
           <p style={s.hint}>
             Add up all your insurance premiums: life, CI, hospitalisation, etc.
             Optional but improves your score accuracy.
           </p>
 
-          <div style={s.toggle}>
+          <div role="group" aria-label="Premium shown as" style={s.toggle}>
             {[
               { value: 'monthly', label: 'Monthly' },
               { value: 'yearly',  label: 'Yearly' },
@@ -1007,6 +1019,7 @@ export default function CheckPage() {
           </div>
 
           <AmountInput
+            id="ic-premium"
             key={form.premiumMode}
             value={form.premiumMode === 'yearly' ? form.yearlyPremium : form.monthlyPremium}
             onChange={(v: any) => {
@@ -1036,14 +1049,14 @@ export default function CheckPage() {
 
       case 8: return (
         <>
-          <label style={s.label}>Do you have disability income (DI) insurance?</label>
+          <label id="ic-q-di" style={s.label}>Do you have disability income (DI) insurance?</label>
           <p style={s.hint}>
             Optional, and doesn&apos;t affect your main score, but a temporary
             disability that keeps you off work isn&apos;t covered by CI (which
             needs a diagnosis) or hospitalisation (which only covers the
             hospital stay).
           </p>
-          <div style={s.optionGrid}>
+          <div role="group" aria-labelledby="ic-q-di" style={s.optionGrid}>
             {[
               { value: 'yes',    label: 'Yes' },
               { value: 'no',     label: 'No' },
@@ -1063,8 +1076,9 @@ export default function CheckPage() {
           {form.hasDI === 'yes' && (
             <>
               <hr style={s.divider} />
-              <p style={s.sectionLabel}>Monthly benefit amount</p>
+              <p id="ic-di-amt" style={s.sectionLabel}>Monthly benefit amount</p>
               <AmountInput
+                labelledBy="ic-di-amt"
                 value={form.diMonthlyBenefit}
                 onChange={(v: any) => set('diMonthlyBenefit', v)}
                 placeholder="e.g. 3,000"

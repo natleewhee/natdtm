@@ -61,8 +61,9 @@ export default function ReliefsOptimiser({ inputs, tax }: { inputs?: any; tax?: 
           value={spare} onChange={(e: any) => setSpare(e.target.value)}
         />
         <div>
-          <div style={{ fontSize: C.sm, fontWeight: 600, color: C.text, marginBottom: 8 }}>What matters more</div>
+          <div id="opt-priority-label" style={{ fontSize: C.sm, fontWeight: 600, color: C.text, marginBottom: 8 }}>What matters more</div>
           <Segmented
+            labelledBy="opt-priority-label"
             value={priority} onChange={setPriority}
             options={[{ value: 'access', label: 'Keeping access' }, { value: 'taxFree', label: 'Never taxed later' }]}
           />
@@ -75,8 +76,8 @@ export default function ReliefsOptimiser({ inputs, tax }: { inputs?: any; tax?: 
       </div>
 
       <div style={{ marginTop: 16 }}>
-        <div style={{ fontSize: C.sm, fontWeight: 600, color: C.text, marginBottom: 8 }}>Options to use</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div id="opt-levers-label" style={{ fontSize: C.sm, fontWeight: 600, color: C.text, marginBottom: 8 }}>Options to use</div>
+        <div role="group" aria-labelledby="opt-levers-label" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {available.map((k) => (
             <Toggle key={k} active={levers[k]} onClick={() => setLevers((l) => ({ ...l, [k]: !l[k] }))}>
               {LEVER_INFO[k].label}

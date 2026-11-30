@@ -286,8 +286,9 @@ export default function HouseMuchPage() {
           )}
 
           <div style={{ marginBottom: 8 }}>
-            <label style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Property type</label>
+            <div id="property-type-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Property type</div>
             <Segmented
+              labelledBy="property-type-label"
               value={propertyType}
               onChange={(v: SetStateAction<string>) => { setPropertyType(v); setCalculated(false) }}
               options={[{ value: 'hdb', label: 'HDB' }, { value: 'private', label: 'Private' }]}
@@ -338,8 +339,9 @@ export default function HouseMuchPage() {
             </button>
             {isJointLoan && (
               <div style={{ marginTop: 12, maxWidth: 320 }}>
-                <div style={{ fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 7 }}>Your share</div>
+                <div id="joint-share-label" style={{ fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 7 }}>Your share</div>
                 <Segmented
+                  labelledBy="joint-share-label"
                   value={shareMode === 'income' ? 'income' : (yourSharePct === '50' ? '50' : 'custom')}
                   onChange={(v: string) => {
                     if (v === 'income') { setShareMode('income'); return }
@@ -386,8 +388,9 @@ export default function HouseMuchPage() {
                   </div>
                 </div>
                 <div style={{ marginTop: 18, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
-                  <div style={{ fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 7 }}>Split the cash proceeds by</div>
+                  <div id="cash-split-label" style={{ fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 7 }}>Split the cash proceeds by</div>
                   <Segmented
+                    labelledBy="cash-split-label"
                     value={cashProceedsSplitMode}
                     onChange={setCashProceedsSplitMode}
                     options={[{ value: 'share', label: 'Ownership share' }, { value: 'outlay', label: 'Cash outlay at purchase' }]}

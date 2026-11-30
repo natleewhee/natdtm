@@ -408,8 +408,9 @@ export default function DriveReadyPage() {
                 </button>
                 {isJointCarLoan && (
                   <div style={{marginTop:12,maxWidth:340}}>
-                    <div style={{fontSize:C.sm,fontWeight:600,color:C.primary,marginBottom:7}}>How&apos;s your share worked out?</div>
+                    <div id="car-share-label" style={{fontSize:C.sm,fontWeight:600,color:C.primary,marginBottom:7}}>How&apos;s your share worked out?</div>
                     <Segmented
+                      labelledBy="car-share-label"
                       value={carShareMode}
                       onChange={setCarShareMode}
                       options={[{value:'income',label:'By income'},{value:'manual',label:'Manual %'}]}

@@ -319,6 +319,7 @@ export default function RetireWellPage() {
               <div style={{ marginTop: 12, maxWidth: 320 }}>
                 <div style={{ marginBottom: 10 }}>
                   <Segmented
+                    ariaLabel="RSTU top-up frequency"
                     value={rstuFrequency} onChange={setRstuFrequency}
                     options={[{ value: 'monthly', label: 'Monthly' }, { value: 'annual', label: 'Annual' }]}
                   />
