@@ -259,3 +259,24 @@ test('taxYearLabel maps income year to the following YA, in Singapore time', () 
   // 31 Dec 2026 17:00 UTC is already 1 Jan 2027 in Singapore.
   assert.equal(taxYearLabel(new Date('2026-12-31T17:00:00Z')), 'Income earned in 2027 · YA 2028')
 })
+
+// ─── Foreigners pay no CPF ───────────────────────────────────────────────
+
+test('a foreigner has no CPF deduction, relief or top-up headroom', () => {
+  const inp = { monthlySalary: 10_000, age: 35 }
+  const f: any = calcTax({ ...inp, isForeigner: true })
+  const c: any = calcTax(inp)
+  assert.equal(f.employeeCpf, 0)
+  assert.equal(f.reliefs.breakdown.cpf, 0)
+  assert.equal(f.rstuHeadroom, 0)
+  assert.equal(f.annualTakeHome, f.employmentIncome - f.tax)
+  assert.ok(f.tax > c.tax)
+  assert.ok(c.employeeCpf > 0)
+})
+
+test('a foreigner\'s CPF top-up inputs are ignored', () => {
+  const r = totalReliefs({ age: 35, monthlySalary: 10_000, isForeigner: true, rstuSelf: 8_000, rstuFamily: 8_000, srsContribution: 20_000 })
+  assert.equal(r.breakdown.rstuSelf, 0)
+  assert.equal(r.breakdown.rstuFamily, 0)
+  assert.equal(r.breakdown.srs, 20_000)
+})

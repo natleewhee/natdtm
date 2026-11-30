@@ -85,6 +85,7 @@ Marginal rate  = the band your chargeable income currently sits in`}</Formula>
 
         <Section title="CPF relief and take-home pay">
           <P>Your own CPF contributions are automatically relieved from tax. You never pay income tax on money that went into CPF. The employer&apos;s share never counts as your income in the first place, so it doesn&apos;t appear here at all.</P>
+          <P>CPF contributions are payable only for Singapore Citizens and PRs. If you choose Foreigner, the CPF deduction, CPF relief and CPF top-up relief are all zero.</P>
           <P>The employee share depends on your age:</P>
           <Formula>{CPF_EMPLOYEE_SHARE.map(b =>
             `Age ${b.minAge}${b.maxAge >= 999 ? '+' : `–${b.maxAge}`}:`.padEnd(14) + `${(b.rate * 100).toFixed(1)}% of wages`
@@ -119,7 +120,7 @@ Parent, not living with ${SGD(PARENT_RELIEF_NOT_LIVING_WITH)} each
 NSman                  ${SGD(NSMAN_RELIEF.nonKeyInactive)} – ${SGD(NSMAN_RELIEF.keyActive)}
 
 TOTAL PERSONAL RELIEFS CAPPED AT ${SGD(PERSONAL_RELIEF_CAP)}`}</Formula>
-          <Caveat>Course Fees Relief ended from YA 2026, so it is no longer offered here. Working Mother&apos;s Child Relief is a percentage of earned income rather than a flat sum and depends on birth order, so it isn&apos;t modeled. Enter it under &quot;any other reliefs&quot; if it applies to you. Life insurance relief (only available if your CPF contributions are under $5,000) and the various handicapped-dependant reliefs are likewise not broken out. Personal Income Tax Rebates, which Parliament has granted in some years and not others, are not applied. If one is announced for your Year of Assessment your actual bill will be lower than shown.</Caveat>
+          <Caveat>Course Fees Relief ended from YA 2026, so it is no longer offered here. Working Mother&apos;s Child Relief depends on birth order and on when each child became a Singapore Citizen, so it isn&apos;t modeled: for children born or adopted from 1 Jan 2024 it is a fixed $8,000 / $10,000 / $12,000 (1st / 2nd / 3rd and later child), and for earlier-born children a percentage of earned income (15% / 20% / 25%). Enter it under &quot;any other reliefs&quot; if it applies to you. Life insurance relief (only available if your CPF contributions are under $5,000) and the various handicapped-dependant reliefs are likewise not broken out. Personal Income Tax Rebates, which Parliament has granted in some years and not others, are not applied. If one is announced for your Year of Assessment your actual bill will be lower than shown.</Caveat>
         </Section>
 
         <Section title="What a relief is actually worth">

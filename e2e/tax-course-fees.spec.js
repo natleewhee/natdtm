@@ -9,3 +9,10 @@ test('TaxWise no longer offers Course Fees Relief and names its toggle groups', 
   await expect(page.getByLabel(/Course fees/i)).toHaveCount(0)
   await expect(page.getByText('Course fees')).toHaveCount(0)
 })
+
+test('choosing Foreigner removes the CPF deduction from take-home', async ({ page }) => {
+  await page.goto('/tax?shared=1&a=35&s=10000')
+  await expect(page.getByText('− Your own CPF contribution')).toBeVisible()
+  await page.getByRole('group', { name: 'Residency' }).getByRole('button', { name: 'Foreigner' }).click()
+  await expect(page.getByText('− Your own CPF contribution')).toHaveCount(0)
+})

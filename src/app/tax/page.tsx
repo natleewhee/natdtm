@@ -222,7 +222,7 @@ export default function TaxWisePage() {
               />
               </div>
               <p style={{ marginTop: 8, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
-                Affects your SRS cap ({SGD(srsCap)}). This tool assumes you&apos;re a tax resident either way.
+                Affects your SRS cap ({SGD(srsCap)}). Foreigners pay no CPF, so the CPF deduction and CPF top-up relief are left out. This tool assumes you&apos;re a tax resident either way.
               </p>
             </div>
           </div>

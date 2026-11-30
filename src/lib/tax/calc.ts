@@ -217,11 +217,13 @@ export function totalReliefs(inputs: Record<string, any>): {breakdown: Record<st
   } = inputs
 
   const earnedIncome = earnedIncomeRelief(age)
-  const cpf = annualEmployeeCpf(monthlySalary, annualBonus, age)
+  // CPF contributions are payable only for Singapore Citizens and PRs, so a
+  // foreigner has no CPF deduction and no CPF top-up relief.
+  const cpf = isForeigner ? 0 : annualEmployeeCpf(monthlySalary, annualBonus, age)
   const srsCap = isForeigner ? SRS_CAP_FOREIGNER : SRS_CAP_CITIZEN_PR
   const srs = Math.min(Math.max(0, Number(srsContribution) || 0), srsCap)
-  const rstuSelfClaimed = Math.min(Math.max(0, Number(rstuSelf) || 0), RSTU_RELIEF_CAP_SELF)
-  const rstuFamilyClaimed = Math.min(Math.max(0, Number(rstuFamily) || 0), RSTU_RELIEF_CAP_FAMILY)
+  const rstuSelfClaimed = isForeigner ? 0 : Math.min(Math.max(0, Number(rstuSelf) || 0), RSTU_RELIEF_CAP_SELF)
+  const rstuFamilyClaimed = isForeigner ? 0 : Math.min(Math.max(0, Number(rstuFamily) || 0), RSTU_RELIEF_CAP_FAMILY)
   const nsman = NSMAN_RELIEF[nsmanStatus] ?? 0
   const child = Math.max(0, Number(childCount) || 0) * CHILD_RELIEF
   const parent = Math.max(0, Number(parentReliefLivingWith) || 0) * PARENT_RELIEF_LIVING_WITH
@@ -296,7 +298,7 @@ export function calcTax(inputs: Record<string, any>): Record<string, any> {
   // tax. Tax is spread evenly across 12 months for a monthly figure —
   // IRAS bills annually (or via GIRO instalments), so this is a
   // smoothed view, not a payslip line.
-  const employeeCpf = annualEmployeeCpf(monthlySalary, annualBonus, age)
+  const employeeCpf = inputs.isForeigner ? 0 : annualEmployeeCpf(monthlySalary, annualBonus, age)
   const annualTakeHome = Math.max(0, employmentIncome - employeeCpf - tax)
   const monthlyTakeHome = annualTakeHome / 12
 
@@ -304,7 +306,7 @@ export function calcTax(inputs: Record<string, any>): Record<string, any> {
   // this person's marginal rate and remaining relief headroom.
   const nextThousand = reliefValue(chargeableIncome, reliefs.raw, 1_000)
   const srsHeadroom = Math.max(0, reliefs.srsCap - reliefs.breakdown.srs)
-  const rstuHeadroom = Math.max(0, RSTU_RELIEF_CAP_SELF - reliefs.breakdown.rstuSelf)
+  const rstuHeadroom = inputs.isForeigner ? 0 : Math.max(0, RSTU_RELIEF_CAP_SELF - reliefs.breakdown.rstuSelf)
   const maxSrsSaving = reliefValue(chargeableIncome, reliefs.raw, srsHeadroom)
   const maxRstuSaving = reliefValue(chargeableIncome, reliefs.raw, rstuHeadroom)
 
@@ -318,6 +320,7 @@ export function calcTax(inputs: Record<string, any>): Record<string, any> {
   const capHeadroomSharedBetweenSrsAndRstu = (srsHeadroom + rstuHeadroom) > combinedCapHeadroom
 
   return {
+    isForeigner: !!inputs.isForeigner,
     employmentIncome, reliefs, chargeableIncome, tax, marginal, effectiveRate,
     employeeCpf, annualTakeHome, monthlyTakeHome,
     nextThousand, srsHeadroom, rstuHeadroom, maxSrsSaving, maxRstuSaving,
