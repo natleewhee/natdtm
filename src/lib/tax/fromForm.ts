@@ -1,0 +1,42 @@
+// src/lib/tax/fromForm.ts
+// Turns TaxWise's saved form strings (what saveToolInputs('tax') stores,
+// e.g. { monthlySalary: '8000', residency: 'foreigner' }) into the numeric
+// inputs calcTax and optimiseReliefs accept. Pure. Mirrors the mapping in
+// src/app/tax/page.tsx so other tools price a saved profile the same way
+// the TaxWise page does. Course fees are not mapped: that relief has
+// ended, so a saved courseFees value is ignored.
+
+import { parseMoney } from '../shared/money.ts'
+
+export type TaxFormInputs = {
+  age: number
+  isForeigner: boolean
+  monthlySalary: number
+  annualBonus: number
+  otherIncome: number
+  srsContribution: number
+  rstuSelf: number
+  rstuFamily: number
+  nsmanStatus: string
+  childCount: number
+  parentReliefLivingWith: number
+  parentReliefNotLivingWith: number
+  otherReliefs: number
+}
+
+/**
+ * @param {object|null|undefined} saved - TaxWise's saved form values (strings).
+ * @returns {TaxFormInputs}
+ */
+export function taxInputsFromForm(saved: Record<string, any> | null | undefined): TaxFormInputs {
+  const s = saved || {}
+  return {
+    age: parseMoney(s.age), isForeigner: s.residency === 'foreigner',
+    monthlySalary: parseMoney(s.monthlySalary), annualBonus: parseMoney(s.annualBonus), otherIncome: parseMoney(s.otherIncome),
+    srsContribution: parseMoney(s.srsContribution), rstuSelf: parseMoney(s.rstuSelf), rstuFamily: parseMoney(s.rstuFamily),
+    nsmanStatus: s.nsmanStatus || 'none',
+    childCount: parseMoney(s.childCount),
+    parentReliefLivingWith: parseMoney(s.parentLivingWith), parentReliefNotLivingWith: parseMoney(s.parentNotLivingWith),
+    otherReliefs: parseMoney(s.otherReliefs),
+  }
+}
