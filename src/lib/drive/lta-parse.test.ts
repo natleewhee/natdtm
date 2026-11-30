@@ -221,3 +221,43 @@ test('fixture PDF: the plain (uncompressed) scan alone yields almost nothing', (
   const rawish = extractPdfText(buf.subarray(0, buf.indexOf(Buffer.from('stream\n')) + 7))
   assert.ok(parseLTARows(rawish).length < MIN_COVERAGE)
 })
+
+// ─── Oct 2026 layout (read via pdf.js, commas stripped) ─────────────────
+// Synthetic figures in the real column order: SN, make/model, COE cat,
+// cc, kW, fuel, CO2, VES band, OMV, excise, ARF, VES, EEAI, regn fee, COE,
+// basic cost without/with COE, selling price without/with COE, differences.
+
+test('Oct 2026 layout: keeps 2-3 digit model numbers in the name and finds the price', () => {
+  const text = [
+    '12 B.M.W. 116 MSPT ALED A 1499 90 P 151 C1 30000 9000 34000 7500 0 350 130001 80000 210000 - 260000 - 50000',
+    '9 AVATR 07 ULTRA AWD B 440 E 81 A 50000 15000 67000 -22500 -7500 350 130100 104000 234000 - 270000 - 36000',
+  ].join('\n')
+  const rows = parseLTARows(text)
+  assert.equal(rows.length, 2)
+  assert.equal(rows[0].name, 'b.m.w. 116 mspt aled')
+  assert.equal(rows[0].sellingPrice, 260000)
+  assert.equal(rows[0].omv, 30000)
+  assert.equal(rows[1].name, 'avatr 07 ultra awd')
+  assert.equal(matchToId(rows[0].name), 'bmw118')
+})
+
+test('Oct 2026 layout: a row with no distributor quote (four dashes) is skipped', () => {
+  const text = '1 ALFA ROMEO JUNIOR ELETTRICA A 100 E 57 A 36000 11000 42000 -22500 -7500 350 130001 60000 190000 - - - -'
+  assert.equal(parseLTARows(text).length, 0)
+})
+
+// Each of these LTA names used to land on a different car's catalog id
+// (Oct 2026 dry run): a cheaper sibling won the "cheapest trim" pick.
+test('matchToId: sibling models no longer borrow another car id', () => {
+  assert.equal(matchToId('honda step wgn 2.0 e:hev spada'), null)
+  assert.equal(matchToId('honda zr-v 2.0 e:hev'), 'zrv')
+  assert.equal(matchToId('kia ev5 earth long range'), null)
+  assert.equal(matchToId('subaru solterra xt'), null)
+  assert.equal(matchToId('toyota lexus lm350h luxury'), null)
+  assert.equal(matchToId('nissan kicks premium plus 1.2l e-power'), null)
+  assert.equal(matchToId('byd seal 6 premium'), null)
+  assert.equal(matchToId('byd sealion 8 dynamic dm-i'), null)
+  assert.equal(matchToId('byd seal premium'), 'bydseal')
+  assert.equal(matchToId('byd denza d9 elite'), null)
+  assert.equal(matchToId('volvo es90 plus'), null)
+})

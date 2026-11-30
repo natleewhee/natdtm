@@ -25,8 +25,9 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import {
-  getPdfNumbers, extractPdfText, parseLTARows, buildPriceMaps, isLowCoverage, MIN_COVERAGE,
+  getPdfNumbers, extractPdfText, parseLTARows, buildPriceMaps, matchToId, isLowCoverage, MIN_COVERAGE,
 } from '../src/lib/drive/lta-parse.ts'
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { omvToLtv } from '../src/lib/drive/calc.ts'
 import { carToDbRow } from '../src/lib/drive/carCatalog.ts'
 import { getSupabaseWriteClient } from '../src/lib/shared/supabase.ts'
@@ -43,6 +44,9 @@ const CARS_JSON_PATH = path.join(__dirname, '..', 'public', 'data', 'cars.json')
 const LTA_STATS_URL = 'https://www.lta.gov.sg/content/dam/ltagov/who_we_are/statistics_and_publications/statistics/pdf/M032-Car_Cost_Update.pdf'
 const ONEMOTORING_BASE = 'https://onemotoring.lta.gov.sg/content/dam/onemotoring/Buying/Car_Cost_Update'
 const DRY_RUN = process.argv.includes('--dry-run')
+// --rows FILE: skip the download and use rows saved by a --dry-run
+// (its DRYRUN_ROWS line), e.g. where LTA's site isn't reachable.
+const ROWS_FILE = process.argv.includes('--rows') ? process.argv[process.argv.indexOf('--rows') + 1] : null
 // --save-pdf DIR: keep each downloaded PDF (for debugging the parser).
 const SAVE_DIR = process.argv.includes('--save-pdf') ? process.argv[process.argv.indexOf('--save-pdf') + 1] : null
 
@@ -60,6 +64,32 @@ function registrationMonth(text) {
   return m ? `${m[1]} ${m[2]}` : null
 }
 
+// pdf.js reads what the hand-rolled extractor can't: LTA's current file is
+// PDF 1.7 with object streams and font-encoded text, which extractPdfText
+// turns into 0 rows. Text items are regrouped into lines by y position and
+// sorted left to right, giving the "row number, name, numbers…" lines that
+// parseLTARows expects. The hand-rolled extractor stays as a fallback.
+async function pdfjsText(bytes) {
+  const doc = await getDocument({ data: new Uint8Array(bytes), disableFontFace: true, verbosity: 0 }).promise
+  const lines = []
+  for (let p = 1; p <= doc.numPages; p++) {
+    const { items } = await (await doc.getPage(p)).getTextContent()
+    const rows = new Map()
+    for (const it of items) {
+      if (!it.str || !it.str.trim()) continue
+      const y = Math.round(it.transform[5])
+      if (!rows.has(y)) rows.set(y, [])
+      rows.get(y).push({ x: it.transform[4], s: it.str.trim() })
+    }
+    for (const y of [...rows.keys()].sort((a, b) => b - a)) {
+      lines.push(rows.get(y).sort((a, b) => a.x - b.x).map((r) => r.s).join(' '))
+    }
+  }
+  // LTA prints thousands separators ("36,233"); parseLTARows reads bare
+  // digits, so strip the commas inside numbers.
+  return lines.join('\n').replace(/(\d),(?=\d{3}\b)/g, '$1')
+}
+
 async function fetchAndParse(url, label = 'source') {
   const res = await fetch(url, {
     headers: { Accept: 'application/pdf,*/*' },
@@ -73,7 +103,14 @@ async function fetchAndParse(url, label = 'source') {
     console.log(`--dry-run: ${label}: ${buf.byteLength} bytes, header ${raw.slice(0, 8)}, FlateDecode ${count(/FlateDecode/g)}, ObjStm ${count(/\/ObjStm/g)}, ToUnicode ${count(/\/ToUnicode/g)}, Type0 ${count(/\/Type0/g)}, Identity-H ${count(/Identity-H/g)}`)
   }
   if (SAVE_DIR) await writeFile(path.join(SAVE_DIR, `${label.replace(/\W+/g, '_')}.pdf`), Buffer.from(buf))
-  const text = extractPdfText(buf)
+  let text = ''
+  try {
+    text = await pdfjsText(Buffer.from(buf))
+  } catch (err) {
+    console.log(`${label}: pdf.js failed (${err.message}); using the built-in extractor`)
+  }
+  if (DRY_RUN) console.log(`--dry-run: ${label}: pdf.js gave ${text.length} chars, ${parseLTARows(text).length} rows. First lines:\n${text.split('\n').slice(20, 26).join('\n')}`)
+  if (parseLTARows(text).length < 5) text = extractPdfText(buf)
   if (text.length < 500) throw new Error(`PDF text extraction too short (${text.length} chars)`)
   return text
 }
@@ -86,13 +123,18 @@ async function main() {
   let pdfUsed = ''
   let regMonth = null
   const errors = []
-  for (const src of candidateSources()) {
+  if (ROWS_FILE) {
+    const saved = JSON.parse(await readFile(ROWS_FILE, 'utf-8'))
+    rows = saved.rows
+    pdfUsed = saved.source
+    regMonth = saved.regMonth
+  }
+  for (const src of ROWS_FILE ? [] : candidateSources()) {
     try {
       const text = await fetchAndParse(src.url, src.label)
       const parsed = parseLTARows(text)
       const month = registrationMonth(text)
       console.log(`${src.label}: ${text.length} chars, ${parsed.length} rows, covers ${month ?? 'unknown month'}`)
-      if (DRY_RUN && parsed.length < 5) console.log(`--dry-run: extracted text sample:\n${text.slice(0, 1500)}\n…\n${text.slice(20000, 21500)}`)
       if (parsed.length < 5) {
         errors.push(`${src.label}: parsed only ${parsed.length} rows`)
         continue
@@ -131,6 +173,10 @@ async function main() {
   if (DRY_RUN) {
     console.log('--dry-run: sample matches (id: price / omv / ves):')
     for (const id of Object.keys(priceMap).slice(0, 25)) console.log(`  ${id}: ${priceMap[id]} / ${omvMap[id] ?? '-'} / ${vesMap[id] ?? '-'}`)
+    console.log(`--dry-run: every parsed row (id <- name = price / omv):\n  ${rows.map((r) => `${matchToId(r.name) ?? '-'} <- ${r.name} = ${r.sellingPrice} / ${r.omv}`).join('\n  ')}`)
+    const unmatched = rows.filter((r) => !matchToId(r.name)).map((r) => `${r.name} = ${r.sellingPrice}`)
+    console.log(`--dry-run: ${unmatched.length} unmatched LTA rows:\n  ${unmatched.join('\n  ')}`)
+    console.log(`DRYRUN_ROWS ${JSON.stringify({ source: pdfUsed, regMonth, rows })}`)
     console.log('--dry-run: not writing cars.json or Supabase.')
     return
   }

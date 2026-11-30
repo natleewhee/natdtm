@@ -20,10 +20,10 @@ export const MATCH_TERMS = {
   byddolphin:  ['dolphin'],
   atto3:       ['atto 3 extended', 'atto 3'],
   bydatto5:    ['atto 5'],
-  bydseal:     ['byd seal dynamic', 'byd seal premium', 'seal 6 premium', 'byd seal'],
+  bydseal:     ['byd seal dynamic', 'byd seal premium'],
   bydseagull:  ['seagull'],
   bydsealion6: ['sealion 6 dmi', 'sealion 6'],
-  bydm6:       ['byd m6', 'm6 7-seater', 'denza d9'],
+  bydm6:       ['byd m6', 'm6 7-seater'],
   bydtang:     ['byd tang'],
   bydhan:      ['byd han'],
   corolla:     ['corolla altis hybrid', 'corolla altis 1.6'],
@@ -44,7 +44,7 @@ export const MATCH_TERMS = {
   hrv:         ['hrv 1.5 dx', 'hrv 1.5 hx', 'hr-v'],
   crv:         ['cr-v'],
   odyssey:     ['odyssey'],
-  zrv:         ['step wgn'],
+  zrv:         ['honda zr-v'],
   accord:      ['accord'],
   mazda3:      ['mazda3 4dr', 'mazda3 5dr'],
   mazda2:      ['mazda 2 hybrid'],
@@ -66,7 +66,7 @@ export const MATCH_TERMS = {
   kianiro:     ['niro hybrid', 'niro ev', 'niro sg2'],
   kiasorento:  ['sorento'],
   kiacarnival: ['carnival'],
-  kiaev9:      ['kia ev9', 'kia ev5'],
+  kiaev9:      ['kia ev9'],
   bmw118:      ['b.m.w. 116 mspt', 'b.m.w. 216'],
   bmw320:      ['b.m.w. 318i', 'b.m.w. 320i'],
   bmw520:      ['b.m.w. 520i', 'b.m.w. 530i'],
@@ -81,7 +81,7 @@ export const MATCH_TERMS = {
   mera200:     ['mercedes benz a200', 'mercedes benz b180', 'mercedes benz cla 180'],
   merc200:     ['mercedes benz c180', 'mercedes benz c200', 'mercedes benz cle'],
   mere200:     ['mercedes benz e200'],
-  merglb:      ['mercedes benz glb'],
+  merglb:      ['mercedes benz glb 180'],
   merglc:      ['mercedes benz glc200', 'mercedes benz glc 200'],
   mergle:      ['mercedes benz gle'],
   mereqa:      ['mercedes benz eqa'],
@@ -104,7 +104,7 @@ export const MATCH_TERMS = {
   volvoc40:    ['volvo c40'],
   volvoxc60:   ['volvo xc60'],
   volvoex30:   ['volvo ex30'],
-  volvoex90:   ['volvo ex90', 'volvo es90'],
+  volvoex90:   ['volvo ex90'],
   polestar2:   ['polestar 2'],
   polestar3:   ['polestar 3'],
   polestar4:   ['polestar 4'],
@@ -123,17 +123,17 @@ export const MATCH_TERMS = {
   nisannote:   ['nissan note e-power'],
   nisanleaf:   ['nissan leaf'],
   nisanariya:  ['nissan ariya', 'nissan qashqai'],
-  nisanxtrail: ['nissan x-trail', 'nissan kicks'],
+  nisanxtrail: ['nissan x-trail'],
   subarufore:  ['subaru forester'],
   subaruout:   ['subaru outback'],
-  subaruxv:    ['subaru crosstrek', 'subaru solterra'],
+  subaruxv:    ['subaru crosstrek'],
   suzuswift:   ['suzuki swift 1.2'],
   suzubaleno:  ['suzuki baleno'],
   suzuvitara:  ['suzuki vitara', 'suzuki jimny'],
   lexusnx:     ['toyota lexus nx'],
   lexuses:     ['toyota lexus es'],
   lexusrz:     ['toyota lexus rz'],
-  lexuslx:     ['toyota lexus lm', 'toyota lexus lx'],
+  lexuslx:     ['toyota lexus lx'],
   mgzs:        ['m.g. mgzs', 'm.g. zs ev', 'm.g. mgs6'],
   mg4:         ['m.g. mg4'],
   mghsev:      ['m.g. mgs5', 'm.g. im5', 'm.g. im6'],
@@ -340,6 +340,11 @@ export function parseLTARows(text: string): Array<{name: string, sellingPrice: n
     // Skip header/note lines that match row numbers coincidentally
     if (content.match(/^(Cost|Difference|VES|Regn|COE|Total|Selling|Make|SN\s)/i)) continue
 
+    // From the Oct 2026 layout on, a model with no distributor quote ends in
+    // four dashes (columns 19-22). Without this skip, the fallback below
+    // would take the government-cost total as if it were a selling price.
+    if (/(?:\s-){4}\s*$/.test(' ' + content)) continue
+
     // Extract numbers from the content
     // LTA prices are formatted without commas in the extracted text
     const numTokens = content.match(/-?\d{3,7}/g)
@@ -395,7 +400,12 @@ export function parseLTARows(text: string): Array<{name: string, sellingPrice: n
       // "SEALION 7", "MAZDA 2"). Without this distinction the name gets
       // truncated before the trim number, and matchToId() — whose terms often
       // include that digit — fails to match the car at all.
-      if (/^\d{2,}/.test(tokens[i]) && nameTokens.length > 0) break
+      //
+      // Only a pure 4+ digit token (engine cc) ends the name here: BMW and
+      // AVATR model numbers ("116", "318I", "07") are 2-3 digits and belong
+      // to the name. Everything numeric after the name is caught by the COE
+      // category check above, which comes first in the current layout.
+      if (/^\d{4,}$/.test(tokens[i]) && nameTokens.length > 0) break
       if (/^[A-Z]/.test(tokens[i]) || tokens[i].match(/^[A-Z0-9\.\-\#\:\/\(\)]+$/)) {
         nameTokens.push(tokens[i])
       }
