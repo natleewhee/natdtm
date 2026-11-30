@@ -9,9 +9,39 @@
 
 import { buildBaselineState, calcTDSR, TDSR_LIMIT } from '../ledger/calc.ts'
 import { SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER } from '../tax/calc.ts'
+import { optimiseReliefs, leverCapacity } from '../tax/optimise.ts'
+import { taxInputsFromForm } from '../tax/fromForm.ts'
 import { ratePercent } from './money.ts'
 
 const DAY = 86_400_000
+const SGT_OFFSET = 8 * 3_600_000 // Singapore is UTC+8 all year
+
+/**
+ * The Singapore calendar year and the time left until it ends (the
+ * deadline is the end of 31 Dec SGT), but only from 1 Oct to 31 Dec SGT.
+ * Contributions made in this window count for the next Year of Assessment.
+ * @param {number} now - epoch ms
+ * @returns {{ year: number, msLeft: number } | null}
+ */
+function yearEndWindow(now: number): { year: number, msLeft: number } | null {
+  const sgt = new Date(now + SGT_OFFSET)
+  if (sgt.getUTCMonth() < 9) return null
+  const year = sgt.getUTCFullYear()
+  return { year, msLeft: Date.UTC(year + 1, 0, 1) - SGT_OFFSET - now }
+}
+
+/** What is left to put into SRS and your own CPF this year, and what it would save. */
+function yearEndRoom(taxForm: Record<string, any> | undefined, fallbackAge?: number) {
+  if (!taxForm) return null
+  const inputs = taxInputsFromForm(taxForm)
+  if (!(inputs.monthlySalary > 0)) return null
+  if (!(inputs.age > 0)) inputs.age = fallbackAge || 30 // onboarding's own assumption
+  const cap = leverCapacity(inputs)
+  // Foreigners have no CPF accounts to top up: leverCapacity gives them SRS only.
+  const r = optimiseReliefs(inputs, { spare: cap.srs + cap.cpfSelf, levers: { cpfFamily: false } })
+  return r.used > 0 && r.saving > 0 ? { room: r.used, saving: r.saving, foreigner: inputs.isForeigner } : null
+}
+
 const money = (n: number) => `S$${Math.round(n).toLocaleString('en-SG')}`
 
 /**
@@ -74,6 +104,22 @@ export const RULES = [
       }
     },
     toolId: 'tax', href: '/tax', linkLabel: 'Price every relief in TaxWise',
+  },
+  {
+    id: 'year-end-reliefs',
+    applies: (d: any, s: any, now: number) => !!yearEndWindow(now) && !!yearEndRoom(d.tax?.inputs, d.tax?.age),
+    build: (d: any, s: any, now: number) => {
+      const w = yearEndWindow(now)!
+      const r = yearEndRoom(d.tax?.inputs, d.tax?.age)!
+      const days = Math.max(1, Math.ceil(w.msLeft / DAY))
+      const what = r.foreigner ? 'SRS contributions' : 'SRS contributions and CPF cash top-ups'
+      return {
+        priority: 75,
+        title: `${money(r.room)} of tax relief room closes on 31 Dec`,
+        fact: `${what} made by 31 Dec ${w.year} count for YA ${w.year + 1}. ${money(r.room)} of room is left; using all of it would cut about ${money(r.saving)} of tax. ${days} ${days === 1 ? 'day' : 'days'} left.`,
+      }
+    },
+    toolId: 'tax', href: '/tax', linkLabel: 'See the reliefs in TaxWise',
   },
   {
     id: 'insurance-recheck',

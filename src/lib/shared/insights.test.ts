@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import { buildInsights, RULES } from './insights.ts'
 import { planOnboarding } from './onboarding.ts'
 import { summarise } from '../ledger/summary.ts'
-import { SRS_CAP_FOREIGNER } from '../tax/calc.ts'
+import { SRS_CAP_FOREIGNER, SRS_CAP_CITIZEN_PR, RSTU_RELIEF_CAP_SELF } from '../tax/calc.ts'
+import { sampleNumbers } from './sampleHousehold.ts'
+import { optimiseReliefs } from '../tax/optimise.ts'
+import { taxInputsFromForm } from '../tax/fromForm.ts'
 
 const NOW = Date.UTC(2026, 10, 25)
 const DAY = 86_400_000
@@ -105,4 +108,76 @@ test('insight copy states arithmetic, never advice or products (KD3)', () => {
       assert.ok(i.href.startsWith('/'), `${i.id} links to the working`)
     }
   }
+})
+
+// --- year-end-reliefs -------------------------------------------------------
+
+const sgt = (iso: string) => Date.parse(`${iso}+08:00`)
+const FORM = { age: '34', residency: 'citizen', monthlySalary: '8000' }
+const withForm = (form: Record<string, any>) => ({ tax: { ...base.tax, marginalRate: 0.07, age: 34, inputs: form } })
+const yearEnd = (d: any, now: number) => buildInsights(d, { now, limit: 20 }).find((i) => i.id === 'year-end-reliefs')
+
+test('year-end reliefs: in the window it prices the room left with the optimiser', () => {
+  const now = sgt('2026-12-01T10:00:00')
+  const i = yearEnd(withForm(FORM), now)!
+  assert.ok(i, 'rule present')
+  assert.equal(i.priority, 75)
+  const inputs = taxInputsFromForm(FORM)
+  const room = SRS_CAP_CITIZEN_PR + RSTU_RELIEF_CAP_SELF
+  const opt = optimiseReliefs(inputs, { spare: room, levers: { cpfFamily: false } })
+  assert.ok(opt.saving > 0)
+  assert.match(i.fact, new RegExp(`cut about S\\$${Math.round(opt.saving).toLocaleString('en-SG')} of tax`))
+  assert.match(i.fact, new RegExp(`S\\$${Math.round(opt.used).toLocaleString('en-SG')} of room is left`))
+  assert.match(i.fact, /made by 31 Dec 2026 count for YA 2027/)
+  assert.match(i.fact, /SRS contributions and CPF cash top-ups/)
+  assert.match(i.fact, /31 days left\./)
+})
+
+test('year-end reliefs: only 1 Oct to 31 Dec, measured in Singapore time', () => {
+  const d = withForm(FORM)
+  assert.equal(yearEnd(d, sgt('2026-09-30T23:59:59')), undefined)
+  assert.ok(yearEnd(d, sgt('2026-10-01T00:00:00')))
+  assert.ok(yearEnd(d, sgt('2026-12-31T23:59:59')))
+  assert.equal(yearEnd(d, sgt('2027-01-01T00:00:00')), undefined)
+  // 17:00 UTC on 30 Sep is already 1 Oct in Singapore; 16:30 UTC on 31 Dec is already 1 Jan.
+  assert.ok(yearEnd(d, Date.parse('2026-09-30T17:00:00Z')))
+  assert.equal(yearEnd(d, Date.parse('2026-12-31T16:30:00Z')), undefined)
+  assert.match(yearEnd(d, sgt('2026-12-31T12:00:00'))!.fact, /1 day left\./)
+})
+
+test('year-end reliefs: needs saved TaxWise inputs with a salary', () => {
+  const now = sgt('2026-12-01T10:00:00')
+  assert.equal(yearEnd({ tax: base.tax }, now), undefined)
+  assert.equal(yearEnd(withForm({ age: '34', monthlySalary: '' }), now), undefined)
+  assert.equal(yearEnd({}, now), undefined)
+})
+
+test('year-end reliefs: gone once SRS and own-CPF room are used', () => {
+  const now = sgt('2026-12-01T10:00:00')
+  const full = { ...FORM, srsContribution: String(SRS_CAP_CITIZEN_PR), rstuSelf: String(RSTU_RELIEF_CAP_SELF) }
+  assert.equal(yearEnd(withForm(full), now), undefined)
+  // Room in just one lever keeps it alive, and the figure shrinks.
+  const half = yearEnd(withForm({ ...FORM, srsContribution: String(SRS_CAP_CITIZEN_PR) }), now)!
+  assert.ok(half)
+  assert.match(half.fact, new RegExp(`S\\$${RSTU_RELIEF_CAP_SELF.toLocaleString('en-SG')} of room is left`))
+})
+
+test('year-end reliefs: foreigners are told about SRS only', () => {
+  const now = sgt('2026-12-01T10:00:00')
+  const i = yearEnd(withForm({ ...FORM, residency: 'foreigner' }), now)!
+  assert.ok(i)
+  assert.match(i.fact, /^SRS contributions made by 31 Dec 2026/)
+  assert.doesNotMatch(`${i.title} ${i.fact}`, /CPF/)
+  assert.match(i.fact, new RegExp(`S\\$${SRS_CAP_FOREIGNER.toLocaleString('en-SG')} of room is left`))
+})
+
+test('year-end reliefs: states arithmetic, no advice wording', () => {
+  const ADVICE = /\b(you should|we recommend|recommend|consider buying|buy|sign up|best (fund|policy|plan)|switch to|open an account)\b/i
+  const i = yearEnd(withForm(FORM), sgt('2026-12-01T10:00:00'))!
+  assert.ok(!ADVICE.test(`${i.title} ${i.fact} ${i.linkLabel}`))
+})
+
+test('year-end reliefs: the sample household is unaffected', () => {
+  const now = sgt('2026-12-01T10:00:00')
+  assert.equal(yearEnd(sampleNumbers(now), now), undefined)
 })
