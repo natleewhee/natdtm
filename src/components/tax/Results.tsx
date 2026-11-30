@@ -23,7 +23,6 @@ const RELIEF_LABELS: Record<string, any> = {
   srs: 'SRS contributions',
   rstuSelf: 'CPF top-up: your own account',
   rstuFamily: 'CPF top-up: family members',
-  courseFees: 'Course fees',
   nsman: 'NSman relief',
   child: 'Qualifying Child Relief',
   parent: 'Parent relief',
@@ -34,7 +33,7 @@ export default function TaxResults({ result }: { result?: any; }) {
   if (!result) return null
   const {
     employmentIncome, reliefs, chargeableIncome, tax, marginal, effectiveRate,
-    employeeCpf, annualTakeHome, monthlyTakeHome,
+    isForeigner, employeeCpf, annualTakeHome, monthlyTakeHome,
     srsHeadroom, rstuHeadroom, maxSrsSaving, maxRstuSaving, nextThousand,
     capHeadroomSharedBetweenSrsAndRstu,
   } = result
@@ -120,7 +119,7 @@ export default function TaxResults({ result }: { result?: any; }) {
           What actually reaches you
         </div>
         <Row label="Total income" value={SGD(employmentIncome)} />
-        <Row label="− Your own CPF contribution" value={`−${SGD(employeeCpf)}`} indent />
+        {!isForeigner && <Row label="− Your own CPF contribution" value={`−${SGD(employeeCpf)}`} indent />}
         <Row label="− Income tax" value={`−${SGD(tax)}`} indent />
         <Row label="Annual take-home" value={SGD(annualTakeHome)} bold />
         <Row label="Monthly take-home" value={SGD(monthlyTakeHome)} bold tone="green" />

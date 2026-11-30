@@ -3,7 +3,7 @@
 import { useEffect, useState, type SetStateAction } from 'react'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
-import { calcTax, NSMAN_RELIEF, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF, RSTU_RELIEF_CAP_FAMILY, COURSE_FEES_CAP } from '@/lib/tax/calc'
+import { calcTax, taxYearLabel, NSMAN_RELIEF, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF, RSTU_RELIEF_CAP_FAMILY } from '@/lib/tax/calc'
 import { loadMyNumbers, saveTaxNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { MoneyInput, NumberInput, SectionDivider, Segmented } from '@/components/shared/inputs'
 import TaxResults from '@/components/tax/Results'
@@ -26,7 +26,6 @@ export default function TaxWisePage() {
   const [srsContribution, setSrsContribution] = useState('')
   const [rstuSelf, setRstuSelf] = useState('')
   const [rstuFamily, setRstuFamily] = useState('')
-  const [courseFees, setCourseFees] = useState('')
   const [nsmanStatus, setNsmanStatus] = useState('none')
   const [childCount, setChildCount] = useState('')
   const [parentLivingWith, setParentLivingWith] = useState('')
@@ -59,12 +58,12 @@ export default function TaxWisePage() {
       const setters: Record<string, any> = {
         age: setAge, residency: setResidency, monthlySalary: setMonthlySalary, annualBonus: setAnnualBonus,
         otherIncome: setOtherIncome, srsContribution: setSrsContribution, rstuSelf: setRstuSelf,
-        rstuFamily: setRstuFamily, courseFees: setCourseFees, nsmanStatus: setNsmanStatus,
+        rstuFamily: setRstuFamily, nsmanStatus: setNsmanStatus,
         childCount: setChildCount, parentLivingWith: setParentLivingWith,
         parentNotLivingWith: setParentNotLivingWith, otherReliefs: setOtherReliefs,
       }
       for (const [k, v] of Object.entries(shared)) setters[k]?.(v)
-      if (['srsContribution', 'rstuSelf', 'rstuFamily', 'courseFees', 'childCount', 'parentLivingWith', 'parentNotLivingWith', 'otherReliefs'].some((k) => shared[k])) setShowMoreReliefs(true)
+      if (['srsContribution', 'rstuSelf', 'rstuFamily', 'childCount', 'parentLivingWith', 'parentNotLivingWith', 'otherReliefs'].some((k) => shared[k])) setShowMoreReliefs(true)
       setFromShare(true)
       setCalculated(true)
       setHasRestored(true)
@@ -80,7 +79,6 @@ export default function TaxWisePage() {
       setSrsContribution(saved.srsContribution ?? '')
       setRstuSelf(saved.rstuSelf ?? '')
       setRstuFamily(saved.rstuFamily ?? '')
-      setCourseFees(saved.courseFees ?? '')
       setNsmanStatus(saved.nsmanStatus ?? 'none')
       setChildCount(saved.childCount ?? '')
       setParentLivingWith(saved.parentLivingWith ?? '')
@@ -108,7 +106,7 @@ export default function TaxWisePage() {
     if (!hasRestored || fromShare) return
     const ok = saveToolInputs('tax', {
       age, residency, monthlySalary, annualBonus, otherIncome,
-      srsContribution, rstuSelf, rstuFamily, courseFees, nsmanStatus,
+      srsContribution, rstuSelf, rstuFamily, nsmanStatus,
       childCount, parentLivingWith, parentNotLivingWith, otherReliefs, showMoreReliefs,
     })
     // Only flash "Saved" when the write actually landed — saveToolInputs
@@ -120,7 +118,7 @@ export default function TaxWisePage() {
     }
   }, [
     hasRestored, fromShare, age, residency, monthlySalary, annualBonus, otherIncome,
-    srsContribution, rstuSelf, rstuFamily, courseFees, nsmanStatus,
+    srsContribution, rstuSelf, rstuFamily, nsmanStatus,
     childCount, parentLivingWith, parentNotLivingWith, otherReliefs, showMoreReliefs,
   ])
 
@@ -137,7 +135,7 @@ export default function TaxWisePage() {
     age: num(age), isForeigner: residency === 'foreigner',
     monthlySalary: num(monthlySalary), annualBonus: num(annualBonus), otherIncome: num(otherIncome),
     srsContribution: num(srsContribution), rstuSelf: num(rstuSelf), rstuFamily: num(rstuFamily),
-    courseFees: num(courseFees), nsmanStatus,
+    nsmanStatus,
     childCount: num(childCount),
     parentReliefLivingWith: num(parentLivingWith), parentReliefNotLivingWith: num(parentNotLivingWith),
     otherReliefs: num(otherReliefs),
@@ -164,7 +162,7 @@ export default function TaxWisePage() {
   const share = async () => {
     const url = buildShareUrl('tax', {
       age, residency, monthlySalary, annualBonus, otherIncome, srsContribution, rstuSelf, rstuFamily,
-      courseFees, nsmanStatus, childCount, parentLivingWith, parentNotLivingWith, otherReliefs,
+      nsmanStatus, childCount, parentLivingWith, parentNotLivingWith, otherReliefs,
     }, window.location.origin)
     setShareState(await shareOrCopy(url, 'My TaxWise result'))
   }
@@ -211,17 +209,20 @@ export default function TaxWisePage() {
             </div>
           )}
 
+          <p data-testid="tax-year" style={{ margin: '0 0 12px', fontSize: C.xs, color: C.muted, fontWeight: 600 }}>{taxYearLabel()}</p>
           <SectionDivider label="You" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <NumberInput id="tax-age" label="Age" hint="Sets your Earned Income Relief and CPF rate" value={age} onChange={(e: any) => setAge(e.target.value)} />
             <div>
-              <label style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Residency</label>
+              <label id="tax-residency-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Residency</label>
+              <div role="group" aria-labelledby="tax-residency-label">
               <Segmented
                 value={residency} onChange={setResidency}
                 options={[{ value: 'citizen', label: 'Citizen / PR' }, { value: 'foreigner', label: 'Foreigner' }]}
               />
+              </div>
               <p style={{ marginTop: 8, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
-                Affects your SRS cap ({SGD(srsCap)}). This tool assumes you&apos;re a tax resident either way.
+                Affects your SRS cap ({SGD(srsCap)}). Foreigners pay no CPF, so the CPF deduction and CPF top-up relief are left out. This tool assumes you&apos;re a tax resident either way.
               </p>
             </div>
           </div>
@@ -258,13 +259,13 @@ export default function TaxWisePage() {
                 color: showMoreReliefs ? C.accent : C.muted, fontFamily: C.fontBody,
               }}
             >
-              {showMoreReliefs ? '− ' : '+ '} Other reliefs (NSman, children, parents, courses)
+              {showMoreReliefs ? '− ' : '+ '} Other reliefs (NSman, children, parents)
             </button>
             {showMoreReliefs && (
               <div style={{ marginTop: 14 }}>
                 <div style={{ marginBottom: 14 }}>
-                  <label style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>NSman status</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <label id="tax-nsman-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>NSman status</label>
+                  <div role="group" aria-labelledby="tax-nsman-label" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     {[
                       { value: 'none', label: 'Not applicable' },
                       { value: 'nonKeyInactive', label: `No activity (${SGD(NSMAN_RELIEF.nonKeyInactive)})` },
@@ -292,7 +293,6 @@ export default function TaxWisePage() {
                   <NumberInput id="tax-children" label="Qualifying children" hint="$4,000 each" value={childCount} onChange={(e: any) => setChildCount(e.target.value)} />
                   <NumberInput id="tax-parent-with" label="Parents living with you" hint="$9,000 each" value={parentLivingWith} onChange={(e: any) => setParentLivingWith(e.target.value)} />
                   <NumberInput id="tax-parent-without" label="Parents not living with you" hint="$5,500 each" value={parentNotLivingWith} onChange={(e: any) => setParentNotLivingWith(e.target.value)} />
-                  <MoneyInput id="tax-course" label="Course fees" hint={`Capped at ${SGD(COURSE_FEES_CAP)}`} value={courseFees} onChange={(e: any) => setCourseFees(e.target.value)} />
                   <MoneyInput id="tax-other-reliefs" label="Any other reliefs" hint="e.g. Working Mother's Child Relief, life insurance relief" value={otherReliefs} onChange={(e: any) => setOtherReliefs(e.target.value)} />
                 </div>
               </div>

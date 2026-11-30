@@ -29,7 +29,6 @@ export const SHARE_FIELDS: Record<string, Record<string, any>> = {
     srs: { field: 'srsContribution', ...num },
     rs: { field: 'rstuSelf', ...num },
     rf: { field: 'rstuFamily', ...num },
-    cf: { field: 'courseFees', ...num },
     ns: { field: 'nsmanStatus', ...oneOf(...Object.keys(NSMAN_RELIEF)) },
     ch: { field: 'childCount', ...num },
     pl: { field: 'parentLivingWith', ...num },

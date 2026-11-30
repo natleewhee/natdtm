@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   taxOnChargeableIncome, marginalRate, earnedIncomeRelief,
   cpfEmployeeRateForAge, monthlyEmployeeCpf, annualEmployeeCpf,
-  totalReliefs, reliefValue, calcTax,
+  totalReliefs, reliefValue, calcTax, taxYearLabel,
   PERSONAL_RELIEF_CAP, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF,
 } from './calc.ts'
 import { CPF_OW_CEILING } from '../retire/cpf.ts'
@@ -241,4 +241,42 @@ test('calcTax effective rate is below the marginal rate', () => {
   const r = calcTax({ monthlySalary: 15_000, age: 40 })
   assert.ok(r.effectiveRate < r.marginal)
   assert.ok(r.effectiveRate > 0)
+})
+
+// ─── Course Fees Relief ended from YA 2026 ───────────────────────────────
+
+test('Course Fees Relief is ignored: no breakdown line, no effect on totals', () => {
+  const base = { age: 35, monthlySalary: 10_000 }
+  const plain = totalReliefs(base)
+  const withCourse = totalReliefs({ ...base, courseFees: 5_000 })
+  assert.equal('courseFees' in withCourse.breakdown, false)
+  assert.equal(withCourse.raw, plain.raw)
+  assert.equal(calcTax({ ...base, courseFees: 5_000 } as any).tax, calcTax(base as any).tax)
+})
+
+test('taxYearLabel maps income year to the following YA, in Singapore time', () => {
+  assert.equal(taxYearLabel(new Date('2026-11-30T12:00:00Z')), 'Income earned in 2026 · YA 2027')
+  // 31 Dec 2026 17:00 UTC is already 1 Jan 2027 in Singapore.
+  assert.equal(taxYearLabel(new Date('2026-12-31T17:00:00Z')), 'Income earned in 2027 · YA 2028')
+})
+
+// ─── Foreigners pay no CPF ───────────────────────────────────────────────
+
+test('a foreigner has no CPF deduction, relief or top-up headroom', () => {
+  const inp = { monthlySalary: 10_000, age: 35 }
+  const f: any = calcTax({ ...inp, isForeigner: true })
+  const c: any = calcTax(inp)
+  assert.equal(f.employeeCpf, 0)
+  assert.equal(f.reliefs.breakdown.cpf, 0)
+  assert.equal(f.rstuHeadroom, 0)
+  assert.equal(f.annualTakeHome, f.employmentIncome - f.tax)
+  assert.ok(f.tax > c.tax)
+  assert.ok(c.employeeCpf > 0)
+})
+
+test('a foreigner\'s CPF top-up inputs are ignored', () => {
+  const r = totalReliefs({ age: 35, monthlySalary: 10_000, isForeigner: true, rstuSelf: 8_000, rstuFamily: 8_000, srsContribution: 20_000 })
+  assert.equal(r.breakdown.rstuSelf, 0)
+  assert.equal(r.breakdown.rstuFamily, 0)
+  assert.equal(r.breakdown.srs, 20_000)
 })
