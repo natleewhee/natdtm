@@ -23,8 +23,9 @@ test('a new visitor sees the pitch, a labelled sample and one card per decision'
 })
 
 test('onboarding fills the dashboard and pre-fills the tools', async ({ page }) => {
-  // Pinned outside 1 Oct to 31 Dec so the year-end relief insight (which
-  // outranks living costs) does not change which insights are shown.
+  // Pinned outside 1 Oct to 31 Dec: this test asserts the SRS per-S$1,000
+  // insight, which steps aside for the year-end insight in that window
+  // (covered in year-end-reliefs.spec.js).
   await page.clock.setFixedTime('2026-06-15T10:00:00+08:00')
   await page.goto('/start')
   await expect(page.getByText('Step 1 of 6')).toBeVisible()

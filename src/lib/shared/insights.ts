@@ -91,7 +91,8 @@ export const RULES = [
   },
   {
     id: 'srs-per-thousand',
-    applies: (d: { tax: { marginalRate: any } }) => (d.tax?.marginalRate || 0) > 0,
+    // While the year-end insight applies it already prices SRS, so this one steps aside.
+    applies: (d: any, s: any, now: number) => (d.tax?.marginalRate || 0) > 0 && !(yearEndWindow(now) && yearEndRoom(d.tax?.inputs, d.tax?.age)),
     build: (d: { tax: { marginalRate: any, inputs?: { residency?: string } } }) => {
       // marginalRate is stored as a fraction (0.07 = 7%).
       const rate = d.tax.marginalRate
@@ -116,7 +117,7 @@ export const RULES = [
       return {
         priority: 75,
         title: `${money(r.room)} of tax relief room closes on 31 Dec`,
-        fact: `${what} made by 31 Dec ${w.year} count for YA ${w.year + 1}. ${money(r.room)} of room is left; using all of it would cut about ${money(r.saving)} of tax. ${days} ${days === 1 ? 'day' : 'days'} left.`,
+        fact: `${what} made by 31 Dec ${w.year} count for YA ${w.year + 1}. ${money(r.room)} of room is left${r.foreigner ? '' : ' (CPF top-ups also depend on room under your MediSave and SA/RA limits)'}; using all of it would cut about ${money(r.saving)} of tax. ${days} ${days === 1 ? 'day' : 'days'} left.`,
       }
     },
     toolId: 'tax', href: '/tax', linkLabel: 'See the reliefs in TaxWise',
