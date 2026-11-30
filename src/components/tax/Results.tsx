@@ -23,7 +23,6 @@ const RELIEF_LABELS: Record<string, any> = {
   srs: 'SRS contributions',
   rstuSelf: 'CPF top-up: your own account',
   rstuFamily: 'CPF top-up: family members',
-  courseFees: 'Course fees',
   nsman: 'NSman relief',
   child: 'Qualifying Child Relief',
   parent: 'Parent relief',

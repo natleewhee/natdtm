@@ -30,7 +30,6 @@ at the bottom.
 | `SRS_CAP_CITIZEN_PR` / `SRS_CAP_FOREIGNER` | $15,300 / $35,700 (unchanged since 2016) | [IRAS — SRS contributions](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/special-tax-schemes/srs-contributions) | 2026-08-31 ✓ |
 | `RSTU_RELIEF_CAP_SELF` / `_FAMILY` | $8,000 / $8,000 | [IRAS — CPF cash top-up relief](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/central-provident-fund-(cpf)-cash-top-up-relief) | 2026-08-31 ✓ |
 | `FAMILY_INCOME_LIMIT` (`src/lib/tax/optimise.ts`) | $8,000: the most a spouse or sibling may have earned the year before for a cash top-up to them to earn relief (was $4,000 up to YA 2024). Also encoded: MediSave cash top-ups share the $8,000 self cap from 1 Jan 2022, and top-ups attracting a Matched MediSave grant get no relief for top-ups made from 1 Jan 2026 | [IRAS — CPF cash top-up relief](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/central-provident-fund-(cpf)-cash-top-up-relief), [IRAS — CPF relief for employees](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/central-provident-fund(cpf)-relief-for-employees) | 2026-11-27 ✓ |
-| `COURSE_FEES_CAP` | $5,500 | [IRAS — Course fees relief](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/course-fees-relief) | 2026-08-31 ✓ |
 | `EARNED_INCOME_RELIEF`, `PARENT_RELIEF_*`, `CHILD_RELIEF`, `NSMAN_RELIEF` | $1k/$6k/$8k by age; $9k/$5.5k; $4k; $1.5k–$5k | [IRAS — Tax reliefs](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs) | 2026-08-31 ✓ |
 
 ## CPF — `src/lib/retire/cpf.ts` (`CPF_RATES_AS_OF = '2026-01-01'`)
@@ -112,6 +111,7 @@ None.
 
 ## Resolved discrepancies
 
+- **2026-11-30** — TaxWise offered Course Fees Relief (`COURSE_FEES_CAP`, S$5,500). IRAS: "Course Fees Relief has been discontinued with effect from Year of Assessment (YA) 2026" (last claimable in YA 2025); MOF reply of 8 Apr 2026 confirms no plans to reintroduce it. The constant, input and relief line are removed; saved profiles and share links carrying `courseFees` / `cf=` still load and the value is ignored.
 - **2026-11-26** — VES: seven C2/C3 cars in `cars.json` carried pre-2026 surcharges (S$15,000 / S$25,000 instead of S$22,500 / S$35,000). VES is now derived from each car's band and the date (`VES_SCHEDULE`), with 2027's amounts applying from 1 Jan 2027.
 - **2026-11-26** — EEAI: older EVs were all capped at 2026's S$7,500; caps now follow the registration date (S$20k 2021–23, S$15k 2024–25).
 - **2026-11-26** — The single "0–55" CPF band (under-35 split for everyone below 55) is split into ≤35 / 35–45 / 45–50 / 50–55 per CPF Board's allocation table; SA and MA were understated for ages 35–55.

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   taxOnChargeableIncome, marginalRate, earnedIncomeRelief,
   cpfEmployeeRateForAge, monthlyEmployeeCpf, annualEmployeeCpf,
-  totalReliefs, reliefValue, calcTax,
+  totalReliefs, reliefValue, calcTax, taxYearLabel,
   PERSONAL_RELIEF_CAP, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF,
 } from './calc.ts'
 import { CPF_OW_CEILING } from '../retire/cpf.ts'
@@ -241,4 +241,21 @@ test('calcTax effective rate is below the marginal rate', () => {
   const r = calcTax({ monthlySalary: 15_000, age: 40 })
   assert.ok(r.effectiveRate < r.marginal)
   assert.ok(r.effectiveRate > 0)
+})
+
+// ─── Course Fees Relief ended from YA 2026 ───────────────────────────────
+
+test('Course Fees Relief is ignored: no breakdown line, no effect on totals', () => {
+  const base = { age: 35, monthlySalary: 10_000 }
+  const plain = totalReliefs(base)
+  const withCourse = totalReliefs({ ...base, courseFees: 5_000 })
+  assert.equal('courseFees' in withCourse.breakdown, false)
+  assert.equal(withCourse.raw, plain.raw)
+  assert.equal(calcTax({ ...base, courseFees: 5_000 } as any).tax, calcTax(base as any).tax)
+})
+
+test('taxYearLabel maps income year to the following YA, in Singapore time', () => {
+  assert.equal(taxYearLabel(new Date('2026-11-30T12:00:00Z')), 'Income earned in 2026 · YA 2027')
+  // 31 Dec 2026 17:00 UTC is already 1 Jan 2027 in Singapore.
+  assert.equal(taxYearLabel(new Date('2026-12-31T17:00:00Z')), 'Income earned in 2027 · YA 2028')
 })

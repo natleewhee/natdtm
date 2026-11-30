@@ -55,8 +55,6 @@ export const SRS_CAP_FOREIGNER = 35_700
 export const RSTU_RELIEF_CAP_SELF = 8_000
 export const RSTU_RELIEF_CAP_FAMILY = 8_000
 
-// Course fees relief cap.
-export const COURSE_FEES_CAP = 5_500
 
 // Parent/handicapped-parent relief, per dependant.
 export const PARENT_RELIEF_LIVING_WITH = 9_000
@@ -182,6 +180,18 @@ export function marginalRate(chargeableIncome: number): number {
   return TAX_BANDS[TAX_BANDS.length - 1].rate
 }
 
+/**
+ * Label for the tax year this tool works out: income earned in the current
+ * calendar year (Singapore time) is assessed in the next Year of Assessment.
+ * The clock is injectable so tests never depend on the real date.
+ * @param {Date} [now]
+ * @returns {string} e.g. "Income earned in 2026 · YA 2027"
+ */
+export function taxYearLabel(now: Date = new Date()): string {
+  const year = new Date(now.getTime() + 8 * 3_600_000).getUTCFullYear()
+  return `Income earned in ${year} · YA ${year + 1}`
+}
+
 // Sums every relief the user claims, then applies the overall personal
 // relief cap. Returns both the raw and capped totals so the UI can point
 // out when someone is claiming past the ceiling for no benefit.
@@ -190,7 +200,7 @@ export function marginalRate(chargeableIncome: number): number {
  * relief cap. Returns both the raw and capped totals so the UI can point
  * out when someone is claiming past the ceiling for no benefit.
  * @param {object} inputs - Relief inputs (age, monthlySalary, annualBonus,
- *   srsContribution, rstuSelf, rstuFamily, courseFees, nsmanStatus,
+ *   srsContribution, rstuSelf, rstuFamily, nsmanStatus,
  *   childCount, parentReliefLivingWith, parentReliefNotLivingWith,
  *   otherReliefs, isForeigner).
  * @returns {{breakdown: object, raw: number, capped: number, cappedOut: boolean, srsCap: number}}
@@ -201,7 +211,7 @@ export function totalReliefs(inputs: Record<string, any>): {breakdown: Record<st
   const {
     age = 0, monthlySalary = 0, annualBonus = 0,
     srsContribution = 0, rstuSelf = 0, rstuFamily = 0,
-    courseFees = 0, nsmanStatus = 'none',
+    nsmanStatus = 'none',
     childCount = 0, parentReliefLivingWith = 0, parentReliefNotLivingWith = 0,
     otherReliefs = 0, isForeigner = false,
   } = inputs
@@ -212,7 +222,6 @@ export function totalReliefs(inputs: Record<string, any>): {breakdown: Record<st
   const srs = Math.min(Math.max(0, Number(srsContribution) || 0), srsCap)
   const rstuSelfClaimed = Math.min(Math.max(0, Number(rstuSelf) || 0), RSTU_RELIEF_CAP_SELF)
   const rstuFamilyClaimed = Math.min(Math.max(0, Number(rstuFamily) || 0), RSTU_RELIEF_CAP_FAMILY)
-  const course = Math.min(Math.max(0, Number(courseFees) || 0), COURSE_FEES_CAP)
   const nsman = NSMAN_RELIEF[nsmanStatus] ?? 0
   const child = Math.max(0, Number(childCount) || 0) * CHILD_RELIEF
   const parent = Math.max(0, Number(parentReliefLivingWith) || 0) * PARENT_RELIEF_LIVING_WITH
@@ -221,7 +230,7 @@ export function totalReliefs(inputs: Record<string, any>): {breakdown: Record<st
 
   const breakdown = {
     earnedIncome, cpf, srs, rstuSelf: rstuSelfClaimed, rstuFamily: rstuFamilyClaimed,
-    courseFees: course, nsman, child, parent, other,
+    nsman, child, parent, other,
   }
   const raw = Object.values(breakdown).reduce((a, b) => a + b, 0)
   const capped = Math.min(raw, PERSONAL_RELIEF_CAP)

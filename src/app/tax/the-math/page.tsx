@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { C } from '@/lib/shared/theme'
 import { SGD } from '@/lib/shared/money'
-import { TAX_RATES_AS_OF, TAX_BANDS, PERSONAL_RELIEF_CAP, EARNED_INCOME_RELIEF, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF, RSTU_RELIEF_CAP_FAMILY, COURSE_FEES_CAP, PARENT_RELIEF_LIVING_WITH, PARENT_RELIEF_NOT_LIVING_WITH, CHILD_RELIEF, NSMAN_RELIEF, CPF_EMPLOYEE_SHARE } from '@/lib/tax/calc'
+import { TAX_RATES_AS_OF, TAX_BANDS, PERSONAL_RELIEF_CAP, EARNED_INCOME_RELIEF, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF, RSTU_RELIEF_CAP_FAMILY, PARENT_RELIEF_LIVING_WITH, PARENT_RELIEF_NOT_LIVING_WITH, CHILD_RELIEF, NSMAN_RELIEF, CPF_EMPLOYEE_SHARE } from '@/lib/tax/calc'
 import { CPF_OW_CEILING, CPF_ANNUAL_CEILING } from '@/lib/retire/cpf'
 import { FAMILY_INCOME_LIMIT, PRIORITY_ORDER, LEVER_INFO } from '@/lib/tax/optimise'
 import { SRS_RETIREMENT_AGE } from '@/lib/retire/srs'
@@ -116,11 +116,10 @@ CPF cash top-ups (RSTU):
 Qualifying Child       ${SGD(CHILD_RELIEF)} per child
 Parent, living with    ${SGD(PARENT_RELIEF_LIVING_WITH)} each
 Parent, not living with ${SGD(PARENT_RELIEF_NOT_LIVING_WITH)} each
-Course fees            ${SGD(COURSE_FEES_CAP)}
 NSman                  ${SGD(NSMAN_RELIEF.nonKeyInactive)} – ${SGD(NSMAN_RELIEF.keyActive)}
 
 TOTAL PERSONAL RELIEFS CAPPED AT ${SGD(PERSONAL_RELIEF_CAP)}`}</Formula>
-          <Caveat>Working Mother&apos;s Child Relief is a percentage of earned income rather than a flat sum and depends on birth order, so it isn&apos;t modeled. Enter it under &quot;any other reliefs&quot; if it applies to you. Life insurance relief (only available if your CPF contributions are under $5,000) and the various handicapped-dependant reliefs are likewise not broken out. Personal Income Tax Rebates, which Parliament has granted in some years and not others, are not applied. If one is announced for your Year of Assessment your actual bill will be lower than shown.</Caveat>
+          <Caveat>Course Fees Relief ended from YA 2026, so it is no longer offered here. Working Mother&apos;s Child Relief is a percentage of earned income rather than a flat sum and depends on birth order, so it isn&apos;t modeled. Enter it under &quot;any other reliefs&quot; if it applies to you. Life insurance relief (only available if your CPF contributions are under $5,000) and the various handicapped-dependant reliefs are likewise not broken out. Personal Income Tax Rebates, which Parliament has granted in some years and not others, are not applied. If one is announced for your Year of Assessment your actual bill will be lower than shown.</Caveat>
         </Section>
 
         <Section title="What a relief is actually worth">

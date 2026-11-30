@@ -6,7 +6,7 @@ import { NSMAN_RELIEF } from '../tax/calc.ts'
 const ORIGIN = 'https://natdtm.vercel.app'
 const FORM = {
   age: '34', residency: 'citizen', monthlySalary: '8000', annualBonus: '16000', otherIncome: '',
-  srsContribution: '5000', rstuSelf: '', rstuFamily: '', courseFees: '', nsmanStatus: 'keyActive',
+  srsContribution: '5000', rstuSelf: '', rstuFamily: '', nsmanStatus: 'keyActive',
   childCount: '0', parentLivingWith: '', parentNotLivingWith: '', otherReliefs: '',
 }
 
@@ -45,4 +45,10 @@ test('only links flagged as shares are read', () => {
 
 test('the NSman enum follows the tax engine', () => {
   assert.deepEqual(SHARE_FIELDS.tax.ns.values, Object.keys(NSMAN_RELIEF))
+})
+
+test('a legacy TaxWise link carrying cf= still parses, with the value ignored', () => {
+  const parsed = parseShare('tax', new URLSearchParams({ shared: '1', s: '9000', cf: '3000' }))
+  assert.equal(parsed?.monthlySalary, '9000')
+  assert.equal(parsed && 'courseFees' in parsed, false)
 })
