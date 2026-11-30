@@ -8,8 +8,10 @@
 //   190% on next $20k, 250% on next $20k, 320% above $80k.
 // - PARF rebate (car deregistered at age ≤10yr), TWO schedules chosen by when
 //   the car's COE was issued — see PARF_SCHEDULES below:
-//     legacy       75% of ARF at ≤5yr, stepping down 5 pts/yr to 50% at 9–10yr,
-//                  capped at S$60,000 (Budget 2023).
+//     pre2023      75% of ARF at ≤5yr, stepping down 5 pts/yr to 50% at 9–10yr,
+//                  no cap (cars registered before 15 Feb 2023).
+//     legacy       same percentages, capped at S$60,000 (Budget 2023; cars
+//                  registered 15 Feb 2023 – before the 2026 cutover).
 //     revised2026  30% at ≤5yr, stepping down 5 pts/yr to 5% at 9–10yr, capped
 //                  at S$30,000, for COEs from the 2nd Feb 2026 bidding exercise
 //                  onwards (Budget 2026).
@@ -39,12 +41,20 @@ export const PARF_AS_OF = '2026-02-16'
 // pcts[i] is the rebate share of ARF paid for a car deregistered at age ≤ i+5
 // (so pcts[0] covers ≤5yr, pcts[5] covers 9–10yr). Nothing after 10yr.
 export const PARF_SCHEDULES = {
+  pre2023:     { cap: Infinity, pcts: [0.75, 0.70, 0.65, 0.60, 0.55, 0.50] },
   legacy:      { cap: 60000, pcts: [0.75, 0.70, 0.65, 0.60, 0.55, 0.50] },
   revised2026: { cap: 30000, pcts: [0.30, 0.25, 0.20, 0.15, 0.10, 0.05] },
 }
 
+// The S$60,000 cap applies to cars registered from 15 Feb 2023 (COEs from the
+// Feb 2023 bidding exercise); earlier cars keep the uncapped schedule
+// (OneMotoring, "Tax structure", re-verified 2026-11-30).
+export const PARF_CAP_FROM = '2023-02-15'
+
+export type ParfRegime = 'pre2023' | 'legacy' | 'revised2026'
+
 // What a car registered today gets — the default for new-car math.
-export const PARF_REGIME_CURRENT = 'revised2026'
+export const PARF_REGIME_CURRENT: ParfRegime = 'revised2026'
 
 // Legacy cap, kept as a named export for existing importers.
 export const PARF_CAP = PARF_SCHEDULES.legacy.cap
@@ -112,12 +122,13 @@ const MS_PER_YEAR = 365.25 * 86_400_000
  * Which PARF schedule applies to a car whose COE was issued on a given date.
  * An unparseable date falls back to the current schedule.
  * @param {Date|string|number} coeIssuedOn - COE issue / registration date.
- * @returns {'legacy'|'revised2026'} The schedule key.
+ * @returns {ParfRegime} The schedule key.
  */
-export function parfRegimeFor(coeIssuedOn: Date|string|number): 'legacy'|'revised2026' {
+export function parfRegimeFor(coeIssuedOn: Date|string|number): ParfRegime {
   const t = new Date(coeIssuedOn).getTime()
   if (!Number.isFinite(t)) return PARF_REGIME_CURRENT
-  return t >= new Date(PARF_AS_OF).getTime() ? 'revised2026' : 'legacy'
+  if (t >= new Date(PARF_AS_OF).getTime()) return 'revised2026'
+  return t >= new Date(PARF_CAP_FROM).getTime() ? 'legacy' : 'pre2023'
 }
 
 /**
@@ -135,9 +146,9 @@ export function registrationDateForAge(ageYears: number, now: Date = new Date())
  * cars and the user's existing car, where only the age is known.
  * @param {number} ageYears - The car's current age in years.
  * @param {Date} [now=new Date()] - The current date.
- * @returns {'legacy'|'revised2026'} The schedule key.
+ * @returns {ParfRegime} The schedule key.
  */
-export function parfRegimeForAge(ageYears: number, now: Date = new Date()): 'legacy'|'revised2026' {
+export function parfRegimeForAge(ageYears: number, now: Date = new Date()): ParfRegime {
   return parfRegimeFor(registrationDateForAge(ageYears, now))
 }
 
@@ -211,24 +222,24 @@ export function calcARF(omv: number): number {
  * PARF rebate percentage by age at deregistration, stepping down 5 points a
  * year over ten years and nil after (see PARF_SCHEDULES for each regime).
  * @param {number} ageYears - Vehicle age in years at deregistration.
- * @param {'legacy'|'revised2026'} [regime=PARF_REGIME_CURRENT] - Schedule to use.
+ * @param {ParfRegime} [regime=PARF_REGIME_CURRENT] - Schedule to use.
  * @returns {number} PARF rebate rate as a decimal (e.g. 0.30 for 30%).
  */
-export function parfPct(ageYears: number, regime: 'legacy'|'revised2026' = PARF_REGIME_CURRENT): number {
+export function parfPct(ageYears: number, regime: ParfRegime = PARF_REGIME_CURRENT): number {
   if (!(ageYears <= 10)) return 0
   const { pcts } = PARF_SCHEDULES[regime]
   return pcts[Math.max(0, Math.ceil(ageYears) - 5)]
 }
 
 /**
- * PARF rebate in dollars, capped at the regime's cap (S$60,000 legacy,
- * S$30,000 revised).
+ * PARF rebate in dollars, capped at the regime's cap (none before 15 Feb
+ * 2023, S$60,000 legacy, S$30,000 revised).
  * @param {number} netArf - Net ARF (after VES/EEAI) in dollars.
  * @param {number} ageYears - Vehicle age in years at deregistration.
- * @param {'legacy'|'revised2026'} [regime=PARF_REGIME_CURRENT] - Schedule to use.
+ * @param {ParfRegime} [regime=PARF_REGIME_CURRENT] - Schedule to use.
  * @returns {number} PARF rebate in dollars.
  */
-export function calcPARF(netArf: number, ageYears: number, regime: 'legacy'|'revised2026' = PARF_REGIME_CURRENT): number {
+export function calcPARF(netArf: number, ageYears: number, regime: ParfRegime = PARF_REGIME_CURRENT): number {
   return Math.min(netArf * parfPct(ageYears, regime), PARF_SCHEDULES[regime].cap)
 }
 

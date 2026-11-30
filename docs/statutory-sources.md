@@ -4,15 +4,15 @@ Every hard-coded Singapore statutory figure in the calculation engines, with
 its authoritative source and the date it was last verified. `src/lib/shared/statutory-currency.test.ts`
 asserts this file stays current and lists every `*_AS_OF` marker in the code.
 
-**Audit date: 2026-08-31**
+**Audit date: 2026-11-30**
 
 `src/lib/shared/statutory-currency.test.ts` fails CI when this audit is more
 than ~3 months old, when anything is left under *Open discrepancies*, or when
 an entry under *Scheduled changes* has reached its effective date while still
-`pending`. Rows re-checked on 2026-10-18 (marked below) were verified against
-excerpts of the official CPF Board and LTA pages; `cpf.gov.sg` could not be
-fetched directly from that session, so a full re-audit should still open
-each source in a browser and move the Audit date.
+`pending`. The 2026-11-30 audit re-read every IRAS, MOM, HDB, LTA/OneMotoring
+and CPF Board page cited below. The one exception is CPF Board's allocation
+PDFs, which could not be fetched; those rows keep their 2026-11-26 date and
+say so.
 
 When re-verifying: check each source URL, update the value **and** its
 `*_AS_OF` marker in the code if it changed, update the "Verified" column and
@@ -25,14 +25,14 @@ at the bottom.
 
 | Constant | Value | Source | Verified |
 |---|---|---|---|
-| `TAX_BANDS` | Resident progressive schedule, YA2024 onwards (0% to 24%, top rates 23% on $500k–1M and 24% above $1M) | [IRAS — Individual income tax rates](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-rates/individual-income-tax-rates) | 2026-08-31 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `PERSONAL_RELIEF_CAP` | $80,000 per YA (unchanged since YA2018) | [IRAS — Personal income tax relief cap](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/personal-income-tax-relief-cap) | 2026-08-31 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `SRS_CAP_CITIZEN_PR` / `SRS_CAP_FOREIGNER` | $15,300 / $35,700 (unchanged since 2016) | [IRAS — SRS contributions](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/special-tax-schemes/srs-contributions) | 2026-08-31 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `RSTU_RELIEF_CAP_SELF` / `_FAMILY` | $8,000 / $8,000 | [IRAS — CPF cash top-up relief](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/central-provident-fund-(cpf)-cash-top-up-relief) | 2026-08-31 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `FAMILY_INCOME_LIMIT` (`src/lib/tax/optimise.ts`) | $8,000: the most a spouse or sibling may have earned the year before for a cash top-up to them to earn relief (was $4,000 up to YA 2024). Also encoded: MediSave cash top-ups share the $8,000 self cap from 1 Jan 2022, and top-ups attracting a Matched MediSave grant get no relief for top-ups made from 1 Jan 2026 | [IRAS — CPF cash top-up relief](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/central-provident-fund-(cpf)-cash-top-up-relief), [IRAS — CPF relief for employees](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/central-provident-fund(cpf)-relief-for-employees) | 2026-11-27 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `EARNED_INCOME_RELIEF`, `PARENT_RELIEF_*`, `CHILD_RELIEF`, `NSMAN_RELIEF` | $1k/$6k/$8k by age; $9k/$5.5k; $4k; $1.5k–$5k | [IRAS — Tax reliefs](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs) | 2026-08-31 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
+| `TAX_BANDS` | Resident progressive schedule, YA2024 onwards (0% to 24%, top rates 23% on $500k–1M and 24% above $1M) | [IRAS — Individual income tax rates](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-rates/individual-income-tax-rates) | 2026-11-30 ✓ |
+| `PERSONAL_RELIEF_CAP` | $80,000 per YA (unchanged since YA2018) | [IRAS — Personal income tax relief cap](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/personal-income-tax-relief-cap) | 2026-11-30 ✓ |
+| `SRS_CAP_CITIZEN_PR` / `SRS_CAP_FOREIGNER` | $15,300 / $35,700 (unchanged since 2016) | [IRAS — SRS contributions](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/special-tax-schemes/srs-contributions) | 2026-11-30 ✓ |
+| `RSTU_RELIEF_CAP_SELF` / `_FAMILY` | $8,000 / $8,000 | [IRAS — CPF cash top-up relief](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/central-provident-fund-(cpf)-cash-top-up-relief) | 2026-11-30 ✓ |
+| `FAMILY_INCOME_LIMIT` (`src/lib/tax/optimise.ts`) | $8,000: the most a spouse or sibling may have earned the year before for a cash top-up to them to earn relief (was $4,000 up to YA 2024). Also encoded: MediSave cash top-ups share the $8,000 self cap from 1 Jan 2022, and top-ups attracting a Matched MediSave grant get no relief for top-ups made from 1 Jan 2026 | [IRAS — CPF cash top-up relief](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/central-provident-fund-(cpf)-cash-top-up-relief), [IRAS — CPF relief for employees](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs/central-provident-fund(cpf)-relief-for-employees) | 2026-11-30 ✓ |
+| `EARNED_INCOME_RELIEF`, `PARENT_RELIEF_*`, `CHILD_RELIEF`, `NSMAN_RELIEF` | $1k/$6k/$8k by age; $9k/$5.5k; $4k; $1.5k–$5k | [IRAS — Tax reliefs](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/tax-reliefs-rebates-and-deductions/tax-reliefs) | 2026-11-30 ✓ |
 
-Personal Income Tax Rebate: whether one applies for YA 2026 (Budget 2026) was not re-verified on 2026-11-30: the IRAS tax-rates page could not be fetched, so no "no rebate" statement is recorded here and the-math keeps its generic caveat.
+Personal Income Tax Rebate: IRAS's tax-rates page (checked 2026-11-30) lists a rebate for YA 2024 (50%, capped at S$200) and YA 2025 (60%, capped at S$200) and none for YA 2026, which matches the engine applying no rebate.
 
 ## CPF — `src/lib/retire/cpf.ts` (`CPF_RATES_AS_OF = '2026-01-01'`)
 
@@ -57,18 +57,18 @@ Personal Income Tax Rebate: whether one applies for YA 2026 (Budget 2026) was no
 
 | Constant | Value | Source | Verified |
 |---|---|---|---|
-| `SRS_RETIREMENT_AGE` | 64 — the statutory retirement age from 1 Jul 2026, which is the penalty-free age locked in by a first SRS contribution made from then (63 for first contributions 1 Jul 2022–30 Jun 2026; 62 before) | [MOM — Retirement age](https://www.mom.gov.sg/employment-practices/retirement), [IRAS — Withdrawing from SRS](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/special-tax-schemes/withdrawing-from-srs) | 2026-10-18 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `SRS_WITHDRAWAL_TAXABLE_FRACTION` | 50% (from statutory retirement age, spread over up to 10 years) | [IRAS — Withdrawing from SRS](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/special-tax-schemes/withdrawing-from-srs) | 2026-08-31 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `SRS_EARLY_WITHDRAWAL_PENALTY_PCT` / `SRS_MAX_WITHDRAWAL_YEARS` | 5% / 10 years | same | 2026-08-31 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
+| `SRS_RETIREMENT_AGE` | 64 — the statutory retirement age from 1 Jul 2026, which is the penalty-free age locked in by a first SRS contribution made from then (63 for first contributions 1 Jul 2022–30 Jun 2026; 62 before) | [MOM — Retirement age](https://www.mom.gov.sg/employment-practices/retirement), [IRAS — Withdrawing from SRS](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/special-tax-schemes/withdrawing-from-srs) | 2026-11-30 ✓ |
+| `SRS_WITHDRAWAL_TAXABLE_FRACTION` | 50% (from statutory retirement age, spread over up to 10 years) | [IRAS — Withdrawing from SRS](https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/special-tax-schemes/withdrawing-from-srs) | 2026-11-30 ✓ |
+| `SRS_EARLY_WITHDRAWAL_PENALTY_PCT` / `SRS_MAX_WITHDRAWAL_YEARS` | 5% / 10 years | same | 2026-11-30 ✓ |
 
 ## Stamp duty — `src/lib/house/stampDuty.ts`
 
 | Constant | Value | Source | Verified |
 |---|---|---|---|
-| `BSD_TIERS` (`BSD_AS_OF = '2023-02-15'`) | 1%/2%/3%/4%/5%/6% on $180k/$360k/$1M/$1.5M/$3M/rest (residential; last revised 15 Feb 2023, still current) | [IRAS — Buyer's Stamp Duty](https://www.iras.gov.sg/taxes/stamp-duty/for-property/buying-or-acquiring-property/buyer's-stamp-duty-(bsd)) | 2026-08-31 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `ABSD_REFERENCE` (`ABSD_AS_OF = '2023-04-27'`) | SC 0/20/30%, PR 5/30%, Foreigner 60%, Entity 65% (last revised 27 Apr 2023, still current) | [IRAS — Additional Buyer's Stamp Duty](https://www.iras.gov.sg/taxes/stamp-duty/for-property/buying-or-acquiring-property/additional-buyer's-stamp-duty-(absd)) | 2026-08-31 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `calcSSD` schedules (`SSD_AS_OF = '2025-07-03'`, `SSD_REGIME_CUTOVER_DATE = '2025-07-04'`) | old: 12/8/4% over 3 yrs; new: 16/12/8/4% over 4 yrs (purchases on/after 4 Jul 2025) | [IRAS — Seller's Stamp Duty](https://www.iras.gov.sg/taxes/stamp-duty/for-property/selling-or-disposing-property/seller's-stamp-duty-(ssd)-for-residential-property) | 2026-08-31 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `HDB_MOP_YEARS` | 5 years | [HDB — Minimum Occupation Period](https://www.hdb.gov.sg/residential/selling-a-flat/eligibility) | 2026-08-31 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
+| `BSD_TIERS` (`BSD_AS_OF = '2023-02-15'`) | 1%/2%/3%/4%/5%/6% on $180k/$360k/$1M/$1.5M/$3M/rest (residential; last revised 15 Feb 2023, still current) | [IRAS — Buyer's Stamp Duty](https://www.iras.gov.sg/taxes/stamp-duty/for-property/buying-or-acquiring-property/buyer's-stamp-duty-(bsd)) | 2026-11-30 ✓ |
+| `ABSD_REFERENCE` (`ABSD_AS_OF = '2023-04-27'`) | SC 0/20/30%, PR 5/30/35%, Foreigner 60%, Entity 65% (last revised 27 Apr 2023, still current) | [IRAS — Additional Buyer's Stamp Duty](https://www.iras.gov.sg/taxes/stamp-duty/for-property/buying-or-acquiring-property/additional-buyer's-stamp-duty-(absd)) | 2026-11-30 ✓ |
+| `calcSSD` schedules (`SSD_AS_OF = '2025-07-03'`, `SSD_REGIME_CUTOVER_DATE = '2025-07-04'`) | old: 12/8/4% over 3 yrs; new: 16/12/8/4% over 4 yrs (purchases on/after 4 Jul 2025) | [IRAS — Seller's Stamp Duty](https://www.iras.gov.sg/taxes/stamp-duty/for-property/selling-or-disposing-property/seller's-stamp-duty-(ssd)-for-residential-property) | 2026-11-30 ✓ |
+| `HDB_MOP_YEARS` | 5 years | [HDB — Minimum Occupation Period](https://www.hdb.gov.sg/residential/selling-a-flat/eligibility) | 2026-11-30 ✓ |
 
 ## PARF rebate — `src/lib/drive/calc.ts` (`PARF_AS_OF = '2026-02-16'`)
 
@@ -76,24 +76,25 @@ Two schedules, chosen by when the car's COE was issued (`parfRegimeFor` / `parfR
 
 | Constant | Value | Source | Verified |
 |---|---|---|---|
-| `PARF_SCHEDULES.revised2026` | 30% of ARF at ≤5yr, 25% / 20% / 15% / 10% / 5% at 6 / 7 / 8 / 9 / 10yr, nil after; cap **S$30,000**. Applies to COEs from the 2nd Feb 2026 bidding exercise onwards (and COE-exempt vehicles registered on/after 13 Feb 2026) | [LTA — Revision of PARF rebate schedule and cap (12 Feb 2026)](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/2/news-releases/revision-parf-rebate-schedule-cap.html) | 2026-10-18 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `PARF_SCHEDULES.legacy` | 75% of ARF at ≤5yr, 70% / 65% / 60% / 55% / 50% at 6 / 7 / 8 / 9 / 10yr, nil after; cap **S$60,000**. Cars registered before the cutover keep this for life | same | 2026-10-18 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
+| `PARF_SCHEDULES.revised2026` | 30% of ARF at ≤5yr, 25% / 20% / 15% / 10% / 5% at 6 / 7 / 8 / 9 / 10yr, nil after; cap **S$30,000**. Applies to COEs from the 2nd Feb 2026 bidding exercise onwards (and COE-exempt vehicles registered on/after 13 Feb 2026) | [LTA — Revision of PARF rebate schedule and cap (12 Feb 2026)](https://www.lta.gov.sg/content/ltagov/en/newsroom/2026/2/news-releases/revision-parf-rebate-schedule-cap.html) | 2026-11-30 ✓ |
+| `PARF_SCHEDULES.legacy` | 75% of ARF at ≤5yr, 70% / 65% / 60% / 55% / 50% at 6 / 7 / 8 / 9 / 10yr, nil after; cap **S$60,000**, for cars registered 15 Feb 2023 to before the cutover (they keep it for life) | same | 2026-11-30 ✓ |
+| `PARF_SCHEDULES.pre2023` (`PARF_CAP_FROM = '2023-02-15'`) | same percentages, **no cap**, for cars registered before 15 Feb 2023 | [OneMotoring — Tax structure](https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/upfront-vehicle-costs/tax-structure.html) | 2026-11-30 ✓ |
 
 ## Vehicle Emissions Scheme — `src/lib/drive/calc.ts` (`VES_AS_OF = '2026-01-01'`)
 
 | Constant | Value | Source | Verified |
 |---|---|---|---|
-| `VES_SCHEDULE` (2026) | Rebate (+) / surcharge (−) by band: A +S$22,500 · B 0 · C1 −S$7,500 · C2 −S$22,500 · C3 −S$35,000. Only EVs get rebates (hybrids moved to neutral or surcharge bands) | [OneMotoring — Tax structure](https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/upfront-vehicle-costs/tax-structure.html), [LTA/NEA — Extension of VES and EEAI (Sep 2025)](https://www.lta.gov.sg/content/ltagov/en/newsroom/2025/9/news-releases/extension_of_ves_and_eeai_to_support_vehicle_electrification.html) | 2026-11-26 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `VES_SCHEDULE` (2027) | A +S$20,000 · B 0 · C1 −S$15,000 · C2 −S$30,000 · C3 −S$45,000; applied by date from 1 Jan 2027 | same | 2026-11-26 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
-| `cars.json` `ves` | 2026 amount for each car's `vesBand` (fallback only; the engine derives VES from the band and date) | same | 2026-11-26 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
+| `VES_SCHEDULE` (2026) | Rebate (+) / surcharge (−) by band: A +S$22,500 · B 0 · C1 −S$7,500 · C2 −S$22,500 · C3 −S$35,000. Only EVs get rebates (hybrids moved to neutral or surcharge bands) | [OneMotoring — Tax structure](https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/upfront-vehicle-costs/tax-structure.html), [LTA/NEA — Extension of VES and EEAI (Sep 2025)](https://www.lta.gov.sg/content/ltagov/en/newsroom/2025/9/news-releases/extension_of_ves_and_eeai_to_support_vehicle_electrification.html) | 2026-11-30 ✓ |
+| `VES_SCHEDULE` (2027) | A +S$20,000 · B 0 · C1 −S$15,000 · C2 −S$30,000 · C3 −S$45,000; applied by date from 1 Jan 2027 | same | 2026-11-30 ✓ |
+| `cars.json` `ves` | 2026 amount for each car's `vesBand` (fallback only; the engine derives VES from the band and date) | same | 2026-11-30 ✓ |
 
 ## EV Early Adoption Incentive — `src/lib/drive/calc.ts` (`EEAI_AS_OF = '2026-01-01'`, `EEAI_END = '2027-01-01'`)
 
 | Constant | Value | Source | Verified |
 |---|---|---|---|
-| `calcEEAI` / `EEAI_CAPS` | 45% of ARF, capped by registration date: S$20,000 (2021–23), S$15,000 (2024–25), S$7,500 (2026); **ceases for registrations from 1 Jan 2027** | [OneMotoring — Tax structure](https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/upfront-vehicle-costs/tax-structure.html), [LTA/NEA — Extension of VES and EEAI (Sep 2025)](https://www.lta.gov.sg/content/ltagov/en/newsroom/2025/9/news-releases/extension_of_ves_and_eeai_to_support_vehicle_electrification.html) | 2026-11-26 ✓ (not re-verified on 2026-11-30: official page could not be fetched in this session (access not granted)) |
+| `calcEEAI` / `EEAI_CAPS` | 45% of ARF, capped by registration date: S$20,000 (2021–23), S$15,000 (2024–25), S$7,500 (2026); **ceases for registrations from 1 Jan 2027** | [OneMotoring — Tax structure](https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/upfront-vehicle-costs/tax-structure.html), [LTA/NEA — Extension of VES and EEAI (Sep 2025)](https://www.lta.gov.sg/content/ltagov/en/newsroom/2025/9/news-releases/extension_of_ves_and_eeai_to_support_vehicle_electrification.html) | 2026-11-30 ✓ |
 
-## COE fallback — `src/lib/drive/calc.ts` (`COE_FALLBACK_AS_OF = '2026-07-01'`)
+## COE fallback — `src/lib/drive/calc.ts` (`COE_FALLBACK_AS_OF = '2026-11-18'`)
 
 `COE_FALLBACK` is a stale-data fallback only; the live figure comes from data.gov.sg's mirror of LTA's COE Bidding Results. Freshness is surfaced on `/drive/data-status`. Not re-verified here — it self-heals from the live feed.
 
@@ -113,6 +114,8 @@ None.
 
 ## Resolved discrepancies
 
+- **2026-11-30** — `ABSD_REFERENCE` listed PRs as "2nd+ 30%"; IRAS's rate for a PR's 3rd and subsequent residential property is 35% (from 27 Apr 2023). The reference table now has separate 2nd (30%) and 3rd+ (35%) rows. It is display-only, so no calculation changed.
+- **2026-11-30** — PARF: every pre-2026 car got the S$60,000 cap. OneMotoring: the cap applies to cars registered from 15 Feb 2023, and earlier cars have no cap. A `pre2023` regime (same percentages, uncapped) now applies to cars registered before 15 Feb 2023. This changes the PARF figure in Renew or Replace only where 50–75% of ARF exceeds S$60,000.
 - **2026-11-30** — TaxWise offered Course Fees Relief (`COURSE_FEES_CAP`, S$5,500). IRAS: "Course Fees Relief has been discontinued with effect from Year of Assessment (YA) 2026" (last claimable in YA 2025); MOF reply of 8 Apr 2026 confirms no plans to reintroduce it. The constant, input and relief line are removed; saved profiles and share links carrying `courseFees` / `cf=` still load and the value is ignored.
 - **2026-11-26** — VES: seven C2/C3 cars in `cars.json` carried pre-2026 surcharges (S$15,000 / S$25,000 instead of S$22,500 / S$35,000). VES is now derived from each car's band and the date (`VES_SCHEDULE`), with 2027's amounts applying from 1 Jan 2027.
 - **2026-11-26** — EEAI: older EVs were all capped at 2026's S$7,500; caps now follow the registration date (S$20k 2021–23, S$15k 2024–25).
