@@ -6,7 +6,7 @@ import {
   encodeComparePrefs, decodeComparePrefs, computeRebalance, ETFS,
   TER_SOURCES, RETURNS, RETURNS_SOURCES, ANNUAL_RETURNS, ANNUAL_RETURNS_SOURCES, BACKTEST_YEARS,
   BROKERS, BROKER_SOURCES, FEE_BENCHMARK_SOURCES, ROBO_FEE_PCT, UNIT_TRUST_FEE_PCT, computeFeeComparison,
-  RETURNS_AS_OF, BROKER_DATA_AS_OF, FEE_BENCHMARK_AS_OF, dataStatus, sourceRows, generateIllustrativePerformance,
+  RETURNS_AS_OF, BROKER_DATA_AS_OF, FEE_BENCHMARK_AS_OF, dataStatus, freshnessNoteText, sourceRows, generateIllustrativePerformance,
   type DataSource,
 } from './calc.ts'
 
@@ -296,4 +296,22 @@ test('the 1W chart is derived from the 6-month return (no 1-week figure is store
   // The chart is scaled so its last point hits the target end value.
   const end = pts[pts.length - 1].value
   assert.equal(end, Math.round(10000 * (1 + weekly)))
+})
+
+test('freshness note: all stale, some stale, none stale', () => {
+  const now = new Date('2026-12-01T00:00:00Z')
+  const t = ['VWRA']
+  // 1 Jul 2025 to 1 Dec 2026 is 17 whole months.
+  assert.equal(freshnessNoteText(t, now), '\u26A0 These figures are from mid-2025 (about 17 months old) and have not been refreshed.')
+  const saved = { ...TER_SOURCES.VWRA }
+  try {
+    TER_SOURCES.VWRA = { source: 'https://example.com/f', asOf: '2026-11-20', stale: false }
+    assert.equal(freshnessNoteText(t, now), '\u26A0 7 of 8 figures could not be refreshed and are from mid-2025 (about 17 months old); the rest are as of 20 Nov 2026.')
+    for (const rec of [RETURNS_SOURCES.VWRA, ANNUAL_RETURNS_SOURCES.VWRA, ...Object.values(BROKER_SOURCES), FEE_BENCHMARK_SOURCES.robo]) Object.assign(rec, { source: 'https://example.com/f', asOf: '2026-11-20', stale: false })
+    assert.equal(freshnessNoteText(t, now), 'Fund data as of 20 Nov 2026.')
+  } finally {
+    // restore every record to its stale state for the tests that follow
+    TER_SOURCES.VWRA = saved
+    for (const rec of [RETURNS_SOURCES.VWRA, ANNUAL_RETURNS_SOURCES.VWRA, ...Object.values(BROKER_SOURCES), FEE_BENCHMARK_SOURCES.robo]) Object.assign(rec, { source: null, asOf: null, stale: true })
+  }
 })

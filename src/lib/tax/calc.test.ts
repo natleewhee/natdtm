@@ -1,5 +1,5 @@
 // src/lib/tax/calc.test.ts
-import { test } from 'node:test'
+import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   taxOnChargeableIncome, marginalRate, earnedIncomeRelief,
@@ -374,4 +374,24 @@ test('calcTax uses the income year for CPF, returns incomeYear and ya, and defau
   assert.ok(y27.annualTakeHome < y26.annualTakeHome + 1e-9 || y27.tax < y26.tax)
   assert.deepEqual(calcTax(base).reliefs, calcTax({ ...base, incomeYear: undefined }).reliefs)
   assert.equal(calcTax(base).ya, calcTax(base).incomeYear + 1)
+})
+
+test('with no income year, the Singapore calendar year decides (1 Jan 2027 SGT is 16:00Z on 31 Dec): YA 2028 and 2027 CPF rates', () => {
+  mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-31T16:00:00Z').getTime() })
+  try {
+    const r = calcTax({ age: 58, monthlySalary: 6000 })
+    assert.equal(r.incomeYear, 2027)
+    assert.equal(r.ya, 2028)
+    approx(r.employeeCpf, 6000 * 12 * 0.19)
+    approx(totalReliefs({ age: 58, monthlySalary: 6000 }).breakdown.cpf, 6000 * 12 * 0.19)
+  } finally {
+    mock.timers.reset()
+  }
+})
+
+test('an income year before the first supported year is clamped to 2026', () => {
+  const r = calcTax({ age: 58, monthlySalary: 6000, incomeYear: 2025 })
+  assert.equal(r.incomeYear, 2026)
+  assert.equal(r.ya, 2027)
+  approx(r.employeeCpf, 6000 * 12 * 0.18)
 })

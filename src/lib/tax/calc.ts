@@ -243,6 +243,12 @@ const cpfYear = (y: unknown): number | undefined => {
   return y != null && y !== '' && Number.isFinite(n) ? n : undefined
 }
 
+// The income year every calculation uses: the one given, else the current
+// Singapore calendar year (never the browser's local year), never earlier than
+// the first supported year.
+const resolveIncomeYear = (y: unknown): number =>
+  Math.max(MIN_SUPPORTED_INCOME_YEAR, cpfYear(y) ?? sgParts(new Date()).year)
+
 // Sums every relief the user claims, then applies the overall personal
 // relief cap. Returns both the raw and capped totals so the UI can point
 // out when someone is claiming past the ceiling for no benefit.
@@ -274,7 +280,7 @@ export function totalReliefs(inputs: Record<string, any>): {breakdown: Record<st
   const earnedIncome = earnedIncomeRelief(age)
   // CPF contributions are payable only for Singapore Citizens and PRs, so a
   // foreigner has no CPF deduction and no CPF top-up relief.
-  const cpf = isForeigner ? 0 : annualEmployeeCpf(monthlySalary, annualBonus, age, cpfYear(incomeYear))
+  const cpf = isForeigner ? 0 : annualEmployeeCpf(monthlySalary, annualBonus, age, resolveIncomeYear(incomeYear))
   const srsCap = isForeigner ? SRS_CAP_FOREIGNER : SRS_CAP_CITIZEN_PR
   const srs = Math.min(Math.max(0, Number(srsContribution) || 0), srsCap)
   const rstuSelfClaimed = isForeigner ? 0 : Math.min(Math.max(0, Number(rstuSelf) || 0), RSTU_RELIEF_CAP_SELF)
@@ -376,8 +382,8 @@ export function calcTax(inputs: Record<string, any>): Record<string, any> {
   // tax. Tax is spread evenly across 12 months for a monthly figure —
   // IRAS bills annually (or via GIRO instalments), so this is a
   // smoothed view, not a payslip line.
-  const employeeCpf = inputs.isForeigner ? 0 : annualEmployeeCpf(monthlySalary, annualBonus, age, cpfYear(incomeYear))
-  const incomeYearUsed = cpfYear(incomeYear) ?? sgParts(new Date()).year
+  const incomeYearUsed = resolveIncomeYear(incomeYear)
+  const employeeCpf = inputs.isForeigner ? 0 : annualEmployeeCpf(monthlySalary, annualBonus, age, incomeYearUsed)
   const annualTakeHome = Math.max(0, employmentIncome - employeeCpf - tax)
   const monthlyTakeHome = annualTakeHome / 12
 

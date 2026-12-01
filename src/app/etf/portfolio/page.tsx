@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { C, loadPortfolio, savePortfolio } from '@/components/etf/shared'
 import ShellHeader from '@/components/shared/ShellHeader'
 import VerdictBadge from '@/components/shared/VerdictBadge'
-import { generateIllustrativePerformance, computeLookThrough, computeBacktest, computeBlendedTER, decodePrefsFromParams, generatePortfolio, RETURNS_AS_OF, projectGoal, computeStressTest, computeBrokerCosts, BROKER_DATA_AS_OF, computeFeeComparison, FEE_BENCHMARK_AS_OF, encodeComparePrefs, dataStatus, sourceRows } from '@/lib/etf/calc'
+import { generateIllustrativePerformance, computeLookThrough, computeBacktest, computeBlendedTER, decodePrefsFromParams, generatePortfolio, RETURNS_AS_OF, projectGoal, computeStressTest, computeBrokerCosts, BROKER_DATA_AS_OF, computeFeeComparison, FEE_BENCHMARK_AS_OF, encodeComparePrefs, freshnessNoteText, sourceRows } from '@/lib/etf/calc'
 import { checkFreshness, freshnessLabel, FRESHNESS_WINDOWS } from '@/lib/shared/freshness'
 import { saveEtfNumbers } from '@/lib/shared/profile'
 import dynamic from 'next/dynamic'
@@ -25,12 +25,7 @@ function AvatarPlaceholder() {
 // Driven by the sources records in lib/etf/calc.ts: a warning while any figure
 // on the page could not be refreshed, otherwise the oldest as-of date.
 function DataFreshnessNote({ tickers }: { tickers: string[] }) {
-  const status = dataStatus(tickers)
-  if (status.stale) {
-    return <strong>&#9888; Some figures could not be refreshed and are from {RETURNS_AS_OF === 'mid-2025' ? 'mid-2025' : 'an earlier date'}.</strong>
-  }
-  const when = status.oldestAsOf ? new Date(`${status.oldestAsOf}T00:00:00Z`).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'unknown date'
-  return <strong>Fund data as of {when}.</strong>
+  return <strong>{freshnessNoteText(tickers)}</strong>
 }
 
 // Where every figure on the page came from, and when.

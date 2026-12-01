@@ -1,3 +1,5 @@
+import { checkFreshness, FRESHNESS_WINDOWS } from '../shared/freshness.ts'
+
 // ─── DATA PROVENANCE ──────────────────────────────────────────────────────────
 // Every hand-maintained figure below has a companion record in a sources map,
 // keyed the same way as the figure:
@@ -576,16 +578,16 @@ export const FEE_BENCHMARK_AS_OF: string = oldestNonStale(Object.values(FEE_BENC
  * among the refreshed ones. Covers the TER, returns and annual-return records
  * of the funds held, plus every broker and the robo fee level shown on the page.
  * @param {string[]} tickers - Tickers in the portfolio.
- * @returns {{stale: boolean, staleCount: number, oldestAsOf: string|null}}
+ * @returns {{stale: boolean, staleCount: number, total: number, oldestAsOf: string|null}}
  */
-export function dataStatus(tickerList: string[]): { stale: boolean; staleCount: number; oldestAsOf: string | null } {
+export function dataStatus(tickerList: string[]): { stale: boolean; staleCount: number; total: number; oldestAsOf: string | null } {
   const records: DataSource[] = [
     ...tickerList.flatMap(t => [TER_SOURCES[t], RETURNS_SOURCES[t], ANNUAL_RETURNS_SOURCES[t]].filter(Boolean)),
     ...Object.values(BROKER_SOURCES),
     FEE_BENCHMARK_SOURCES.robo,
   ]
   const staleCount = records.filter(r => r.stale).length
-  return { stale: staleCount > 0, staleCount, oldestAsOf: oldestNonStale(records) }
+  return { stale: staleCount > 0, staleCount, total: records.length, oldestAsOf: oldestNonStale(records) }
 }
 
 /**
@@ -742,4 +744,21 @@ export function computeRebalance(allocations: Array<{etf: Record<string, any>, p
   }
 
   return { currentTotal, projectedTotal, rows }
+}
+
+/**
+ * The freshness line shown on the portfolio page. Stale figures all date from
+ * the legacy mid-2025 label; `now` is injectable so the month count is testable.
+ * @param {string[]} tickers - Tickers in the portfolio.
+ * @param {Date} [now]
+ * @returns {string}
+ */
+export function freshnessNoteText(tickerList: string[], now: Date = new Date()): string {
+  const st = dataStatus(tickerList)
+  const fmt = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  if (!st.stale) return `Fund data as of ${st.oldestAsOf ? fmt(st.oldestAsOf) : 'an unrecorded date'}.`
+  const months = checkFreshness(RETURNS_LEGACY_AS_OF, FRESHNESS_WINDOWS.marketData, now).months
+  const age = `${RETURNS_LEGACY_AS_OF} (about ${months} months old)`
+  if (st.staleCount === st.total) return `\u26A0 These figures are from ${age} and have not been refreshed.`
+  return `\u26A0 ${st.staleCount} of ${st.total} figures could not be refreshed and are from ${age}; the rest are as of ${st.oldestAsOf ? fmt(st.oldestAsOf) : 'an unrecorded date'}.`
 }
