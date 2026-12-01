@@ -66,3 +66,14 @@ test('the parent-relief fields (hl, hn, ps) round-trip, and an old link without 
   const old = parseShare('tax', new URLSearchParams('shared=1&a=34&s=8000')) as any
   assert.deepEqual(old, { age: '34', monthlySalary: '8000' })
 })
+
+test('the income year (y) round-trips, and an unsupported year is dropped on parse', () => {
+  const url = new URL((buildShareUrl('tax', { ...FORM, incomeYear: '2027' }, ORIGIN) as any))
+  assert.equal(url.searchParams.get('y'), '2027')
+  assert.equal((parseShare('tax', url.searchParams) as any).incomeYear, '2027')
+  for (const y of ['2025', '1999', '2026.5', 'abc']) {
+    const back = parseShare('tax', new URLSearchParams(`shared=1&a=34&y=${y}`)) as any
+    assert.equal('incomeYear' in back, false, `year ${y} should be treated as absent`)
+    assert.equal(back.age, '34')
+  }
+})

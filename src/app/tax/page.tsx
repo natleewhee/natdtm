@@ -3,7 +3,7 @@
 import { useEffect, useState, type SetStateAction } from 'react'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
-import { calcTax, taxYearLabel, NSMAN_RELIEF, PARENT_RELIEF_LIVING_WITH, PARENT_RELIEF_NOT_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH, PARENT_RELIEF_MAX_DEPENDANTS, PARENT_RELIEF_INCOME_LIMIT, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF, RSTU_RELIEF_CAP_FAMILY } from '@/lib/tax/calc'
+import { calcTax, taxYearLabel, incomeYearOptions, defaultIncomeYear, NSMAN_RELIEF, PARENT_RELIEF_LIVING_WITH, PARENT_RELIEF_NOT_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH, PARENT_RELIEF_MAX_DEPENDANTS, PARENT_RELIEF_INCOME_LIMIT, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF, RSTU_RELIEF_CAP_FAMILY } from '@/lib/tax/calc'
 import { loadMyNumbers, saveTaxNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { MoneyInput, NumberInput, SectionDivider, Segmented } from '@/components/shared/inputs'
 import TaxResults from '@/components/tax/Results'
@@ -15,6 +15,12 @@ import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 import { buildShareUrl, parseShare, shareOrCopy } from '@/lib/shared/share'
 
 const num = parseMoney
+
+// Keep a remembered or shared income year only while it is still offered.
+const pickIncomeYear = (v: unknown): number => {
+  const y = Number(v)
+  return v != null && v !== '' && incomeYearOptions().includes(y) ? y : defaultIncomeYear()
+}
 
 export default function TaxWisePage() {
   const [age, setAge] = useState('')
@@ -34,6 +40,9 @@ export default function TaxWisePage() {
   const [handicappedNotLivingWith, setHandicappedNotLivingWith] = useState('')
   const [parentSharePct, setParentSharePct] = useState('')
   const [otherReliefs, setOtherReliefs] = useState('')
+  // The income year being worked out. Null until the first load has chosen
+  // one, so the server-rendered page never commits to a date.
+  const [incomeYear, setIncomeYear] = useState<number | null>(null)
 
   const [showMoreReliefs, setShowMoreReliefs] = useState(false)
   const [calculated, setCalculated] = useState(false)
@@ -68,6 +77,8 @@ export default function TaxWisePage() {
         parentSharePct: setParentSharePct,
       }
       for (const [k, v] of Object.entries(shared)) setters[k]?.(v)
+      // A shared year only counts if it is one of the years offered today.
+      setIncomeYear(pickIncomeYear(shared.incomeYear))
       if (['srsContribution', 'rstuSelf', 'rstuFamily', 'childCount', 'parentLivingWith', 'parentNotLivingWith', 'handicappedParentLivingWith', 'handicappedParentNotLivingWith', 'parentSharePct', 'otherReliefs'].some((k) => shared[k])) setShowMoreReliefs(true)
       setFromShare(true)
       setCalculated(true)
@@ -92,9 +103,11 @@ export default function TaxWisePage() {
       setHandicappedNotLivingWith(saved.handicappedParentNotLivingWith ?? '')
       setParentSharePct(saved.parentSharePct ?? '')
       setOtherReliefs(saved.otherReliefs ?? '')
+      setIncomeYear(pickIncomeYear(saved.incomeYear))
       setShowMoreReliefs(!!saved.showMoreReliefs)
       setRestoredFromSave(true)
     } else {
+      setIncomeYear(defaultIncomeYear())
       // Salary is already known if you've used RetireWell or DriveReady —
       // no reason to ask a third time. Nothing is sent anywhere; see
       // src/lib/shared/profile.ts.
@@ -117,6 +130,7 @@ export default function TaxWisePage() {
       srsContribution, rstuSelf, rstuFamily, nsmanStatus,
       childCount, parentLivingWith, parentNotLivingWith, otherReliefs, showMoreReliefs,
       handicappedParentLivingWith: handicappedLivingWith, handicappedParentNotLivingWith: handicappedNotLivingWith, parentSharePct,
+      incomeYear: incomeYear == null ? '' : String(incomeYear),
     })
     // Only flash "Saved" when the write actually landed — saveToolInputs
     // returns false on a silently-swallowed quota/private-browsing failure,
@@ -129,7 +143,7 @@ export default function TaxWisePage() {
     hasRestored, fromShare, age, residency, monthlySalary, annualBonus, otherIncome,
     srsContribution, rstuSelf, rstuFamily, nsmanStatus,
     childCount, parentLivingWith, parentNotLivingWith, otherReliefs, showMoreReliefs,
-    handicappedLivingWith, handicappedNotLivingWith, parentSharePct,
+    handicappedLivingWith, handicappedNotLivingWith, parentSharePct, incomeYear,
   ])
 
   useEffect(() => {
@@ -150,6 +164,7 @@ export default function TaxWisePage() {
     parentReliefLivingWith: num(parentLivingWith), parentReliefNotLivingWith: num(parentNotLivingWith),
     handicappedParentLivingWith: num(handicappedLivingWith), handicappedParentNotLivingWith: num(handicappedNotLivingWith),
     parentReliefSharePct: parentSharePct.trim() === '' ? 100 : num(parentSharePct),
+    incomeYear: incomeYear ?? undefined,
     otherReliefs: num(otherReliefs),
   }
 
@@ -167,15 +182,17 @@ export default function TaxWisePage() {
       annualTax: result.tax,
       marginalRate: result.marginal,
       age: num(age),
+      ya: result.ya,
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed off primitives, not `result` itself (a new object every render)
-  }, [result?.monthlyTakeHome, result?.tax, result?.marginal, age, fromShare])
+  }, [result?.monthlyTakeHome, result?.tax, result?.marginal, result?.ya, age, fromShare])
 
   const share = async () => {
     const url = buildShareUrl('tax', {
       age, residency, monthlySalary, annualBonus, otherIncome, srsContribution, rstuSelf, rstuFamily,
       nsmanStatus, childCount, parentLivingWith, parentNotLivingWith, otherReliefs,
       handicappedParentLivingWith: handicappedLivingWith, handicappedParentNotLivingWith: handicappedNotLivingWith, parentSharePct,
+      incomeYear: incomeYear ?? '',
     }, window.location.origin)
     setShareState(await shareOrCopy(url, 'My TaxWise result'))
   }
@@ -184,6 +201,9 @@ export default function TaxWisePage() {
     setFromShare(false)
     window.history.replaceState(null, '', '/tax')
   }
+
+  // Re-read each render so the options follow the (injectable) clock.
+  const yearOptions = incomeYearOptions()
 
   const srsCap = residency === 'foreigner' ? SRS_CAP_FOREIGNER : SRS_CAP_CITIZEN_PR
 
@@ -222,10 +242,21 @@ export default function TaxWisePage() {
             </div>
           )}
 
-          <p data-testid="tax-year" style={{ margin: '0 0 12px', fontSize: C.xs, color: C.muted, fontWeight: 600 }}>{taxYearLabel()}</p>
+          {yearOptions.length > 1 && incomeYear != null ? (
+            <div data-testid="tax-year" style={{ margin: '0 0 12px' }}>
+              <span id="tax-year-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Tax year</span>
+              <Segmented
+                labelledBy="tax-year-label"
+                value={incomeYear} onChange={setIncomeYear}
+                options={yearOptions.map(y => ({ value: y, label: taxYearLabel(undefined, y) }))}
+              />
+            </div>
+          ) : (
+            <p data-testid="tax-year" style={{ margin: '0 0 12px', fontSize: C.xs, color: C.muted, fontWeight: 600 }}>{taxYearLabel(undefined, incomeYear ?? undefined)}</p>
+          )}
           <SectionDivider label="You" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-            <NumberInput id="tax-age" label="Age" hint="Sets your Earned Income Relief and CPF rate" value={age} onChange={(e: any) => setAge(e.target.value)} />
+            <NumberInput id="tax-age" label="Age" hint="Your age on 31 Dec of the income year" value={age} onChange={(e: any) => setAge(e.target.value)} />
             <div>
               <label id="tax-residency-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Residency</label>
               <Segmented

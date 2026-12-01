@@ -30,10 +30,15 @@ function yearEndWindow(now: number): { year: number, msLeft: number } | null {
   return { year, msLeft: Date.UTC(year + 1, 0, 1) - SGT_OFFSET - now }
 }
 
-/** What is left to put into SRS and your own CPF this year, and what it would save. */
-function yearEndRoom(taxForm: Record<string, any> | undefined, fallbackAge?: number) {
+/**
+ * What is left to put into SRS and your own CPF this year, and what it would save.
+ * Priced for `year`, the window's own year: the 31 Dec deadline is about this
+ * year whatever income year the saved TaxWise form was last set to.
+ */
+function yearEndRoom(taxForm: Record<string, any> | undefined, fallbackAge: number | undefined, year: number) {
   if (!taxForm) return null
   const inputs = taxInputsFromForm(taxForm)
+  inputs.incomeYear = year
   if (!(inputs.monthlySalary > 0)) return null
   if (!(inputs.age > 0)) inputs.age = fallbackAge || 30 // onboarding's own assumption
   const cap = leverCapacity(inputs)
@@ -92,7 +97,7 @@ export const RULES = [
   {
     id: 'srs-per-thousand',
     // While the year-end insight applies it already prices SRS, so this one steps aside.
-    applies: (d: any, s: any, now: number) => (d.tax?.marginalRate || 0) > 0 && !(yearEndWindow(now) && yearEndRoom(d.tax?.inputs, d.tax?.age)),
+    applies: (d: any, s: any, now: number) => (d.tax?.marginalRate || 0) > 0 && !(yearEndWindow(now) && yearEndRoom(d.tax?.inputs, d.tax?.age, yearEndWindow(now)!.year)),
     build: (d: { tax: { marginalRate: any, inputs?: { residency?: string } } }) => {
       // marginalRate is stored as a fraction (0.07 = 7%).
       const rate = d.tax.marginalRate
@@ -108,10 +113,10 @@ export const RULES = [
   },
   {
     id: 'year-end-reliefs',
-    applies: (d: any, s: any, now: number) => !!yearEndWindow(now) && !!yearEndRoom(d.tax?.inputs, d.tax?.age),
+    applies: (d: any, s: any, now: number) => !!yearEndWindow(now) && !!yearEndRoom(d.tax?.inputs, d.tax?.age, yearEndWindow(now)!.year),
     build: (d: any, s: any, now: number) => {
       const w = yearEndWindow(now)!
-      const r = yearEndRoom(d.tax?.inputs, d.tax?.age)!
+      const r = yearEndRoom(d.tax?.inputs, d.tax?.age, w.year)!
       const days = Math.max(1, Math.ceil(w.msLeft / DAY))
       const what = r.foreigner ? 'SRS contributions' : 'SRS contributions and CPF cash top-ups'
       return {

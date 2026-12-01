@@ -5,6 +5,7 @@ import {
   taxOnChargeableIncome, marginalRate, earnedIncomeRelief,
   cpfEmployeeRateForAge, monthlyEmployeeCpf, annualEmployeeCpf,
   totalReliefs, reliefValue, calcTax, taxYearLabel,
+  incomeYearOptions, defaultIncomeYear, MIN_SUPPORTED_INCOME_YEAR,
   HANDICAPPED_PARENT_RELIEF_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH,
   PARENT_RELIEF_LIVING_WITH, PARENT_RELIEF_NOT_LIVING_WITH,
   PERSONAL_RELIEF_CAP, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF,
@@ -322,4 +323,55 @@ test('parent relief covers at most 2 dependants across all four kinds, keeping t
   assert.equal(r.breakdown.parent, HANDICAPPED_PARENT_RELIEF_LIVING_WITH + PARENT_RELIEF_LIVING_WITH)
   const two = totalReliefs({ ...BASE, parentReliefLivingWith: 1, parentReliefNotLivingWith: 1 })
   assert.equal(two.parentCountCapped, false)
+})
+
+// ─── Income year (YA) ─────────────────────────────────────────────────────
+// A Singapore wall-clock instant (UTC+8, no DST) as a Date.
+const sgt = (s: string) => new Date(s.length === 10 ? `${s}T12:00:00+08:00` : `${s}+08:00`)
+
+test('incomeYearOptions: only supported years, last year and this year', () => {
+  assert.equal(MIN_SUPPORTED_INCOME_YEAR, 2026)
+  assert.deepEqual(incomeYearOptions(sgt('2026-12-01')), [2026])
+  assert.deepEqual(incomeYearOptions(sgt('2027-02-15')), [2026, 2027])
+  assert.deepEqual(incomeYearOptions(sgt('2028-06-01')), [2027, 2028])
+  assert.deepEqual(incomeYearOptions(sgt('2025-06-01')), [])
+})
+
+test('defaultIncomeYear switches from last year to this year at 1 May SGT', () => {
+  assert.equal(defaultIncomeYear(sgt('2027-02-15')), 2026)
+  assert.equal(defaultIncomeYear(sgt('2027-05-01')), 2027)
+  assert.equal(defaultIncomeYear(sgt('2027-04-30T23:59:59')), 2026)
+  assert.equal(defaultIncomeYear(sgt('2027-05-01T00:00:00')), 2027)
+  assert.equal(defaultIncomeYear(sgt('2027-01-01T00:00:00')), 2026)
+  // The clock is Singapore's, not UTC: 30 Apr 16:00 UTC is already 1 May in Singapore.
+  assert.equal(defaultIncomeYear(new Date('2027-04-30T16:00:00Z')), 2027)
+  assert.equal(defaultIncomeYear(new Date('2027-04-30T15:59:59Z')), 2026)
+  // Last year is not supported, so the current year is the default.
+  assert.equal(defaultIncomeYear(sgt('2026-02-15')), 2026)
+  assert.equal(defaultIncomeYear(sgt('2026-12-01')), 2026)
+})
+
+test('taxYearLabel labels a given income year, and keeps the one-argument behaviour', () => {
+  assert.equal(taxYearLabel(sgt('2026-12-01'), 2027), 'Income earned in 2027 · YA 2028')
+  assert.equal(taxYearLabel(sgt('2026-12-01')), 'Income earned in 2026 · YA 2027')
+})
+
+test('employee CPF follows the income year (55-60 band: 18% in 2026, 19% in 2027)', () => {
+  approx(annualEmployeeCpf(6000, 0, 58, 2026), 6000 * 12 * 0.18)
+  approx(annualEmployeeCpf(6000, 0, 58, 2027), 6000 * 12 * 0.19)
+  approx(monthlyEmployeeCpf(6000, 58, 2026), 6000 * 0.18)
+  approx(monthlyEmployeeCpf(6000, 58, 2027), 6000 * 0.19)
+})
+
+test('calcTax uses the income year for CPF, returns incomeYear and ya, and defaults to this year', () => {
+  const base = { age: 58, monthlySalary: 6000 }
+  const y26 = calcTax({ ...base, incomeYear: 2026 })
+  const y27 = calcTax({ ...base, incomeYear: 2027 })
+  assert.equal(y26.incomeYear, 2026)
+  assert.equal(y26.ya, 2027)
+  approx(y26.employeeCpf, 6000 * 12 * 0.18)
+  approx(y27.employeeCpf, 6000 * 12 * 0.19)
+  assert.ok(y27.annualTakeHome < y26.annualTakeHome + 1e-9 || y27.tax < y26.tax)
+  assert.deepEqual(calcTax(base).reliefs, calcTax({ ...base, incomeYear: undefined }).reliefs)
+  assert.equal(calcTax(base).ya, calcTax(base).incomeYear + 1)
 })

@@ -118,11 +118,12 @@ export function cpfEmployeeRateForAge(age: number, year?: number): number {
  * ceiling — this is what's actually deducted from a payslip.
  * @param {number} monthlySalary - Gross monthly salary in dollars.
  * @param {number} age - Age in years, used to pick the contribution rate.
+ * @param {number} [year] - Calendar year whose CPF rates apply (defaults to this year).
  * @returns {number} Monthly employee CPF contribution in dollars.
  */
-export function monthlyEmployeeCpf(monthlySalary: number, age: number): number {
+export function monthlyEmployeeCpf(monthlySalary: number, age: number, year?: number): number {
   const wage = Math.min(Math.max(0, Number(monthlySalary) || 0), CPF_OW_CEILING)
-  return wage * cpfEmployeeRateForAge(age)
+  return wage * cpfEmployeeRateForAge(age, year)
 }
 
 // Annual employee CPF contribution across salary and bonus, respecting
@@ -135,10 +136,11 @@ export function monthlyEmployeeCpf(monthlySalary: number, age: number): number {
  * @param {number} monthlySalary - Gross monthly salary in dollars.
  * @param {number} annualBonus - Annual bonus in dollars.
  * @param {number} age - Age in years, used to pick the contribution rate.
+ * @param {number} [year] - Calendar year whose CPF rates apply (defaults to this year).
  * @returns {number} Annual employee CPF contribution in dollars.
  */
-export function annualEmployeeCpf(monthlySalary: number, annualBonus: number, age: number): number {
-  const rate = cpfEmployeeRateForAge(age)
+export function annualEmployeeCpf(monthlySalary: number, annualBonus: number, age: number, year?: number): number {
+  const rate = cpfEmployeeRateForAge(age, year)
   const ordinaryWages = Math.min(Math.max(0, Number(monthlySalary) || 0), CPF_OW_CEILING) * 12
   const awCeiling = Math.max(0, CPF_ANNUAL_CEILING - ordinaryWages)
   const bonusSubjectToCpf = Math.min(Math.max(0, Number(annualBonus) || 0), awCeiling)
@@ -188,16 +190,57 @@ export function marginalRate(chargeableIncome: number): number {
   return TAX_BANDS[TAX_BANDS.length - 1].rate
 }
 
+// Only 2026 onwards is supported: CPF_OW_CEILING (S$8,000) is not
+// date-aware (it was lower in 2025) and CPF_RATE_SCHEDULE starts at 2026.
+export const MIN_SUPPORTED_INCOME_YEAR = 2026
+
+// Singapore calendar year (UTC+8, no DST) and month (0-11) of an instant.
+const sgParts = (now: Date) => {
+  const d = new Date(now.getTime() + 8 * 3_600_000)
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() }
+}
+
 /**
- * Label for the tax year this tool works out: income earned in the current
- * calendar year (Singapore time) is assessed in the next Year of Assessment.
- * The clock is injectable so tests never depend on the real date.
+ * The income years a user can file for: last year and this year (Singapore
+ * calendar), limited to the years the engine supports.
  * @param {Date} [now]
+ * @returns {number[]} e.g. [2026, 2027]
+ */
+export function incomeYearOptions(now: Date = new Date()): number[] {
+  const y = sgParts(now).year
+  return [y - 1, y].filter(v => v >= MIN_SUPPORTED_INCOME_YEAR)
+}
+
+/**
+ * The income year to show first. From 1 Jan to 30 Apr (Singapore time) people
+ * are filing last year's income, so that year is the default when supported;
+ * otherwise it is the current year.
+ * @param {Date} [now]
+ * @returns {number}
+ */
+export function defaultIncomeYear(now: Date = new Date()): number {
+  const { year, month } = sgParts(now)
+  return month <= 3 && year - 1 >= MIN_SUPPORTED_INCOME_YEAR ? year - 1 : year
+}
+
+/**
+ * Label for the tax year this tool works out: income earned in a calendar
+ * year is assessed in the next Year of Assessment. With no `incomeYear` it is
+ * the current calendar year (Singapore time). The clock is injectable so
+ * tests never depend on the real date.
+ * @param {Date} [now]
+ * @param {number} [incomeYear]
  * @returns {string} e.g. "Income earned in 2026 · YA 2027"
  */
-export function taxYearLabel(now: Date = new Date()): string {
-  const year = new Date(now.getTime() + 8 * 3_600_000).getUTCFullYear()
+export function taxYearLabel(now: Date = new Date(), incomeYear?: number): string {
+  const year = Number.isFinite(incomeYear) ? (incomeYear as number) : sgParts(now).year
   return `Income earned in ${year} · YA ${year + 1}`
+}
+
+// A usable income year, or undefined (which means "this year" downstream).
+const cpfYear = (y: unknown): number | undefined => {
+  const n = Number(y)
+  return y != null && y !== '' && Number.isFinite(n) ? n : undefined
 }
 
 // Sums every relief the user claims, then applies the overall personal
@@ -211,7 +254,7 @@ export function taxYearLabel(now: Date = new Date()): string {
  *   srsContribution, rstuSelf, rstuFamily, nsmanStatus,
  *   childCount, parentReliefLivingWith, parentReliefNotLivingWith,
  *   handicappedParentLivingWith, handicappedParentNotLivingWith,
- *   parentReliefSharePct, otherReliefs, isForeigner).
+ *   parentReliefSharePct, incomeYear, otherReliefs, isForeigner).
  * @returns {{breakdown: object, raw: number, capped: number, cappedOut: boolean, srsCap: number, parentCountCapped: boolean}}
  *   Per-relief breakdown, the raw sum, the sum capped at PERSONAL_RELIEF_CAP,
  *   whether the cap was exceeded, the applicable SRS cap, and whether the
@@ -225,13 +268,13 @@ export function totalReliefs(inputs: Record<string, any>): {breakdown: Record<st
     childCount = 0, parentReliefLivingWith = 0, parentReliefNotLivingWith = 0,
     handicappedParentLivingWith = 0, handicappedParentNotLivingWith = 0,
     parentReliefSharePct = 100,
-    otherReliefs = 0, isForeigner = false,
+    otherReliefs = 0, isForeigner = false, incomeYear,
   } = inputs
 
   const earnedIncome = earnedIncomeRelief(age)
   // CPF contributions are payable only for Singapore Citizens and PRs, so a
   // foreigner has no CPF deduction and no CPF top-up relief.
-  const cpf = isForeigner ? 0 : annualEmployeeCpf(monthlySalary, annualBonus, age)
+  const cpf = isForeigner ? 0 : annualEmployeeCpf(monthlySalary, annualBonus, age, cpfYear(incomeYear))
   const srsCap = isForeigner ? SRS_CAP_FOREIGNER : SRS_CAP_CITIZEN_PR
   const srs = Math.min(Math.max(0, Number(srsContribution) || 0), srsCap)
   const rstuSelfClaimed = isForeigner ? 0 : Math.min(Math.max(0, Number(rstuSelf) || 0), RSTU_RELIEF_CAP_SELF)
@@ -308,7 +351,7 @@ export function reliefValue(chargeableIncome: number, reliefsRaw: number, extraA
  * suggestions would compete for the same shared relief-cap headroom).
  * @param {object} inputs - Tax inputs, including monthlySalary, annualBonus,
  *   otherIncome, age, and every field accepted by {@link totalReliefs}.
- * @returns {object} The full tax breakdown: employmentIncome, reliefs,
+ * @returns {object} The full tax breakdown: incomeYear, ya, employmentIncome, reliefs,
  *   chargeableIncome, tax, marginal, effectiveRate, employeeCpf,
  *   annualTakeHome, monthlyTakeHome, nextThousand, srsHeadroom,
  *   rstuHeadroom, maxSrsSaving, maxRstuSaving, combinedCapHeadroom,
@@ -316,7 +359,7 @@ export function reliefValue(chargeableIncome: number, reliefsRaw: number, extraA
  */
 export function calcTax(inputs: Record<string, any>): Record<string, any> {
   const {
-    monthlySalary = 0, annualBonus = 0, otherIncome = 0, age = 0,
+    monthlySalary = 0, annualBonus = 0, otherIncome = 0, age = 0, incomeYear,
   } = inputs
 
   const employmentIncome = (Math.max(0, Number(monthlySalary) || 0) * 12)
@@ -333,7 +376,8 @@ export function calcTax(inputs: Record<string, any>): Record<string, any> {
   // tax. Tax is spread evenly across 12 months for a monthly figure —
   // IRAS bills annually (or via GIRO instalments), so this is a
   // smoothed view, not a payslip line.
-  const employeeCpf = inputs.isForeigner ? 0 : annualEmployeeCpf(monthlySalary, annualBonus, age)
+  const employeeCpf = inputs.isForeigner ? 0 : annualEmployeeCpf(monthlySalary, annualBonus, age, cpfYear(incomeYear))
+  const incomeYearUsed = cpfYear(incomeYear) ?? sgParts(new Date()).year
   const annualTakeHome = Math.max(0, employmentIncome - employeeCpf - tax)
   const monthlyTakeHome = annualTakeHome / 12
 
@@ -356,6 +400,7 @@ export function calcTax(inputs: Record<string, any>): Record<string, any> {
 
   return {
     isForeigner: !!inputs.isForeigner,
+    incomeYear: incomeYearUsed, ya: incomeYearUsed + 1,
     employmentIncome, reliefs, chargeableIncome, tax, marginal, effectiveRate,
     employeeCpf, annualTakeHome, monthlyTakeHome,
     nextThousand, srsHeadroom, rstuHeadroom, maxSrsSaving, maxRstuSaving,

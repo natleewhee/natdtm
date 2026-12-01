@@ -91,3 +91,12 @@ test('relativeAge and formatTile', () => {
   assert.equal(formatTile(({ value: 71.6, format: 'score' } as any)), '72/100')
   assert.equal(formatTile(({ value: null, format: 'sgd' } as any)), null)
 })
+
+test('the tax tile names the Year of Assessment when TaxWise saved one, else keeps the generic label', () => {
+  const withYa = byId(summarise({ ...FIXTURE, tax: { ...FIXTURE.tax, ya: 2027 } }, NOW))
+  assert.equal(withYa.tax.label, 'Income tax · YA 2027')
+  const withoutYa = byId(summarise(FIXTURE, NOW))
+  assert.equal(withoutYa.tax.label, 'Income tax this year')
+  const empty = byId(summarise({ version: 7 }, NOW))
+  assert.equal(empty.tax.label, 'Income tax this year')
+})

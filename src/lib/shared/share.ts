@@ -13,7 +13,7 @@
 // way; this module covers the tools that did not.
 
 import { getTool } from './tools.ts'
-import { NSMAN_RELIEF } from '../tax/calc.ts'
+import { NSMAN_RELIEF, MIN_SUPPORTED_INCOME_YEAR } from '../tax/calc.ts'
 
 const num = { kind: 'num' }
 const oneOf = (...values: string[]) => ({ kind: 'enum', values })
@@ -37,6 +37,7 @@ export const SHARE_FIELDS: Record<string, Record<string, any>> = {
     hn: { field: 'handicappedParentNotLivingWith', ...num },
     ps: { field: 'parentSharePct', ...num },
     or: { field: 'otherReliefs', ...num },
+    y: { field: 'incomeYear', ...num },
   },
 }
 
@@ -89,7 +90,10 @@ export function parseShare(toolId: string, searchParams: URLSearchParams): Recor
   const out: Record<string, any> = {}
   for (const [key, spec] of Object.entries(fields)) {
     const v = clean(spec, searchParams.get(key))
-    if (v != null) out[spec.field] = v
+    if (v == null) continue
+    // A year the engine does not support is treated as absent.
+    if (spec.field === 'incomeYear' && !(Number.isInteger(Number(v)) && Number(v) >= MIN_SUPPORTED_INCOME_YEAR)) continue
+    out[spec.field] = v
   }
   return out
 }

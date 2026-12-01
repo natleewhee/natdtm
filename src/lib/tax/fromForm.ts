@@ -24,6 +24,7 @@ export type TaxFormInputs = {
   handicappedParentLivingWith: number
   handicappedParentNotLivingWith: number
   parentReliefSharePct: number
+  incomeYear: number | undefined
   otherReliefs: number
 }
 
@@ -45,5 +46,7 @@ export function taxInputsFromForm(saved: Record<string, any> | null | undefined)
     // Blank means "all of it", not 0%.
     parentReliefSharePct: String(s.parentSharePct ?? '').trim() === '' ? 100 : parseMoney(s.parentSharePct),
     otherReliefs: parseMoney(s.otherReliefs),
+    // Empty or unparseable means "this year" (the engine's default).
+    incomeYear: String(s.incomeYear ?? '').trim() === '' ? undefined : (Number.isFinite(Number(s.incomeYear)) ? Number(s.incomeYear) : undefined),
   }
 }

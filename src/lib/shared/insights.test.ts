@@ -137,6 +137,20 @@ test('year-end reliefs: in the window it prices the room left with the optimiser
   assert.match(i.fact, /31 days left\./)
 })
 
+test('year-end reliefs: prices the window year even when TaxWise was last set to another income year', () => {
+  const now = sgt('2026-12-01T10:00:00')
+  const older = { age: '58', residency: 'citizen', monthlySalary: '6000', annualBonus: '', srsContribution: '', rstuSelf: '' }
+  // Saved TaxWise year differs from the window year (2026): the insight must not follow it.
+  const saved2027 = yearEnd(withForm({ ...older, incomeYear: '2027' }), now)!
+  const plain = yearEnd(withForm(older), now)!
+  assert.equal(saved2027.fact, plain.fact)
+  // Priced with the window year's CPF rates (2026: 18% at 58), not the saved year's (2027: 19%).
+  const room = SRS_CAP_CITIZEN_PR + RSTU_RELIEF_CAP_SELF
+  const at = (incomeYear: number) => optimiseReliefs({ ...taxInputsFromForm(older), incomeYear }, { spare: room, levers: { cpfFamily: false } })
+  assert.match(saved2027.fact, new RegExp(`cut about S\\$${Math.round(at(2026).saving).toLocaleString('en-SG')} of tax`))
+  assert.notEqual(Math.round(at(2026).saving), Math.round(at(2027).saving))
+})
+
 test('year-end reliefs: only 1 Oct to 31 Dec, measured in Singapore time', () => {
   const d = withForm(FORM)
   assert.equal(yearEnd(d, sgt('2026-09-30T23:59:59')), undefined)

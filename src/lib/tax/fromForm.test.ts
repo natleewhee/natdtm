@@ -8,13 +8,13 @@ test('maps saved form strings to calcTax inputs', () => {
     age: '34', residency: 'citizen', monthlySalary: '8,000', annualBonus: '16k', otherIncome: '',
     srsContribution: '5000', rstuSelf: '1000', rstuFamily: '2000', nsmanStatus: 'keyActive',
     childCount: '2', parentLivingWith: '1', parentNotLivingWith: '0', otherReliefs: '500',
-    handicappedParentLivingWith: '1', handicappedParentNotLivingWith: '', parentSharePct: '50',
+    handicappedParentLivingWith: '1', handicappedParentNotLivingWith: '', parentSharePct: '50', incomeYear: '2026',
   })
   assert.deepEqual(i, {
     age: 34, isForeigner: false, monthlySalary: 8000, annualBonus: 16000, otherIncome: 0,
     srsContribution: 5000, rstuSelf: 1000, rstuFamily: 2000, nsmanStatus: 'keyActive',
     childCount: 2, parentReliefLivingWith: 1, parentReliefNotLivingWith: 0, otherReliefs: 500,
-    handicappedParentLivingWith: 1, handicappedParentNotLivingWith: 0, parentReliefSharePct: 50,
+    handicappedParentLivingWith: 1, handicappedParentNotLivingWith: 0, parentReliefSharePct: 50, incomeYear: 2026,
   })
 })
 
@@ -43,4 +43,10 @@ test('a blank parent share means 100%, not 0%, and an explicit 0 stays 0', () =>
   assert.equal(taxInputsFromForm({}).parentReliefSharePct, 100)
   assert.equal(taxInputsFromForm({ parentSharePct: '' }).parentReliefSharePct, 100)
   assert.equal(taxInputsFromForm({ parentSharePct: '0' }).parentReliefSharePct, 0)
+})
+
+test('incomeYear maps a year string to a number, and empty or junk to undefined', () => {
+  assert.equal(taxInputsFromForm({ incomeYear: '2027' }).incomeYear, 2027)
+  assert.equal(taxInputsFromForm({ incomeYear: 2026 }).incomeYear, 2026)
+  for (const bad of [undefined, null, '', '  ', 'abc']) assert.equal(taxInputsFromForm({ incomeYear: bad }).incomeYear, undefined)
 })
