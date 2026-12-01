@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState, useEffect, useMemo, type ReactPortal, type ReactNode, type ReactElement, type Key, type JSXElementConstructor } from 'react'
+import { Suspense, useState, useEffect, useMemo, useRef, type ReactPortal, type ReactNode, type ReactElement, type Key, type JSXElementConstructor } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { C, loadPortfolio, savePortfolio } from '@/components/etf/shared'
 import ShellHeader from '@/components/shared/ShellHeader'
@@ -8,8 +8,37 @@ import VerdictBadge from '@/components/shared/VerdictBadge'
 import { generateIllustrativePerformance, computeLookThrough, computeBacktest, computeBlendedTER, decodePrefsFromParams, generatePortfolio, RETURNS_AS_OF, projectGoal, computeStressTest, computeBrokerCosts, BROKER_DATA_AS_OF, computeFeeComparison, FEE_BENCHMARK_AS_OF, encodeComparePrefs } from '@/lib/etf/calc'
 import { checkFreshness, freshnessLabel, FRESHNESS_WINDOWS } from '@/lib/shared/freshness'
 import { saveEtfNumbers } from '@/lib/shared/profile'
-import DataAvatar from '@/components/shared/DataAvatar'
+import dynamic from 'next/dynamic'
 import styles from './portfolio.module.css'
+
+// three.js is heavy and the avatar is decorative, so its chunk loads only
+// once the card scrolls near the screen. The placeholder has the avatar's
+// exact box (a 360px stage plus the one-line caption) so nothing shifts.
+function AvatarPlaceholder() {
+  return (
+    <div aria-hidden="true">
+      <div style={{ width: '100%', height: 360, borderRadius: 12 }} />
+      <p style={{ textAlign: 'center', marginTop: 8, fontSize: 14, visibility: 'hidden' }}>&nbsp;</p>
+    </div>
+  )
+}
+const DataAvatar = dynamic(() => import('@/components/shared/DataAvatar'), { ssr: false, loading: () => <AvatarPlaceholder /> })
+
+function LazyDataAvatar({ score, label }: { score: number; label: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (typeof IntersectionObserver === 'undefined') { setNear(true); return }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { setNear(true); io.disconnect() }
+    }, { rootMargin: '200px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  return <div ref={ref}>{near ? <DataAvatar score={score} label={label} /> : <AvatarPlaceholder />}</div>
+}
 
 const FUND_PALETTE = ['#e0763f', '#d9a441', '#5b9bd1', '#c4b5fd', '#e2564a', '#4caf7d', '#f0cf8f', '#ab9a8c']
 
@@ -438,7 +467,7 @@ function DiversificationAvatarCard({ allocations }: { allocations?: any; }) {
       <p className={styles.lookThroughDesc}>
         Proof-of-concept view of the same look-through data above: a character whose state reflects how spread out your true regional exposure is, instead of reading the bars.
       </p>
-      <DataAvatar score={score} label="Diversification score" />
+      <LazyDataAvatar score={score} label="Diversification score" />
     </div>
   )
 }
