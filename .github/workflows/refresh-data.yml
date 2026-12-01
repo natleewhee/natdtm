@@ -32,7 +32,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Fetch and parse only; print what would change, write nothing, write nothing'
+        description: 'Fetch and parse only; print what would change, write nothing'
         type: boolean
         default: false
 
@@ -95,7 +95,9 @@ jobs:
       # Nothing is pushed unless these pass. Cheap either way: cars.json is
       # data, not code, so they almost always just pass.
       - name: Validate before committing car prices
+        id: cars_validate
         if: steps.cars.outcome == 'success'
+        continue-on-error: true
         run: |
           npm run lint
           npm test
@@ -120,7 +122,7 @@ jobs:
 
       - name: Commit and push car prices
         id: cars_push
-        if: steps.cars.outcome == 'success'
+        if: steps.cars_validate.outcome == 'success'
         continue-on-error: true
         run: |
           set -uo pipefail
@@ -137,7 +139,7 @@ jobs:
               echo "::error title=main is protected::The data refresh could not push $FILE to main because branch protection or a ruleset blocks pushes from github-actions[bot]. Fix (repo admin): Settings → Rules/Branches → main → add 'GitHub Actions' (or this workflow's actor) to the bypass list, or stop requiring PRs for main. The refreshed file is attached to this run as an artifact."
               exit 1
             fi
-            git pull --rebase origin main || { echo "result=conflict" >> "$GITHUB_OUTPUT"; echo "::error::Rebase onto main failed for $FILE."; exit 1; }
+            git pull --rebase --autostash origin main || { echo "result=conflict" >> "$GITHUB_OUTPUT"; echo "::error::Rebase onto main failed for $FILE."; exit 1; }
             sleep $((attempt * 5))
           done
           echo "result=failed" >> "$GITHUB_OUTPUT"; echo "::error::Push of $FILE to main failed after 3 attempts."; exit 1
@@ -163,8 +165,8 @@ jobs:
 
       # The failed commit was never pushed. Drop it so the COE commit below is
       # not stacked on top of it (it would be rejected for the same reason).
-      - name: Drop the unpushed car-price commit
-        if: steps.cars_push.outcome == 'failure'
+      - name: Drop the unpushed car-price change
+        if: steps.cars_push.outcome == 'failure' || steps.cars_validate.outcome == 'failure'
         run: |
           git fetch origin main
           git reset --hard origin/main
@@ -183,8 +185,14 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/refresh-coe-history.mjs
 
+      - name: Warn if the COE history refresh failed
+        if: steps.coe_history.outcome == 'failure'
+        run: echo "::warning title=COE history refresh failed::scripts/refresh-coe-history.mjs failed; nothing was committed for coe-history.json."
+
       - name: Validate before committing COE history
+        id: coe_validate
         if: steps.coe_history.outcome == 'success'
+        continue-on-error: true
         run: |
           npm run lint
           npm test
@@ -192,7 +200,7 @@ jobs:
 
       - name: Commit and push COE history
         id: coe_push
-        if: steps.coe_history.outcome == 'success'
+        if: steps.coe_validate.outcome == 'success'
         continue-on-error: true
         run: |
           set -uo pipefail
@@ -212,7 +220,7 @@ jobs:
               echo "::error title=main is protected::The data refresh could not push $FILE to main because branch protection or a ruleset blocks pushes from github-actions[bot]. Fix (repo admin): Settings → Rules/Branches → main → add 'GitHub Actions' (or this workflow's actor) to the bypass list, or stop requiring PRs for main. The refreshed file is attached to this run as an artifact."
               exit 1
             fi
-            git pull --rebase origin main || { echo "result=conflict" >> "$GITHUB_OUTPUT"; echo "::error::Rebase onto main failed for $FILE."; exit 1; }
+            git pull --rebase --autostash origin main || { echo "result=conflict" >> "$GITHUB_OUTPUT"; echo "::error::Rebase onto main failed for $FILE."; exit 1; }
             sleep $((attempt * 5))
           done
           echo "result=failed" >> "$GITHUB_OUTPUT"; echo "::error::Push of $FILE to main failed after 3 attempts."; exit 1
@@ -239,10 +247,12 @@ jobs:
       # Surface any failure as a red run AFTER the COE refresh has had its
       # chance: continue-on-error above would otherwise hide them.
       - name: Fail the run if any refresh or push failed
-        if: steps.cars.outcome == 'failure' || steps.cars_push.outcome == 'failure' || steps.coe_push.outcome == 'failure'
+        if: steps.cars.outcome == 'failure' || steps.cars_validate.outcome == 'failure' || steps.cars_push.outcome == 'failure' || steps.coe_validate.outcome == 'failure' || steps.coe_push.outcome == 'failure'
         run: |
           echo "cars refresh: ${{ steps.cars.outcome }}"
+          echo "cars validate: ${{ steps.cars_validate.outcome }}"
           echo "cars push:    ${{ steps.cars_push.outcome }} (${{ steps.cars_push.outputs.result }})"
+          echo "COE validate: ${{ steps.coe_validate.outcome }}"
           echo "COE push:     ${{ steps.coe_push.outcome }} (${{ steps.coe_push.outputs.result }})"
           echo "::error::A data refresh or push failed; see the steps above. The COE refresh still ran."
           exit 1
