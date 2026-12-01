@@ -215,12 +215,11 @@ export default function TaxWisePage() {
             <NumberInput id="tax-age" label="Age" hint="Sets your Earned Income Relief and CPF rate" value={age} onChange={(e: any) => setAge(e.target.value)} />
             <div>
               <label id="tax-residency-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Residency</label>
-              <div role="group" aria-labelledby="tax-residency-label">
               <Segmented
+                labelledBy="tax-residency-label"
                 value={residency} onChange={setResidency}
                 options={[{ value: 'citizen', label: 'Citizen / PR' }, { value: 'foreigner', label: 'Foreigner' }]}
               />
-              </div>
               <p style={{ marginTop: 8, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
                 Affects your SRS cap ({SGD(srsCap)}). Foreigners pay no CPF, so the CPF deduction and CPF top-up relief are left out. This tool assumes you&apos;re a tax resident either way.
               </p>
@@ -245,9 +244,18 @@ export default function TaxWisePage() {
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <MoneyInput id="tax-srs" label="SRS contributions this year" hint={`Capped at ${SGD(srsCap)}`} value={srsContribution} onChange={(e: any) => setSrsContribution(e.target.value)} />
-            <MoneyInput id="tax-rstu-self" label="CPF top-up: your own account" hint={`Capped at ${SGD(RSTU_RELIEF_CAP_SELF)}`} value={rstuSelf} onChange={(e: any) => setRstuSelf(e.target.value)} />
-            <MoneyInput id="tax-rstu-family" label="CPF top-up: family" hint={`Capped at ${SGD(RSTU_RELIEF_CAP_FAMILY)}, separate from your own`} value={rstuFamily} onChange={(e: any) => setRstuFamily(e.target.value)} />
+            {residency !== 'foreigner' && (
+              <MoneyInput id="tax-rstu-self" label="CPF top-up: your own account" hint={`Capped at ${SGD(RSTU_RELIEF_CAP_SELF)}`} value={rstuSelf} onChange={(e: any) => setRstuSelf(e.target.value)} />
+            )}
+            {residency !== 'foreigner' && (
+              <MoneyInput id="tax-rstu-family" label="CPF top-up: family" hint={`Capped at ${SGD(RSTU_RELIEF_CAP_FAMILY)}, separate from your own`} value={rstuFamily} onChange={(e: any) => setRstuFamily(e.target.value)} />
+            )}
           </div>
+          {residency === 'foreigner' && (
+            <p style={{ marginTop: 10, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
+              Foreigners have no CPF account, so CPF cash top-up relief doesn&apos;t apply.
+            </p>
+          )}
 
           <div style={{ marginTop: 16 }}>
             <button

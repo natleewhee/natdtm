@@ -57,11 +57,8 @@ test('the legacy --l-* CSS tokens stay retired', () => {
 test('every <Segmented> names its group with labelledBy= or ariaLabel=', () => {
   // A bare Segmented is a row of aria-pressed buttons with no question
   // attached, so a screen reader cannot say what is being chosen.
-  // src/app/tax/page.tsx is exempt until the TaxWise a11y change lands.
-  const EXEMPT = new Set(['src/app/tax/page.tsx'])
   const unnamed: string[] = []
   for (const f of FILES) {
-    if (EXEMPT.has(f.path)) continue
     let from = 0
     for (;;) {
       const i = f.src.indexOf('<Segmented', from)
