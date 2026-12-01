@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { C, loadPortfolio, savePortfolio } from '@/components/etf/shared'
 import ShellHeader from '@/components/shared/ShellHeader'
 import VerdictBadge from '@/components/shared/VerdictBadge'
-import { generateIllustrativePerformance, computeLookThrough, computeBacktest, computeBlendedTER, decodePrefsFromParams, generatePortfolio, RETURNS_AS_OF, projectGoal, computeStressTest, computeBrokerCosts, BROKER_DATA_AS_OF, computeFeeComparison, FEE_BENCHMARK_AS_OF, encodeComparePrefs } from '@/lib/etf/calc'
+import { generateIllustrativePerformance, computeLookThrough, computeBacktest, computeBlendedTER, decodePrefsFromParams, generatePortfolio, RETURNS_AS_OF, projectGoal, computeStressTest, computeBrokerCosts, BROKER_DATA_AS_OF, computeFeeComparison, FEE_BENCHMARK_AS_OF, encodeComparePrefs, dataStatus, sourceRows } from '@/lib/etf/calc'
 import { checkFreshness, freshnessLabel, FRESHNESS_WINDOWS } from '@/lib/shared/freshness'
 import { saveEtfNumbers } from '@/lib/shared/profile'
 import dynamic from 'next/dynamic'
@@ -22,6 +22,37 @@ function AvatarPlaceholder() {
     </div>
   )
 }
+// Driven by the sources records in lib/etf/calc.ts: a warning while any figure
+// on the page could not be refreshed, otherwise the oldest as-of date.
+function DataFreshnessNote({ tickers }: { tickers: string[] }) {
+  const status = dataStatus(tickers)
+  if (status.stale) {
+    return <strong>&#9888; Some figures could not be refreshed and are from {RETURNS_AS_OF === 'mid-2025' ? 'mid-2025' : 'an earlier date'}.</strong>
+  }
+  const when = status.oldestAsOf ? new Date(`${status.oldestAsOf}T00:00:00Z`).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'unknown date'
+  return <strong>Fund data as of {when}.</strong>
+}
+
+// Where every figure on the page came from, and when.
+function SourcesList({ tickers }: { tickers: string[] }) {
+  const rows = sourceRows(tickers)
+  return (
+    <details className={`${styles.card}`}>
+      <summary className={styles.chartTitle} style={{ cursor: 'pointer' }}>Sources for the figures on this page</summary>
+      <ul style={{ margin: '12px 0 0', paddingLeft: 18, fontSize: 13, lineHeight: 1.7 }}>
+        {rows.map(({ label, record }) => (
+          <li key={label}>
+            {label}:{' '}
+            {record.assumption ? 'an assumption, not sourced data.'
+              : record.stale ? 'not refreshed; an older figure, source and date not recorded.'
+              : <><a href={record.source ?? '#'} target="_blank" rel="noreferrer">{record.source}</a>, as at {record.asOf}.</>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 const DataAvatar = dynamic(() => import('@/components/shared/DataAvatar'), { ssr: false, loading: () => <AvatarPlaceholder /> })
 
 function LazyDataAvatar({ score, label }: { score: number; label: string }) {
@@ -166,9 +197,7 @@ function PerformanceChart({ allocations }: { allocations?: any; }) {
       <div className={styles.chartFootnote}>
         <p className={styles.chartFootnoteText}>
           Note: Illustrative returns based on general historical performance as of {RETURNS_AS_OF}. Not actual market data. Past performance is not indicative of future results.
-          {checkFreshness(RETURNS_AS_OF, FRESHNESS_WINDOWS.marketData).stale && (
-            <> <strong>&#9888; These figures are around {checkFreshness(RETURNS_AS_OF, FRESHNESS_WINDOWS.marketData).months} months old and have not been refreshed since.</strong></>
-          )}
+          {' '}<DataFreshnessNote tickers={allocations.map((a: any) => a.etf.ticker)} />
         </p>
       </div>
     </div>
@@ -400,7 +429,7 @@ function FeeComparisonCard({ blendedTer, monthlyInvestment }: { blendedTer?: any
         {levels!.map(l => (
           <div key={l.key}>
             <div className={styles.feeCompareRow}>
-              <span className={styles.scenarioLabel}>{l.label} <span className={styles.scenarioGrowth}>{l.terPct.toFixed(2)}%/yr TER</span></span>
+              <span className={styles.scenarioLabel}>{l.label}{l.assumption ? ' (assumption)' : ''} <span className={styles.scenarioGrowth}>{l.terPct.toFixed(2)}%/yr TER</span></span>
               <span className={styles.scenarioValue}>${l.net.toLocaleString('en-SG')}</span>
             </div>
             <div className={styles.lookThroughTrack}>
@@ -623,6 +652,8 @@ function PortfolioContent() {
               <BrokerCostCard monthlyInvestment={prefs.monthlyInvestment} />
 
               <FeeComparisonCard blendedTer={blendedTer} monthlyInvestment={prefs.monthlyInvestment} />
+
+              <SourcesList tickers={portfolio.allocations.map((a: any) => a.etf.ticker)} />
 
               {/* Why it works */}
               <div className={`${styles.card} ${styles.whyCard}`}>

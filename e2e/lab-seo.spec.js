@@ -19,3 +19,11 @@ test('/etf/portfolio still shows the avatar after scrolling to it', async ({ pag
   await expect(page.getByText(/Diversification score: \d+/)).toBeVisible()
   await expect(page.locator('canvas')).toHaveCount(1)
 })
+
+test('/etf/portfolio flags unrefreshed figures and lists their sources', async ({ page }) => {
+  await page.goto('/etf/portfolio?r=b&s=2&m=1000')
+  await expect(page.getByText(/Some figures could not be refreshed/).first()).toBeVisible()
+  const sources = page.getByText('Sources for the figures on this page')
+  await sources.click()
+  await expect(page.getByText(/Unit-trust fee level: an assumption/)).toBeVisible()
+})

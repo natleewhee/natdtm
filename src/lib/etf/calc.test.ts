@@ -4,6 +4,10 @@ import assert from 'node:assert/strict'
 import {
   normalizeTo100, generatePortfolio, encodePrefsToParams, decodePrefsFromParams,
   encodeComparePrefs, decodeComparePrefs, computeRebalance, ETFS,
+  TER_SOURCES, RETURNS, RETURNS_SOURCES, ANNUAL_RETURNS, ANNUAL_RETURNS_SOURCES, BACKTEST_YEARS,
+  BROKERS, BROKER_SOURCES, FEE_BENCHMARK_SOURCES, ROBO_FEE_PCT, UNIT_TRUST_FEE_PCT, computeFeeComparison,
+  RETURNS_AS_OF, BROKER_DATA_AS_OF, FEE_BENCHMARK_AS_OF, dataStatus, sourceRows, generateIllustrativePerformance,
+  type DataSource,
 } from './calc.ts'
 
 function approx(a: any, b: any, eps = 0.5) {
@@ -184,4 +188,112 @@ test('computeRebalance with zero gap (already at target) splits by target weight
   const { rows } = computeRebalance(allocations, currentValues, 1000)
   const vwraRow = rows.find(r => r.ticker === 'VWRA')
   approx(vwraRow!.buy, 600, 1)
+})
+
+// ─── Data provenance ──────────────────────────────────────────────────────
+// Frozen copy of the figures as they stood before the sourcing pass (mid-2025).
+// A figure may change only together with a sources record that cites a page.
+const FROZEN_TER: Record<string, number> = {
+  VWRA: 0.22, CSPX: 0.07, EIMI: 0.18, VJPW: 0.15, WSML: 0.35, HMCH: 0.28, VUSA: 0.07, AGGU: 0.10,
+  XUS: 0.03, EUS: 0.15, XND: 0.20, XWR: 0.12,
+}
+const FROZEN_RETURNS: Record<string, { y1: number; m6: number }> = {
+  VWRA: { y1: 0.14, m6: 0.06 }, CSPX: { y1: 0.22, m6: 0.09 }, EIMI: { y1: 0.08, m6: 0.03 },
+  VJPW: { y1: 0.10, m6: 0.04 }, WSML: { y1: 0.09, m6: 0.03 }, HMCH: { y1: -0.04, m6: -0.01 },
+  VUSA: { y1: 0.22, m6: 0.09 }, AGGU: { y1: 0.03, m6: 0.015 }, XUS: { y1: 0.22, m6: 0.09 },
+  EUS: { y1: 0.17, m6: 0.07 }, XND: { y1: 0.28, m6: 0.11 }, XWR: { y1: 0.12, m6: 0.05 },
+}
+const FROZEN_BROKERS: Record<string, { commissionPct: number; commissionMin: number; fxSpreadPct: number }> = {
+  ibkr: { commissionPct: 0.05, commissionMin: 1, fxSpreadPct: 0.03 },
+  moomoo: { commissionPct: 0.03, commissionMin: 0, fxSpreadPct: 0.05 },
+  tiger: { commissionPct: 0.08, commissionMin: 2.88, fxSpreadPct: 0.05 },
+  saxo: { commissionPct: 0.08, commissionMin: 5, fxSpreadPct: 0.05 },
+}
+
+// A record is either a real citation (https source, ISO as-of not in the future,
+// not stale) or stale; a stale record's figure must be the unchanged old one.
+function assertRecord(name: string, r: DataSource | undefined, unchanged: () => void) {
+  assert.ok(r, `${name} has no sources record`)
+  if (r.stale) {
+    assert.equal(r.source, null, `${name}: a stale record cites no source`)
+    unchanged()
+    return
+  }
+  assert.match(r.source ?? '', /^https:\/\//, `${name}: source must be an https URL`)
+  assert.match(r.asOf ?? '', /^\d{4}-\d{2}-\d{2}$/, `${name}: asOf must be an ISO date`)
+  assert.ok((r.asOf as string) <= new Date().toISOString().slice(0, 10), `${name}: asOf is in the future`)
+}
+
+test('every TER has a sources record; a stale one keeps its pre-sourcing value', () => {
+  assert.deepEqual(Object.keys(TER_SOURCES).sort(), Object.keys(ETFS).sort())
+  for (const t of Object.keys(ETFS)) assertRecord(`${t} TER`, TER_SOURCES[t], () => assert.equal((ETFS as any)[t].ter, FROZEN_TER[t], `${t} TER changed without a source`))
+})
+
+test('every RETURNS entry has a sources record; a stale one keeps y1 and m6', () => {
+  assert.deepEqual(Object.keys(RETURNS_SOURCES).sort(), Object.keys(RETURNS).sort())
+  for (const t of Object.keys(RETURNS)) {
+    assertRecord(`${t} returns`, RETURNS_SOURCES[t], () => {
+      assert.equal(RETURNS[t].y1, FROZEN_RETURNS[t].y1, `${t} y1 changed without a source`)
+      assert.equal(RETURNS[t].m6, FROZEN_RETURNS[t].m6, `${t} m6 changed without a source`)
+    })
+    assert.ok(!('w1' in RETURNS[t]), `${t}: the 1-week figure is dropped`)
+  }
+})
+
+test('every annual-return series has a sources record; the series stays 2015 to 2024 until 2025 is sourced', () => {
+  assert.deepEqual(Object.keys(ANNUAL_RETURNS_SOURCES).sort(), Object.keys(ANNUAL_RETURNS).sort())
+  const all2025Sourced = Object.values(ANNUAL_RETURNS_SOURCES).every((r) => !r.stale)
+  if (!all2025Sourced) assert.deepEqual(BACKTEST_YEARS, [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024])
+  for (const [t, series] of Object.entries(ANNUAL_RETURNS)) assert.equal(series.length, BACKTEST_YEARS.length, `${t} series length matches BACKTEST_YEARS`)
+})
+
+test('every broker has a sources record; a stale one keeps its pre-sourcing fees', () => {
+  assert.deepEqual(Object.keys(BROKER_SOURCES).sort(), BROKERS.map((b) => b.id).sort())
+  for (const b of BROKERS) {
+    assertRecord(`${b.id} broker fees`, BROKER_SOURCES[b.id], () => {
+      const f = FROZEN_BROKERS[b.id]
+      assert.deepEqual({ commissionPct: b.commissionPct, commissionMin: b.commissionMin, fxSpreadPct: b.fxSpreadPct }, f, `${b.id} fees changed without a source`)
+    })
+  }
+})
+
+test('fee levels: robo is sourced or unchanged; unit trust is a labelled assumption, not data', () => {
+  assertRecord('robo fee', FEE_BENCHMARK_SOURCES.robo, () => assert.equal(ROBO_FEE_PCT, 0.75))
+  const ut = FEE_BENCHMARK_SOURCES.unittrust
+  assert.equal(ut.assumption, true)
+  assert.equal(ut.source, null)
+  assert.equal(ut.stale, false)
+  assert.equal(UNIT_TRUST_FEE_PCT, 1.75)
+  const levels = computeFeeComparison(0.2, 500, 20)!
+  assert.equal(levels.find((l) => l.key === 'unittrust')!.assumption, true)
+  assert.equal(levels.find((l) => l.key === 'robo')!.assumption, undefined)
+})
+
+test('the group *_AS_OF constants equal the oldest non-stale asOf in their group', () => {
+  const oldest = (m: Record<string, DataSource>, legacy: string) =>
+    Object.values(m).filter((r) => !r.stale && !r.assumption && r.asOf).map((r) => r.asOf as string).sort()[0] ?? legacy
+  assert.equal(RETURNS_AS_OF, oldest(RETURNS_SOURCES, 'mid-2025'))
+  assert.equal(BROKER_DATA_AS_OF, oldest(BROKER_SOURCES, 'mid-2025'))
+  assert.equal(FEE_BENCHMARK_AS_OF, oldest(FEE_BENCHMARK_SOURCES, 'mid-2025'))
+})
+
+test('dataStatus reports stale figures, and source rows cover every figure on the page', () => {
+  const s = dataStatus(['VWRA', 'XUS'])
+  assert.equal(s.stale, s.staleCount > 0)
+  // VWRA + XUS: 2 x (TER, returns, annual) + 4 brokers + robo, all stale in this pass.
+  assert.equal(s.staleCount, 11)
+  assert.equal(s.oldestAsOf, null)
+  const rows = sourceRows(['VWRA'])
+  assert.ok(rows.some((r) => r.label === 'VWRA expense ratio'))
+  assert.ok(rows.some((r) => r.label === 'Unit-trust fee level'))
+  assert.equal(rows.filter((r) => /commission and FX/.test(r.label)).length, BROKERS.length)
+})
+
+test('the 1W chart is derived from the 6-month return (no 1-week figure is stored)', () => {
+  const alloc = [{ etf: ETFS.VWRA, percentage: 100 }]
+  const pts = generateIllustrativePerformance(alloc, '1w')
+  const weekly = Math.pow(1 + RETURNS.VWRA.m6, 1 / 26) - 1
+  // The chart is scaled so its last point hits the target end value.
+  const end = pts[pts.length - 1].value
+  assert.equal(end, Math.round(10000 * (1 + weekly)))
 })

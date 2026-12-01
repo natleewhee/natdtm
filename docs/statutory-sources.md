@@ -99,9 +99,55 @@ Two schedules, chosen by when the car's COE was issued (`parfRegimeFor` / `parfR
 
 `COE_FALLBACK` is a stale-data fallback only; the live figure comes from data.gov.sg's mirror of LTA's COE Bidding Results. Freshness is surfaced on `/drive/data-status`. Not re-verified here — it self-heals from the live feed.
 
-## ETF illustrative data — `src/lib/etf/logic.js` (`RETURNS_AS_OF`, `BROKER_DATA_AS_OF`, `FEE_BENCHMARK_AS_OF = 'mid-2025'`)
+## ETF illustrative data — `src/lib/etf/calc.ts` (`RETURNS_AS_OF`, `BROKER_DATA_AS_OF`, `FEE_BENCHMARK_AS_OF`)
 
-Illustrative historical returns, broker fee tables, and expense-ratio benchmarks — not statutory. Labeled in the UI; out of this register's scope beyond noting the markers exist.
+Illustrative historical returns, broker fee tables, and expense-ratio benchmarks. Not statutory, but every figure now has a sources record in `calc.ts` (`TER_SOURCES`, `RETURNS_SOURCES`, `ANNUAL_RETURNS_SOURCES`, `BROKER_SOURCES`, `FEE_BENCHMARK_SOURCES`) holding a source URL, the issuer's as-at date and a stale flag. `src/lib/etf/calc.test.ts` asserts that each record is either a citation (https source, ISO as-of not in the future, not stale) or stale with the unchanged pre-sourcing value.
+
+The three `*_AS_OF` markers are the oldest non-stale as-of date in their group. While nothing in a group is refreshed they fall back to the legacy label `mid-2025`.
+
+**Refresh attempt, 2026-12-01.** The issuer pages (Vanguard UK, iShares UK, HSBC AM, Xtrackers/DWS), the four broker pricing pages and the three robo-adviser pricing pages could not be opened in that session: the fetch permission request went unanswered. Following the rule that a figure which cannot be fetched keeps its old value and is flagged, every figure below is unchanged from mid-2025 and marked stale. Calendar-year 2025 returns were not added, so `BACKTEST_YEARS` stays 2015 to 2024. The unit-trust fee level (1.75%) is an assumption, not data, and is labelled as such in the UI. The 1-week return was removed; the 1W chart is derived from the 6-month return.
+
+| Ticker / id | Field | Value | Source | As-of | Stale |
+|---|---|---|---|---|---|
+| VWRA | TER (%) | 0.22 | none | none | yes |
+| CSPX | TER (%) | 0.07 | none | none | yes |
+| EIMI | TER (%) | 0.18 | none | none | yes |
+| VJPW | TER (%) | 0.15 | none | none | yes |
+| WSML | TER (%) | 0.35 | none | none | yes |
+| HMCH | TER (%) | 0.28 | none | none | yes |
+| VUSA | TER (%) | 0.07 | none | none | yes |
+| AGGU | TER (%) | 0.1 | none | none | yes |
+| XUS | TER (%) | 0.03 | none | none | yes |
+| EUS | TER (%) | 0.15 | none | none | yes |
+| XND | TER (%) | 0.2 | none | none | yes |
+| XWR | TER (%) | 0.12 | none | none | yes |
+| VWRA | 1-year / 6-month return | 0.14 / 0.06 | none | none | yes |
+| CSPX | 1-year / 6-month return | 0.22 / 0.09 | none | none | yes |
+| EIMI | 1-year / 6-month return | 0.08 / 0.03 | none | none | yes |
+| VJPW | 1-year / 6-month return | 0.1 / 0.04 | none | none | yes |
+| WSML | 1-year / 6-month return | 0.09 / 0.03 | none | none | yes |
+| HMCH | 1-year / 6-month return | -0.04 / -0.01 | none | none | yes |
+| VUSA | 1-year / 6-month return | 0.22 / 0.09 | none | none | yes |
+| AGGU | 1-year / 6-month return | 0.03 / 0.015 | none | none | yes |
+| XUS | 1-year / 6-month return | 0.22 / 0.09 | none | none | yes |
+| EUS | 1-year / 6-month return | 0.17 / 0.07 | none | none | yes |
+| XND | 1-year / 6-month return | 0.28 / 0.11 | none | none | yes |
+| XWR | 1-year / 6-month return | 0.12 / 0.05 | none | none | yes |
+| VWRA | calendar-year 2025 return | not added (series stays 2015 to 2024) | none | none | yes |
+| CSPX | calendar-year 2025 return | not added (series stays 2015 to 2024) | none | none | yes |
+| VUSA | calendar-year 2025 return | not added (series stays 2015 to 2024) | none | none | yes |
+| EIMI | calendar-year 2025 return | not added (series stays 2015 to 2024) | none | none | yes |
+| VJPW | calendar-year 2025 return | not added (series stays 2015 to 2024) | none | none | yes |
+| WSML | calendar-year 2025 return | not added (series stays 2015 to 2024) | none | none | yes |
+| HMCH | calendar-year 2025 return | not added (series stays 2015 to 2024) | none | none | yes |
+| AGGU | calendar-year 2025 return | not added (series stays 2015 to 2024) | none | none | yes |
+| XUS | calendar-year 2025 return | not added (series stays 2015 to 2024) | none | none | yes |
+| ibkr | commission % / minimum / FX spread % | 0.05 / 1 / 0.03 | none | none | yes |
+| moomoo | commission % / minimum / FX spread % | 0.03 / 0 / 0.05 | none | none | yes |
+| tiger | commission % / minimum / FX spread % | 0.08 / 2.88 / 0.05 | none | none | yes |
+| saxo | commission % / minimum / FX spread % | 0.08 / 5 / 0.05 | none | none | yes |
+| robo | all-in fee (%) | 0.75 | none | none | yes |
+| unittrust | all-in fee (%) | 1.75 | none | none | assumption |
 
 ---
 
