@@ -148,7 +148,7 @@ export function summarise(myNumbers: Record<string, any>, now: number = Date.now
   // Income tax.
   if (filled.tax) {
     tile({
-      id: 'tax', label: 'Income tax this year', value: d.tax.annualTax, format: 'sgd',
+      id: 'tax', label: d.tax.ya ? `Income tax · YA ${d.tax.ya}` : 'Income tax this year', value: d.tax.annualTax, format: 'sgd',
       sub: d.tax.marginalRate ? `Marginal rate ${ratePercent(d.tax.marginalRate)}%` : 'After reliefs',
       toolId: 'tax', savedAt: d.tax.savedAt,
     })

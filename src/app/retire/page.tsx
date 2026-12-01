@@ -10,6 +10,7 @@ import { loadMyNumbers, saveRetireNumbers, saveToolInputs, loadToolInputs } from
 import { MoneyInput, PercentInput, NumberInput, SectionDivider, Segmented } from '@/components/shared/inputs'
 import RetireResults from '@/components/retire/Results'
 import ShellHeader from '@/components/shared/ShellHeader'
+import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
 import Button from '@/components/shared/Button'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
@@ -214,7 +215,7 @@ export default function RetireWellPage() {
       {/* Compliance line */}
       <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
         <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
-          Educational tool only · Not financial advice · Not affiliated with CPF Board or MAS
+          Educational tool only · Not financial advice · Not affiliated with CPF Board or MAS · <RatesChecked mathRoute="/retire/the-math" />
         </p>
       </div>
 

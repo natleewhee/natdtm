@@ -73,13 +73,18 @@ than acted on:
 
 ## From earlier code review (2026-09-06)
 
-- `.github/workflows/refresh-data.yml` uses `gh pr merge --admin` to
-  bypass branch protection on its own weekly auto-merge PRs. Deliberate
-  and already documented at length in the file's own header (bot PRs
-  never trigger `pull_request`-scoped CI, so a required check could
-  never appear on them) — not a bug, but worth tightening later if
-  GitHub adds a narrower bypass mechanism (e.g. an allowlist scoped just
-  to this bot) than blanket admin override.
+- `.github/workflows/refresh-data.yml` no longer opens PRs or uses
+  `gh pr merge --admin` (Actions is not permitted to create PRs in this
+  repo, which stopped the job before the COE refresh). It now commits
+  `public/data/cars.json` and `public/data/coe-history.json` straight to
+  `main`, after in-job lint/test/build. **Requirement:** if `main`
+  requires PRs or status checks, a repo admin must add GitHub Actions to
+  the bypass list (Settings > Rules/Branches > main), or the weekly run
+  fails red with a titled error, a step summary and the refreshed file as
+  an artifact (the COE refresh still runs). Pushes made with
+  `GITHUB_TOKEN` do not trigger `ci.yml`, so the job's own checks are the
+  gate. Classic branch protection is not visible to the default token,
+  so the push result is the authoritative check.
 
 ## Performance, maintainability & Capacity-module UX audit (2026-09-30)
 

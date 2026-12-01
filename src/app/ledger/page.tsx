@@ -23,6 +23,7 @@ import ScenarioColumn from '@/components/ledger/ScenarioColumn'
 import BundleEditor from '@/components/ledger/BundleEditor'
 import ComparisonRow from '@/components/ledger/ComparisonRow'
 import ShellHeader from '@/components/shared/ShellHeader'
+import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
 import Button from '@/components/shared/Button'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
@@ -291,7 +292,7 @@ export default function MyLedgerPage() {
       />
 
       <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
-        <p style={{ fontSize: 12, color: C.faint, margin: 0 }}>Educational tool only · Not financial advice · Not affiliated with CPF Board or MAS</p>
+        <p style={{ fontSize: 12, color: C.faint, margin: 0 }}>Educational tool only · Not financial advice · Not affiliated with CPF Board or MAS · <RatesChecked mathRoute="/ledger/the-math" /></p>
       </div>
 
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '36px 20px 80px' }}>

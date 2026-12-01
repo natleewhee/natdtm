@@ -98,3 +98,11 @@ test('/insure/check ties each question to its answer', async ({ page }) => {
   await expect(page.getByRole('group', { name: 'Do you have hospitalisation insurance?' })).toBeVisible()
   await expectNamedGroups(page)
 })
+
+test('/drive after a calculation names the ownership curve; /drive/coe-explained names the COE chart', async ({ page }) => {
+  await page.goto('/drive?salary=10000&down=60000&carA=corolla&go=1')
+  await expect(page.getByRole('img', { name: /Cumulative cash out for owning the car by year/ })).toBeVisible()
+  await page.goto('/drive/coe-explained')
+  // The spec names /drive, but the COE bidding-history chart lives on /drive/coe-explained.
+  await expect(page.getByRole('img', { name: /COE premiums over the last \d+ bidding exercises/ })).toBeVisible()
+})

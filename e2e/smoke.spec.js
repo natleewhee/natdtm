@@ -64,3 +64,12 @@ test('/flow/the-math returns 410 Gone', async ({ page }) => {
   const res = await page.goto('/flow/the-math')
   expect(res?.status(), 'GET /flow/the-math status').toBe(410)
 })
+
+for (const route of ['/tax', '/retire', '/house', '/drive', '/ledger']) {
+  test(`${route} shows the "rates checked" stamp with the audit date`, async ({ page }) => {
+    await page.goto(route)
+    const stamp = page.getByTestId('rates-checked')
+    await expect(stamp).toContainText(/rates checked 30 Nov 2026/i)
+    await expect(stamp.getByRole('link', { name: 'see the math' })).toHaveAttribute('href', `${route}/the-math`)
+  })
+}

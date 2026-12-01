@@ -52,3 +52,28 @@ test('a legacy TaxWise link carrying cf= still parses, with the value ignored', 
   assert.equal(parsed?.monthlySalary, '9000')
   assert.equal(parsed && 'courseFees' in parsed, false)
 })
+
+test('the parent-relief fields (hl, hn, ps) round-trip, and an old link without them still parses', () => {
+  const form = { ...FORM, handicappedParentLivingWith: '1', handicappedParentNotLivingWith: '1', parentSharePct: '50' }
+  const url = new URL((buildShareUrl('tax', form, ORIGIN) as any))
+  assert.equal(url.searchParams.get('hl'), '1')
+  assert.equal(url.searchParams.get('hn'), '1')
+  assert.equal(url.searchParams.get('ps'), '50')
+  const back = parseShare('tax', url.searchParams) as any
+  assert.equal(back.handicappedParentLivingWith, '1')
+  assert.equal(back.handicappedParentNotLivingWith, '1')
+  assert.equal(back.parentSharePct, '50')
+  const old = parseShare('tax', new URLSearchParams('shared=1&a=34&s=8000')) as any
+  assert.deepEqual(old, { age: '34', monthlySalary: '8000' })
+})
+
+test('the income year (y) round-trips, and an unsupported year is dropped on parse', () => {
+  const url = new URL((buildShareUrl('tax', { ...FORM, incomeYear: '2027' }, ORIGIN) as any))
+  assert.equal(url.searchParams.get('y'), '2027')
+  assert.equal((parseShare('tax', url.searchParams) as any).incomeYear, '2027')
+  for (const y of ['2025', '1999', '2026.5', 'abc']) {
+    const back = parseShare('tax', new URLSearchParams(`shared=1&a=34&y=${y}`)) as any
+    assert.equal('incomeYear' in back, false, `year ${y} should be treated as absent`)
+    assert.equal(back.age, '34')
+  }
+})

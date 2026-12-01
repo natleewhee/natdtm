@@ -57,11 +57,8 @@ test('the legacy --l-* CSS tokens stay retired', () => {
 test('every <Segmented> names its group with labelledBy= or ariaLabel=', () => {
   // A bare Segmented is a row of aria-pressed buttons with no question
   // attached, so a screen reader cannot say what is being chosen.
-  // src/app/tax/page.tsx is exempt until the TaxWise a11y change lands.
-  const EXEMPT = new Set(['src/app/tax/page.tsx'])
   const unnamed: string[] = []
   for (const f of FILES) {
-    if (EXEMPT.has(f.path)) continue
     let from = 0
     for (;;) {
       const i = f.src.indexOf('<Segmented', from)
@@ -79,4 +76,39 @@ test('DateInput follows the theme colour scheme instead of hard-coding dark', ()
   const src = readFileSync(join(ROOT, 'src/components/shared/inputs.tsx'), 'utf8')
   assert.doesNotMatch(src, /colorScheme:\s*'(dark|light)'/)
   assert.match(src, /colorScheme: C\.colorScheme/)
+})
+
+// The opening tag of every <svg, scanned brace-aware so `=>` or `>` inside a
+// {…} attribute value does not end the tag early.
+function svgOpeningTags(src: string): { tag: string; line: number }[] {
+  const out: { tag: string; line: number }[] = []
+  let from = 0
+  for (;;) {
+    const i = src.indexOf('<svg', from)
+    if (i === -1) break
+    let depth = 0
+    let j = i
+    for (; j < src.length; j++) {
+      const ch = src[j]
+      if (ch === '{') depth++
+      else if (ch === '}') depth--
+      else if (ch === '>' && depth === 0) break
+    }
+    out.push({ tag: src.slice(i, j + 1), line: src.slice(0, i).split('\n').length })
+    from = j
+  }
+  return out
+}
+
+test('every <svg> is aria-hidden, or has role="img" and an aria-label / aria-labelledby', () => {
+  const bad: string[] = []
+  for (const f of FILES) {
+    if (!f.path.endsWith('.tsx')) continue
+    for (const { tag, line } of svgOpeningTags(f.src)) {
+      const hidden = /\baria-hidden=/.test(tag)
+      const named = /\brole="img"/.test(tag) && /\baria-(label|labelledby)=/.test(tag)
+      if (!hidden && !named) bad.push(`${f.path}:${line}`)
+    }
+  }
+  assert.deepEqual(bad, [])
 })

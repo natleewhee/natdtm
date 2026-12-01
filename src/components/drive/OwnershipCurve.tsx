@@ -50,6 +50,7 @@ export function OwnershipCurve({ coo, tenure, visible }: { coo?: any; tenure?: a
   const bottomPath = `L ${paperPts.split(' ').reverse().join(' L ')}`
   const areaPath   = `${topPath} ${bottomPath} Z`
 
+  const curveLabel = `Cumulative cash out for owning the car by year, ${SGD(coo[0].cashOut)} after 1 year to ${SGD(totalPaid)} after ${coo.length} year${coo.length > 1 ? 's' : ''}, against a recoverable value of ${SGD(recovery)} at the end.`
   const hovered = hoveredYear !== null ? coo[hoveredYear - 1] : null
 
   return (
@@ -79,7 +80,7 @@ export function OwnershipCurve({ coo, tenure, visible }: { coo?: any; tenure?: a
       {/* SVG Ownership Curve */}
       <div style={{padding:'16px 18px 8px',position:'relative'}}
         onMouseLeave={() => setHoveredYear(null)}>
-        <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{overflow:'visible',display:'block'}}>
+        <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{overflow:'visible',display:'block'}} role="img" aria-label={curveLabel}>
           {/* Grid lines */}
           {[0.25,0.5,0.75].map(p => (
             <line key={p} x1={padL} x2={padL+cW} y1={padT+cH*p} y2={padT+cH*p}

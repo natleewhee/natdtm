@@ -1,3 +1,22 @@
+import { checkFreshness, FRESHNESS_WINDOWS } from '../shared/freshness.ts'
+
+// ─── DATA PROVENANCE ──────────────────────────────────────────────────────────
+// Every hand-maintained figure below has a companion record in a sources map,
+// keyed the same way as the figure:
+//   TER_SOURCES[ticker]               ETFS[ticker].ter
+//   RETURNS_SOURCES[ticker]           RETURNS[ticker] { y1, m6 }
+//   ANNUAL_RETURNS_SOURCES[ticker]    ANNUAL_RETURNS[ticker] (the 2025 year; see BACKTEST_YEARS)
+//   BROKER_SOURCES[id]                BROKERS[i] commission / minimum / FX spread
+//   FEE_BENCHMARK_SOURCES[key]        computeFeeComparison levels
+// A record is { source, asOf, stale }. A refreshed figure has an https `source`
+// the figure was read from, the issuer's "as at" date in `asOf`, and
+// stale:false. A figure that could not be fetched keeps its old value with
+// stale:true (source/asOf null); nothing is estimated. The one exception is
+// the unit-trust fee level, which is an assumption (assumption:true), not data.
+// The group `*_AS_OF` constants are the oldest non-stale asOf in their group.
+export type DataSource = { source: string | null; asOf: string | null; stale: boolean; assumption?: boolean }
+const staleSource = (): DataSource => ({ source: null, asOf: null, stale: true })
+
 // ─── ETF DATABASE ─────────────────────────────────────────────────────────────
 // ter = total expense ratio (annual fund cost, %) — published by the fund
 // managers on their factsheets. Used only to illustrate blended portfolio cost.
@@ -51,25 +70,25 @@ const COMPOSITION: Record<string, any> = {
 }
 
 // ─── ILLUSTRATIVE HISTORICAL RETURNS (for chart simulation) ─────────────────
-export const RETURNS_AS_OF = 'mid-2025'
-const RETURNS: Record<string, any> = {
-  VWRA: { y1:0.14,  m6:0.06,  w1:0.003  },
-  CSPX: { y1:0.22,  m6:0.09,  w1:0.005  },
-  EIMI: { y1:0.08,  m6:0.03,  w1:0.001  },
-  VJPW: { y1:0.10,  m6:0.04,  w1:0.002  },
-  WSML: { y1:0.09,  m6:0.03,  w1:0.001  },
-  HMCH: { y1:-0.04, m6:-0.01, w1:-0.001 },
-  VUSA: { y1:0.22,  m6:0.09,  w1:0.005  },
-  AGGU: { y1:0.03,  m6:0.015, w1:0.0005 },
+const RETURNS_LEGACY_AS_OF = 'mid-2025'
+export const RETURNS: Record<string, any> = {
+  VWRA: { y1:0.14,  m6:0.06 },
+  CSPX: { y1:0.22,  m6:0.09 },
+  EIMI: { y1:0.08,  m6:0.03 },
+  VJPW: { y1:0.10,  m6:0.04 },
+  WSML: { y1:0.09,  m6:0.03 },
+  HMCH: { y1:-0.04, m6:-0.01 },
+  VUSA: { y1:0.22,  m6:0.09 },
+  AGGU: { y1:0.03,  m6:0.015 },
   // XUS/EUS track S&P 500 variants, XND tracks Nasdaq-100, XWR tracks MSCI
   // World — reusing the closest existing index-level figures above (CSPX
   // for XUS's identical index; a modest discount for EUS's equal-weight
   // tilt, which lagged cap-weighted through this period; WSML's developed-
   // ex-EM blend for XWR) rather than inventing unsourced numbers.
-  XUS: { y1:0.22,  m6:0.09,  w1:0.005  },
-  EUS:  { y1:0.17,  m6:0.07,  w1:0.004  },
-  XND: { y1:0.28,  m6:0.11,  w1:0.006  },
-  XWR: { y1:0.12,  m6:0.05,  w1:0.0025 },
+  XUS: { y1:0.22,  m6:0.09 },
+  EUS:  { y1:0.17,  m6:0.07 },
+  XND: { y1:0.28,  m6:0.11 },
+  XWR: { y1:0.12,  m6:0.05 },
 }
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
@@ -278,7 +297,9 @@ export function generateIllustrativePerformance(allocations: Array<{etf: Record<
   let totalPeriodReturn = 1
   allocations.forEach(a => {
     const r = RETURNS[a.etf.ticker] || RETURNS.VWRA
-    const periodReturn = timeframe === '1y' ? r.y1 : timeframe === '6m' ? r.m6 : r.w1
+    // Factsheets publish no 1-week figure, so the 1W chart spreads the 6-month
+    // return evenly over its 26 weeks (the same compounding as the 6M chart's steps).
+    const periodReturn = timeframe === '1y' ? r.y1 : timeframe === '6m' ? r.m6 : Math.pow(1 + r.m6, 1 / 26) - 1
     totalPeriodReturn += (a.percentage / 100) * periodReturn
   })
 
@@ -320,7 +341,7 @@ export function generateIllustrativePerformance(allocations: Array<{etf: Record<
 // we don't have a live data feed, and fund NAV returns differ slightly from
 // the underlying index due to tracking difference and fees.
 export const BACKTEST_YEARS = [2015,2016,2017,2018,2019,2020,2021,2022,2023,2024]
-const ANNUAL_RETURNS: Record<string, any> = {
+export const ANNUAL_RETURNS: Record<string, any> = {
   VWRA: [-0.024, 0.079, 0.240, -0.094, 0.266, 0.163, 0.185, -0.184, 0.222, 0.175],
   CSPX: [ 0.014, 0.120, 0.218, -0.044, 0.315, 0.184, 0.287, -0.181, 0.263, 0.250],
   VUSA: [ 0.014, 0.120, 0.218, -0.044, 0.315, 0.184, 0.287, -0.181, 0.263, 0.250],
@@ -465,7 +486,7 @@ export function computeStressTest(allocations: Array<{etf: Record<string, any>, 
 // broker, applied to the user's actual DCA amount. These are rough, dated
 // estimates for illustration — not live rates, and brokers change pricing
 // and product availability often. Always verify directly with the broker.
-export const BROKER_DATA_AS_OF = 'mid-2025'
+const BROKER_LEGACY_AS_OF = 'mid-2025'
 export const BROKERS = [
   { id:'ibkr',   name:'Interactive Brokers', commissionPct:0.05, commissionMin:1,    fxSpreadPct:0.03, note:'Often the lowest all-in cost for regular DCA; tiered/IBKR Lite pricing varies by volume.' },
   { id:'moomoo', name:'moomoo',              commissionPct:0.03, commissionMin:0,    fxSpreadPct:0.05, note:'Frequently runs $0-commission promotions; FX conversion still applies. Check current terms and product availability.' },
@@ -494,7 +515,10 @@ export function computeBrokerCosts(monthlyAmount: number): Array<Record<string, 
 // a robo-advisor and an actively-managed unit trust, compounded at the same
 // assumed growth rate so the entire gap is attributable to fees, not
 // performance — an apples-to-apples cost comparison, not a returns claim.
-export const FEE_BENCHMARK_AS_OF = 'mid-2025'
+const FEE_LEGACY_AS_OF = 'mid-2025'
+// Robo-advisor all-in fee level (%), and the unit-trust level, which is an assumption.
+export const ROBO_FEE_PCT = 0.75
+export const UNIT_TRUST_FEE_PCT = 1.75
 /**
  * Compares this portfolio's blended TER against typical all-in fee
  * levels for a robo-advisor and an actively-managed unit trust,
@@ -507,17 +531,81 @@ export const FEE_BENCHMARK_AS_OF = 'mid-2025'
  * @returns {?Array<{key: string, label: string, terPct: number, net: number}>}
  *   One row per fee level, or null if monthlyAmount/years are not positive.
  */
-export function computeFeeComparison(blendedTerPct: number, monthlyAmount: number, years: number, annualGrowthPct: number = 6): Array<{key: string, label: string, terPct: number, net: number}> | null {
+export function computeFeeComparison(blendedTerPct: number, monthlyAmount: number, years: number, annualGrowthPct: number = 6): Array<{key: string, label: string, terPct: number, net: number, assumption?: boolean}> | null {
   if (!monthlyAmount || monthlyAmount <= 0 || !years || years <= 0) return null
   const levels = [
     { key:'diy',        label:'This DIY portfolio',              terPct: blendedTerPct },
-    { key:'robo',        label:'Typical robo-advisor',            terPct: 0.75 },
-    { key:'unittrust',   label:'Typical actively-managed unit trust', terPct: 1.75 },
+    { key:'robo',        label:'Typical robo-advisor',            terPct: ROBO_FEE_PCT },
+    { key:'unittrust',   label:'Typical actively-managed unit trust', terPct: UNIT_TRUST_FEE_PCT, assumption: true },
   ]
   return levels.map(l => {
     const result = estimateFeeCost(l.terPct, monthlyAmount, years, annualGrowthPct)
-    return { key: l.key, label: l.label, terPct: l.terPct, net: result ? result.net : 0 }
+    return { key: l.key, label: l.label, terPct: l.terPct, net: result ? result.net : 0, ...(l.assumption ? { assumption: true } : {}) }
   })
+}
+
+// ─── DATA SOURCES (see DATA PROVENANCE at the top) ────────────────────────────
+// Refresh attempt of 2026-12-01: the issuer and broker pages could not be
+// opened in that session (fetch permission was not granted), so every figure
+// keeps its old mid-2025 value and is marked stale. To refresh one, read it
+// from the issuer/broker page, then set { source: <that URL>, asOf: <the page's
+// "as at" date>, stale: false } and update the value.
+const tickers = (m: Record<string, unknown>) => Object.keys(m)
+export const TER_SOURCES: Record<string, DataSource> = Object.fromEntries(tickers(ETFS).map(t => [t, staleSource()]))
+export const RETURNS_SOURCES: Record<string, DataSource> = Object.fromEntries(tickers(RETURNS).map(t => [t, staleSource()]))
+// Calendar year 2025 for VWRA, CSPX, VUSA, EIMI, VJPW, WSML, HMCH, AGGU, XUS.
+// Not sourced, so BACKTEST_YEARS stays 2015 to 2024 and the series are unchanged.
+export const ANNUAL_RETURNS_SOURCES: Record<string, DataSource> = Object.fromEntries(tickers(ANNUAL_RETURNS).map(t => [t, staleSource()]))
+export const BROKER_SOURCES: Record<string, DataSource> = {
+  ibkr: staleSource(), moomoo: staleSource(), tiger: staleSource(), saxo: staleSource(),
+}
+export const FEE_BENCHMARK_SOURCES: Record<string, DataSource> = {
+  robo: staleSource(),
+  // No single official figure exists for unit trusts: an assumption, shown as such.
+  unittrust: { source: null, asOf: null, stale: false, assumption: true },
+}
+
+const oldestNonStale = (records: DataSource[]): string | null =>
+  records.filter(r => !r.stale && !r.assumption && r.asOf).map(r => r.asOf as string).sort()[0] ?? null
+
+// Oldest non-stale asOf in each group; the legacy label while nothing in the group is refreshed.
+export const RETURNS_AS_OF: string = oldestNonStale(Object.values(RETURNS_SOURCES)) ?? RETURNS_LEGACY_AS_OF
+export const BROKER_DATA_AS_OF: string = oldestNonStale(Object.values(BROKER_SOURCES)) ?? BROKER_LEGACY_AS_OF
+export const FEE_BENCHMARK_AS_OF: string = oldestNonStale(Object.values(FEE_BENCHMARK_SOURCES)) ?? FEE_LEGACY_AS_OF
+
+/**
+ * Whether any figure behind a portfolio page is stale, and the oldest asOf
+ * among the refreshed ones. Covers the TER, returns and annual-return records
+ * of the funds held, plus every broker and the robo fee level shown on the page.
+ * @param {string[]} tickers - Tickers in the portfolio.
+ * @returns {{stale: boolean, staleCount: number, total: number, oldestAsOf: string|null}}
+ */
+export function dataStatus(tickerList: string[]): { stale: boolean; staleCount: number; total: number; oldestAsOf: string | null } {
+  const records: DataSource[] = [
+    ...tickerList.flatMap(t => [TER_SOURCES[t], RETURNS_SOURCES[t], ANNUAL_RETURNS_SOURCES[t]].filter(Boolean)),
+    ...Object.values(BROKER_SOURCES),
+    FEE_BENCHMARK_SOURCES.robo,
+  ]
+  const staleCount = records.filter(r => r.stale).length
+  return { stale: staleCount > 0, staleCount, total: records.length, oldestAsOf: oldestNonStale(records) }
+}
+
+/**
+ * Every source record behind a portfolio page as display rows for a
+ * "Sources" list: what the figure is, and where and when it came from.
+ * @param {string[]} tickers - Tickers in the portfolio.
+ */
+export function sourceRows(tickerList: string[]): Array<{ label: string; record: DataSource }> {
+  return [
+    ...tickerList.flatMap(t => [
+      { label: `${t} expense ratio`, record: TER_SOURCES[t] },
+      { label: `${t} 1-year and 6-month return`, record: RETURNS_SOURCES[t] },
+      ...(ANNUAL_RETURNS_SOURCES[t] ? [{ label: `${t} calendar-year 2025 return`, record: ANNUAL_RETURNS_SOURCES[t] }] : []),
+    ]).filter(r => r.record),
+    ...BROKERS.map(b => ({ label: `${b.name} commission and FX spread`, record: BROKER_SOURCES[b.id] })),
+    { label: 'Robo-advisor all-in fee', record: FEE_BENCHMARK_SOURCES.robo },
+    { label: 'Unit-trust fee level', record: FEE_BENCHMARK_SOURCES.unittrust },
+  ]
 }
 
 /**
@@ -656,4 +744,21 @@ export function computeRebalance(allocations: Array<{etf: Record<string, any>, p
   }
 
   return { currentTotal, projectedTotal, rows }
+}
+
+/**
+ * The freshness line shown on the portfolio page. Stale figures all date from
+ * the legacy mid-2025 label; `now` is injectable so the month count is testable.
+ * @param {string[]} tickers - Tickers in the portfolio.
+ * @param {Date} [now]
+ * @returns {string}
+ */
+export function freshnessNoteText(tickerList: string[], now: Date = new Date()): string {
+  const st = dataStatus(tickerList)
+  const fmt = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  if (!st.stale) return `Fund data as of ${st.oldestAsOf ? fmt(st.oldestAsOf) : 'an unrecorded date'}.`
+  const months = checkFreshness(RETURNS_LEGACY_AS_OF, FRESHNESS_WINDOWS.marketData, now).months
+  const age = `${RETURNS_LEGACY_AS_OF} (about ${months} months old)`
+  if (st.staleCount === st.total) return `\u26A0 These figures are from ${age} and have not been refreshed.`
+  return `\u26A0 ${st.staleCount} of ${st.total} figures could not be refreshed and are from ${age}; the rest are as of ${st.oldestAsOf ? fmt(st.oldestAsOf) : 'an unrecorded date'}.`
 }

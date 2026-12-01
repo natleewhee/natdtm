@@ -522,7 +522,7 @@ export const MODULE_SCHEMA = {
     investmentBalance: num, monthlyContribution: num,
   },
   insure: { monthlyPremium: num, score: numOrNull },
-  tax: { monthlyTakeHome: num, annualTax: num, marginalRate: num, age: num },
+  tax: { monthlyTakeHome: num, annualTax: num, marginalRate: num, age: num, ya: num },
   etf: { portfolioValue: keep, monthlyContribution: keep },
   // FlowState's measured monthly figures, now produced by MyLedger's
   // Capacity module; the slot name is kept so stored data stays valid.

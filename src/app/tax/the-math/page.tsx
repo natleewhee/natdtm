@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { C } from '@/lib/shared/theme'
 import { SGD } from '@/lib/shared/money'
-import { TAX_RATES_AS_OF, TAX_BANDS, PERSONAL_RELIEF_CAP, EARNED_INCOME_RELIEF, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF, RSTU_RELIEF_CAP_FAMILY, PARENT_RELIEF_LIVING_WITH, PARENT_RELIEF_NOT_LIVING_WITH, CHILD_RELIEF, NSMAN_RELIEF, CPF_EMPLOYEE_SHARE } from '@/lib/tax/calc'
+import { TAX_RATES_AS_OF, TAX_BANDS, PERSONAL_RELIEF_CAP, EARNED_INCOME_RELIEF, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF, RSTU_RELIEF_CAP_FAMILY, PARENT_RELIEF_LIVING_WITH, PARENT_RELIEF_NOT_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH, PARENT_RELIEF_MAX_DEPENDANTS, CHILD_RELIEF, NSMAN_RELIEF, CPF_EMPLOYEE_SHARE } from '@/lib/tax/calc'
 import { CPF_OW_CEILING, CPF_ANNUAL_CEILING } from '@/lib/retire/cpf'
 import { FAMILY_INCOME_LIMIT, PRIORITY_ORDER, LEVER_INFO } from '@/lib/tax/optimise'
 import { SRS_RETIREMENT_AGE } from '@/lib/retire/srs'
@@ -117,10 +117,14 @@ CPF cash top-ups (RSTU):
 Qualifying Child       ${SGD(CHILD_RELIEF)} per child
 Parent, living with    ${SGD(PARENT_RELIEF_LIVING_WITH)} each
 Parent, not living with ${SGD(PARENT_RELIEF_NOT_LIVING_WITH)} each
+Parent with a disability, living with     ${SGD(HANDICAPPED_PARENT_RELIEF_LIVING_WITH)} each
+Parent with a disability, not living with ${SGD(HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH)} each
+  (up to ${PARENT_RELIEF_MAX_DEPENDANTS} dependants in all; your share = relief × your share %)
 NSman                  ${SGD(NSMAN_RELIEF.nonKeyInactive)} – ${SGD(NSMAN_RELIEF.keyActive)}
 
 TOTAL PERSONAL RELIEFS CAPPED AT ${SGD(PERSONAL_RELIEF_CAP)}`}</Formula>
-          <Caveat>Course Fees Relief ended from YA 2026, so it is no longer offered here. Working Mother&apos;s Child Relief depends on birth order and on when each child became a Singapore Citizen, so it isn&apos;t modeled: for children born or adopted from 1 Jan 2024 it is a fixed $8,000 / $10,000 / $12,000 (1st / 2nd / 3rd and later child), and for earlier-born children a percentage of earned income (15% / 20% / 25%). Enter it under &quot;any other reliefs&quot; if it applies to you. Life insurance relief (only available if your CPF contributions are under $5,000) and the various handicapped-dependant reliefs are likewise not broken out. Personal Income Tax Rebates, which Parliament has granted in some years and not others, are not applied. If one is announced for your Year of Assessment your actual bill will be lower than shown.</Caveat>
+          <P>Parent relief can be split. When siblings support the same parent, the relief is shared between the claimants on an agreed apportionment, and what one parent attracts in total is the full amount, not the full amount each. The &quot;Your share of parent relief&quot; box takes your percentage and multiplies it into the figures above.</P>
+          <Caveat>Course Fees Relief ended from YA 2026, so it is no longer offered here. Working Mother&apos;s Child Relief depends on birth order and on when each child became a Singapore Citizen, so it isn&apos;t modeled: for children born or adopted from 1 Jan 2024 it is a fixed $8,000 / $10,000 / $12,000 (1st / 2nd / 3rd and later child), and for earlier-born children a percentage of earned income (15% / 20% / 25%). Enter it under &quot;any other reliefs&quot; if it applies to you. Life insurance relief (only available if your CPF contributions are under $5,000) and the other disability-related reliefs (spouse, child and sibling) are likewise not broken out. For parents, the dependant must be 55 or older and have had annual income of $8,000 or less; neither condition is checked. Personal Income Tax Rebates, which Parliament has granted in some years and not others, are not applied. If one is announced for your Year of Assessment your actual bill will be lower than shown.</Caveat>
         </Section>
 
         <Section title="What a relief is actually worth">

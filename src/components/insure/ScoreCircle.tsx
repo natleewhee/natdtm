@@ -56,6 +56,7 @@ export default function ScoreCircle({ score, band, isEstimated, animate = true }
       }}
     >
       <svg
+        aria-hidden="true"
         width={SIZE}
         height={SIZE}
         viewBox={`0 0 ${SIZE} ${SIZE}`}
