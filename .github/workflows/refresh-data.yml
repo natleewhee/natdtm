@@ -2,43 +2,58 @@ name: Refresh car data
 
 # LTA publishes the Car Cost Update PDF monthly, but COE bidding happens
 # ~2x/month, so we check weekly. The script itself is idempotent and only
-# writes when matched prices actually differ — if nothing changed, no PR
-# is opened.
+# writes when matched prices actually differ; if nothing changed, nothing
+# is committed.
 #
-# Both refresh PRs are validated and merged in THIS job (lint/test/build,
-# then `gh pr merge --squash --admin`), not left for a human to review,
-# and not via `create-pull-request`'s `--auto` merge flag. That's
-# deliberate: a PR opened with the default GITHUB_TOKEN does not trigger
-# this repo's own `pull_request`-triggered CI (a GitHub Actions
-# loop-prevention rule), so there would be no check for `--auto` to ever
-# wait on — it would sit forever, exactly what left car prices ~6 weeks
-# stale before this workflow started merging its own PRs. Running the
-# same checks a human reviewer would run, in-job, before merging is what
-# actually keeps this unattended. `--admin` bypasses the branch-protection
-# required-status-check gate on `main` for the same reason (those checks
-# can never report on a PR whose CI never ran) — if `gh pr merge` fails
-# with a permission error instead of just the check-wait, the repo's
-# branch protection needs `github-actions[bot]` (or the "Include
-# administrators" / bypass-list setting) allowed to merge without the
-# checks that structurally cannot exist for this PR.
+# Design: this job commits the refreshed data files (public/data/cars.json
+# and public/data/coe-history.json) STRAIGHT TO main with the default
+# GITHUB_TOKEN. There is no PR. The earlier design opened a PR with
+# peter-evans/create-pull-request and merged it with `gh pr merge --admin`,
+# but "GitHub Actions is not permitted to create or approve pull requests"
+# failed the Open PR step, which stopped the job before the COE refresh.
+#
+# Nothing is pushed unless the in-job lint/test/build pass. Pushes made with
+# GITHUB_TOKEN do not trigger other workflows, so ci.yml does not run on
+# these commits; the in-job checks are the gate. The Vercel Git integration
+# still deploys on push.
+#
+# REQUIREMENT (repo admin): if main's protection or a ruleset requires pull
+# requests or status checks (ci.yml suggests requiring `unit`, `build`,
+# `e2e`), the push is rejected. Add "GitHub Actions" (this workflow's actor)
+# to the bypass list under Settings > Rules/Branches > main, or stop requiring
+# PRs for main. When that happens the run fails red with a titled error, a
+# step summary, and the refreshed file attached as an artifact, and the COE
+# refresh still runs. A rulesets pre-flight warns early; classic branch
+# protection is NOT visible to the default token, so the push result is the
+# authoritative check.
 on:
   schedule:
     - cron: '0 4 * * 1' # every Monday, 04:00 UTC (~12:00 SGT)
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Fetch and parse only; print what would change, write nothing, open no PRs'
+        description: 'Fetch and parse only; print what would change, write nothing, write nothing'
         type: boolean
         default: false
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure git identity
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
       - uses: actions/setup-node@v4
         with:
@@ -77,40 +92,82 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/refresh-cars.mjs
 
-      # Same checks a human reviewer would run before merging — see the
-      # top-of-file note on why this job merges its own PRs. Cheap either
-      # way: cars.json is data, not code, so these almost always just pass.
-      - name: Validate before opening/merging any PR
+      # Nothing is pushed unless these pass. Cheap either way: cars.json is
+      # data, not code, so they almost always just pass.
+      - name: Validate before committing car prices
         if: steps.cars.outcome == 'success'
         run: |
           npm run lint
           npm test
           npm run build
 
-      - name: Open PR if cars.json changed
-        id: cars_pr
-        if: steps.cars.outcome == 'success'
-        uses: peter-evans/create-pull-request@v6
-        with:
-          commit-message: 'chore: refresh car prices from LTA'
-          title: 'Refresh car prices from latest LTA Car Cost Update'
-          body: |
-            Automated refresh via `.github/workflows/refresh-data.yml` and
-            `scripts/refresh-cars.mjs`. Only opens when the parsed LTA PDF
-            matched enough cars to pass the coverage sanity check (see
-            `isLowCoverage` in `src/lib/drive/lta-parse.ts`) and produced
-            an actual diff — auto-merges after lint/test/build pass in
-            this same job, since the scraper's matching, while heuristic,
-            already gates on that coverage check.
-          branch: auto/refresh-car-data
-          delete-branch: true
-          add-paths: public/data/cars.json
-
-      - name: Merge car-price PR
-        if: steps.cars_pr.outputs.pull-request-number
+      # Early warning only. This reads RULESETS that apply to main (readable
+      # with the default token). Classic branch protection is not visible to
+      # the default token, so the push step below is the authoritative check.
+      - name: Pre-flight, does a ruleset block pushes to main?
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh pr merge --squash --delete-branch --admin "${{ steps.cars_pr.outputs.pull-request-number }}"
+        run: |
+          types=$(gh api "repos/${{ github.repository }}/rules/branches/main" --jq '.[].type' || true)
+          echo "Rules on main: ${types:-none visible}"
+          for t in pull_request required_status_checks; do
+            if echo "$types" | grep -qx "$t"; then
+              echo "::warning title=main has a $t rule::A ruleset on main has a '$t' rule. The data push will be rejected unless GitHub Actions is on the bypass list."
+            fi
+          done
+
+      - name: Commit and push car prices
+        id: cars_push
+        if: steps.cars.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          FILE=public/data/cars.json
+          MSG='chore(data): refresh car prices from LTA'
+          git add "$FILE"
+          if git diff --cached --quiet; then echo "No change to $FILE"; echo "result=unchanged" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git commit -m "$MSG"
+          for attempt in 1 2 3; do
+            if out=$(git push origin HEAD:main 2>&1); then echo "$out"; echo "result=pushed" >> "$GITHUB_OUTPUT"; exit 0; fi
+            echo "$out"
+            if echo "$out" | grep -Eqi 'GH006|GH013|protected branch|refusing to allow|Repository rule violations|required status check|Changes must be made through a pull request'; then
+              echo "result=protected" >> "$GITHUB_OUTPUT"
+              echo "::error title=main is protected::The data refresh could not push $FILE to main because branch protection or a ruleset blocks pushes from github-actions[bot]. Fix (repo admin): Settings → Rules/Branches → main → add 'GitHub Actions' (or this workflow's actor) to the bypass list, or stop requiring PRs for main. The refreshed file is attached to this run as an artifact."
+              exit 1
+            fi
+            git pull --rebase origin main || { echo "result=conflict" >> "$GITHUB_OUTPUT"; echo "::error::Rebase onto main failed for $FILE."; exit 1; }
+            sleep $((attempt * 5))
+          done
+          echo "result=failed" >> "$GITHUB_OUTPUT"; echo "::error::Push of $FILE to main failed after 3 attempts."; exit 1
+
+      - name: Keep the refreshed cars.json when the push failed
+        if: steps.cars_push.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cars-json-unpushed
+          path: public/data/cars.json
+          retention-days: 14
+
+      - name: Summarise the failed car-price push
+        if: steps.cars_push.outcome == 'failure'
+        run: |
+          {
+            echo "### Car-price push failed"
+            echo
+            echo "- File: \`public/data/cars.json\`"
+            echo "- Result: \`${{ steps.cars_push.outputs.result }}\`"
+            echo "- Remedy: if the result is \`protected\`, add GitHub Actions to the bypass list for main (Settings > Rules/Branches), or stop requiring PRs/status checks for main. The refreshed file is attached to this run as the \`cars-json-unpushed\` artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The failed commit was never pushed. Drop it so the COE commit below is
+      # not stacked on top of it (it would be rejected for the same reason).
+      - name: Drop the unpushed car-price commit
+        if: steps.cars_push.outcome == 'failure'
+        run: |
+          git fetch origin main
+          git reset --hard origin/main
 
       # Fetches from data.gov.sg's public mirror of LTA's COE dataset — no
       # API key needed (previously DataMall, which required an AccountKey
@@ -126,40 +183,66 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/refresh-coe-history.mjs
 
-      - name: Re-validate after the COE history append
+      - name: Validate before committing COE history
         if: steps.coe_history.outcome == 'success'
         run: |
           npm run lint
           npm test
           npm run build
 
-      - name: Open PR if coe-history.json changed
-        id: coe_pr
+      - name: Commit and push COE history
+        id: coe_push
         if: steps.coe_history.outcome == 'success'
-        uses: peter-evans/create-pull-request@v6
-        with:
-          commit-message: 'chore: append latest COE bidding results'
-          title: 'Append latest COE bidding results to history'
-          body: |
-            Automated via `.github/workflows/refresh-data.yml` and
-            `scripts/refresh-coe-history.mjs`, fetched from data.gov.sg
-            (no API key required) — this step is skipped, not failed, if
-            the fetch errors, so it never blocks the car-price refresh
-            above. Auto-merges after lint/test/build pass in this same job.
-          branch: auto/refresh-coe-history
-          delete-branch: true
-          add-paths: public/data/coe-history.json
-
-      - name: Merge COE-history PR
-        if: steps.coe_pr.outputs.pull-request-number
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh pr merge --squash --delete-branch --admin "${{ steps.coe_pr.outputs.pull-request-number }}"
-
-      # Surface a car-price failure as a red run AFTER the COE refresh has
-      # had its chance — continue-on-error above would otherwise hide it.
-      - name: Fail the run if the car-price refresh failed
-        if: steps.cars.outcome == 'failure'
+        continue-on-error: true
         run: |
-          echo "::error::Car-price refresh failed; see the 'Run car price refresh script' step. COE refresh still ran."
+          set -uo pipefail
+          # Sit on top of a pushed car-price commit (or a clean main). The
+          # refreshed file is uncommitted, so carry it across the rebase.
+          git pull --rebase --autostash origin main || { echo "result=conflict" >> "$GITHUB_OUTPUT"; echo "::error::Rebase onto main failed before the COE commit."; exit 1; }
+          FILE=public/data/coe-history.json
+          MSG='chore(data): append latest COE bidding results'
+          git add "$FILE"
+          if git diff --cached --quiet; then echo "No change to $FILE"; echo "result=unchanged" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git commit -m "$MSG"
+          for attempt in 1 2 3; do
+            if out=$(git push origin HEAD:main 2>&1); then echo "$out"; echo "result=pushed" >> "$GITHUB_OUTPUT"; exit 0; fi
+            echo "$out"
+            if echo "$out" | grep -Eqi 'GH006|GH013|protected branch|refusing to allow|Repository rule violations|required status check|Changes must be made through a pull request'; then
+              echo "result=protected" >> "$GITHUB_OUTPUT"
+              echo "::error title=main is protected::The data refresh could not push $FILE to main because branch protection or a ruleset blocks pushes from github-actions[bot]. Fix (repo admin): Settings → Rules/Branches → main → add 'GitHub Actions' (or this workflow's actor) to the bypass list, or stop requiring PRs for main. The refreshed file is attached to this run as an artifact."
+              exit 1
+            fi
+            git pull --rebase origin main || { echo "result=conflict" >> "$GITHUB_OUTPUT"; echo "::error::Rebase onto main failed for $FILE."; exit 1; }
+            sleep $((attempt * 5))
+          done
+          echo "result=failed" >> "$GITHUB_OUTPUT"; echo "::error::Push of $FILE to main failed after 3 attempts."; exit 1
+
+      - name: Keep the refreshed coe-history.json when the push failed
+        if: steps.coe_push.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coe-history-json-unpushed
+          path: public/data/coe-history.json
+          retention-days: 14
+
+      - name: Summarise the failed COE-history push
+        if: steps.coe_push.outcome == 'failure'
+        run: |
+          {
+            echo "### COE-history push failed"
+            echo
+            echo "- File: \`public/data/coe-history.json\`"
+            echo "- Result: \`${{ steps.coe_push.outputs.result }}\`"
+            echo "- Remedy: if the result is \`protected\`, add GitHub Actions to the bypass list for main (Settings > Rules/Branches), or stop requiring PRs/status checks for main. The refreshed file is attached to this run as the \`coe-history-json-unpushed\` artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Surface any failure as a red run AFTER the COE refresh has had its
+      # chance: continue-on-error above would otherwise hide them.
+      - name: Fail the run if any refresh or push failed
+        if: steps.cars.outcome == 'failure' || steps.cars_push.outcome == 'failure' || steps.coe_push.outcome == 'failure'
+        run: |
+          echo "cars refresh: ${{ steps.cars.outcome }}"
+          echo "cars push:    ${{ steps.cars_push.outcome }} (${{ steps.cars_push.outputs.result }})"
+          echo "COE push:     ${{ steps.coe_push.outcome }} (${{ steps.coe_push.outputs.result }})"
+          echo "::error::A data refresh or push failed; see the steps above. The COE refresh still ran."
           exit 1
