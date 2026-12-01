@@ -5,6 +5,8 @@ import {
   taxOnChargeableIncome, marginalRate, earnedIncomeRelief,
   cpfEmployeeRateForAge, monthlyEmployeeCpf, annualEmployeeCpf,
   totalReliefs, reliefValue, calcTax, taxYearLabel,
+  HANDICAPPED_PARENT_RELIEF_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH,
+  PARENT_RELIEF_LIVING_WITH, PARENT_RELIEF_NOT_LIVING_WITH,
   PERSONAL_RELIEF_CAP, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF,
 } from './calc.ts'
 import { CPF_OW_CEILING } from '../retire/cpf.ts'
@@ -279,4 +281,45 @@ test('a foreigner\'s CPF top-up inputs are ignored', () => {
   assert.equal(r.breakdown.rstuSelf, 0)
   assert.equal(r.breakdown.rstuFamily, 0)
   assert.equal(r.breakdown.srs, 20_000)
+})
+
+// ─── Parent Relief: disability rate, sharing, dependant cap ───────────────
+// IRAS (YA 2026): S$9,000 / S$5,500; disability S$14,000 / S$10,000; up to 2 dependants.
+const BASE = { age: 40, monthlySalary: 8000 }
+
+test('two parents living with you, shared 50/50 with a sibling, claim S$9,000 not S$18,000', () => {
+  const r = totalReliefs({ ...BASE, parentReliefLivingWith: 2, parentReliefSharePct: 50 })
+  assert.equal(r.breakdown.parent, 9000)
+})
+
+test('a parent with a disability adds exactly the IRAS disability amount', () => {
+  const none = totalReliefs(BASE).breakdown.parent
+  assert.equal(none, 0)
+  assert.equal(totalReliefs({ ...BASE, handicappedParentLivingWith: 1 }).breakdown.parent, HANDICAPPED_PARENT_RELIEF_LIVING_WITH)
+  assert.equal(totalReliefs({ ...BASE, handicappedParentNotLivingWith: 1 }).breakdown.parent, HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH)
+  assert.equal(HANDICAPPED_PARENT_RELIEF_LIVING_WITH, 14_000)
+  assert.equal(HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH, 10_000)
+})
+
+test('absent parent fields reproduce the old output (share defaults to 100%)', () => {
+  const r = totalReliefs({ ...BASE, parentReliefLivingWith: 1, parentReliefNotLivingWith: 1 })
+  assert.equal(r.breakdown.parent, PARENT_RELIEF_LIVING_WITH + PARENT_RELIEF_NOT_LIVING_WITH)
+  assert.equal(r.parentCountCapped, false)
+})
+
+test('the parent share is clamped to 0..100, and non-numeric means 100', () => {
+  const p = (parentReliefSharePct: any) => totalReliefs({ ...BASE, parentReliefLivingWith: 1, parentReliefSharePct }).breakdown.parent
+  assert.equal(p(150), 9000)
+  assert.equal(p(-20), 0)
+  assert.equal(p(0), 0)
+  assert.equal(p(25), 2250)
+  for (const bad of ['', 'abc', null, undefined, NaN, {}]) assert.equal(p(bad), 9000)
+})
+
+test('parent relief covers at most 2 dependants across all four kinds, keeping the largest', () => {
+  const r = totalReliefs({ ...BASE, handicappedParentLivingWith: 1, parentReliefLivingWith: 2, parentReliefNotLivingWith: 1 })
+  assert.equal(r.parentCountCapped, true)
+  assert.equal(r.breakdown.parent, HANDICAPPED_PARENT_RELIEF_LIVING_WITH + PARENT_RELIEF_LIVING_WITH)
+  const two = totalReliefs({ ...BASE, parentReliefLivingWith: 1, parentReliefNotLivingWith: 1 })
+  assert.equal(two.parentCountCapped, false)
 })

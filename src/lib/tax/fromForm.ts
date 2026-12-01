@@ -21,6 +21,9 @@ export type TaxFormInputs = {
   childCount: number
   parentReliefLivingWith: number
   parentReliefNotLivingWith: number
+  handicappedParentLivingWith: number
+  handicappedParentNotLivingWith: number
+  parentReliefSharePct: number
   otherReliefs: number
 }
 
@@ -37,6 +40,10 @@ export function taxInputsFromForm(saved: Record<string, any> | null | undefined)
     nsmanStatus: s.nsmanStatus || 'none',
     childCount: parseMoney(s.childCount),
     parentReliefLivingWith: parseMoney(s.parentLivingWith), parentReliefNotLivingWith: parseMoney(s.parentNotLivingWith),
+    handicappedParentLivingWith: parseMoney(s.handicappedParentLivingWith),
+    handicappedParentNotLivingWith: parseMoney(s.handicappedParentNotLivingWith),
+    // Blank means "all of it", not 0%.
+    parentReliefSharePct: String(s.parentSharePct ?? '').trim() === '' ? 100 : parseMoney(s.parentSharePct),
     otherReliefs: parseMoney(s.otherReliefs),
   }
 }

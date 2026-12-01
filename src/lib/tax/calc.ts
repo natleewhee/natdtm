@@ -56,9 +56,17 @@ export const RSTU_RELIEF_CAP_SELF = 8_000
 export const RSTU_RELIEF_CAP_FAMILY = 8_000
 
 
-// Parent/handicapped-parent relief, per dependant.
+// Parent Relief and Parent Relief (Disability, formerly Handicapped Parent
+// Relief), per dependant. IRAS, YA 2026 (conditions met in 2025).
 export const PARENT_RELIEF_LIVING_WITH = 9_000
 export const PARENT_RELIEF_NOT_LIVING_WITH = 5_500
+export const HANDICAPPED_PARENT_RELIEF_LIVING_WITH = 14_000
+export const HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH = 10_000
+// IRAS: "up to 2 dependants" across both reliefs. The dependant's annual
+// income must not exceed S$8,000 (from YA 2025) and must be 55 or older;
+// neither condition is modelled, only stated in the hint text.
+export const PARENT_RELIEF_MAX_DEPENDANTS = 2
+export const PARENT_RELIEF_INCOME_LIMIT = 8_000
 
 // Qualifying Child Relief, per child.
 export const CHILD_RELIEF = 4_000
@@ -202,17 +210,21 @@ export function taxYearLabel(now: Date = new Date()): string {
  * @param {object} inputs - Relief inputs (age, monthlySalary, annualBonus,
  *   srsContribution, rstuSelf, rstuFamily, nsmanStatus,
  *   childCount, parentReliefLivingWith, parentReliefNotLivingWith,
- *   otherReliefs, isForeigner).
- * @returns {{breakdown: object, raw: number, capped: number, cappedOut: boolean, srsCap: number}}
+ *   handicappedParentLivingWith, handicappedParentNotLivingWith,
+ *   parentReliefSharePct, otherReliefs, isForeigner).
+ * @returns {{breakdown: object, raw: number, capped: number, cappedOut: boolean, srsCap: number, parentCountCapped: boolean}}
  *   Per-relief breakdown, the raw sum, the sum capped at PERSONAL_RELIEF_CAP,
- *   whether the cap was exceeded, and the applicable SRS cap.
+ *   whether the cap was exceeded, the applicable SRS cap, and whether the
+ *   parent dependant count was clamped to IRAS's limit of 2.
  */
-export function totalReliefs(inputs: Record<string, any>): {breakdown: Record<string, any>, raw: number, capped: number, cappedOut: boolean, srsCap: number} {
+export function totalReliefs(inputs: Record<string, any>): {breakdown: Record<string, any>, raw: number, capped: number, cappedOut: boolean, srsCap: number, parentCountCapped: boolean} {
   const {
     age = 0, monthlySalary = 0, annualBonus = 0,
     srsContribution = 0, rstuSelf = 0, rstuFamily = 0,
     nsmanStatus = 'none',
     childCount = 0, parentReliefLivingWith = 0, parentReliefNotLivingWith = 0,
+    handicappedParentLivingWith = 0, handicappedParentNotLivingWith = 0,
+    parentReliefSharePct = 100,
     otherReliefs = 0, isForeigner = false,
   } = inputs
 
@@ -226,8 +238,31 @@ export function totalReliefs(inputs: Record<string, any>): {breakdown: Record<st
   const rstuFamilyClaimed = isForeigner ? 0 : Math.min(Math.max(0, Number(rstuFamily) || 0), RSTU_RELIEF_CAP_FAMILY)
   const nsman = NSMAN_RELIEF[nsmanStatus] ?? 0
   const child = Math.max(0, Number(childCount) || 0) * CHILD_RELIEF
-  const parent = Math.max(0, Number(parentReliefLivingWith) || 0) * PARENT_RELIEF_LIVING_WITH
-    + Math.max(0, Number(parentReliefNotLivingWith) || 0) * PARENT_RELIEF_NOT_LIVING_WITH
+  // Four kinds of dependant, highest relief first. IRAS allows up to 2
+  // dependants in total, so when more are entered the most valuable two
+  // are kept (what a taxpayer would claim) and the rest are dropped.
+  const kinds = [
+    { count: handicappedParentLivingWith, amount: HANDICAPPED_PARENT_RELIEF_LIVING_WITH },
+    { count: handicappedParentNotLivingWith, amount: HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH },
+    { count: parentReliefLivingWith, amount: PARENT_RELIEF_LIVING_WITH },
+    { count: parentReliefNotLivingWith, amount: PARENT_RELIEF_NOT_LIVING_WITH },
+  ]
+  let slots = PARENT_RELIEF_MAX_DEPENDANTS
+  let parentCountCapped = false
+  let parentFull = 0
+  for (const k of kinds) {
+    const want = Math.max(0, Number(k.count) || 0)
+    const take = Math.min(want, slots)
+    if (take < want) parentCountCapped = true
+    slots -= take
+    parentFull += take * k.amount
+  }
+  // Siblings who maintain the same parent share one relief: this claimant's
+  // share is a percentage (0 to 100; blank or non-numeric means 100).
+  const rawShare = typeof parentReliefSharePct === 'number' ? parentReliefSharePct
+    : typeof parentReliefSharePct === 'string' && parentReliefSharePct.trim() !== '' ? Number(parentReliefSharePct) : NaN
+  const sharePct = Number.isFinite(rawShare) ? Math.min(100, Math.max(0, rawShare)) : 100
+  const parent = parentFull * sharePct / 100
   const other = Math.max(0, Number(otherReliefs) || 0)
 
   const breakdown = {
@@ -237,7 +272,7 @@ export function totalReliefs(inputs: Record<string, any>): {breakdown: Record<st
   const raw = Object.values(breakdown).reduce((a, b) => a + b, 0)
   const capped = Math.min(raw, PERSONAL_RELIEF_CAP)
 
-  return { breakdown, raw, capped, cappedOut: raw > PERSONAL_RELIEF_CAP, srsCap }
+  return { breakdown, raw, capped, cappedOut: raw > PERSONAL_RELIEF_CAP, srsCap, parentCountCapped }
 }
 
 // What one more dollar of a given relief actually saves — and what the

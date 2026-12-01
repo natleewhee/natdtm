@@ -52,3 +52,17 @@ test('a legacy TaxWise link carrying cf= still parses, with the value ignored', 
   assert.equal(parsed?.monthlySalary, '9000')
   assert.equal(parsed && 'courseFees' in parsed, false)
 })
+
+test('the parent-relief fields (hl, hn, ps) round-trip, and an old link without them still parses', () => {
+  const form = { ...FORM, handicappedParentLivingWith: '1', handicappedParentNotLivingWith: '1', parentSharePct: '50' }
+  const url = new URL((buildShareUrl('tax', form, ORIGIN) as any))
+  assert.equal(url.searchParams.get('hl'), '1')
+  assert.equal(url.searchParams.get('hn'), '1')
+  assert.equal(url.searchParams.get('ps'), '50')
+  const back = parseShare('tax', url.searchParams) as any
+  assert.equal(back.handicappedParentLivingWith, '1')
+  assert.equal(back.handicappedParentNotLivingWith, '1')
+  assert.equal(back.parentSharePct, '50')
+  const old = parseShare('tax', new URLSearchParams('shared=1&a=34&s=8000')) as any
+  assert.deepEqual(old, { age: '34', monthlySalary: '8000' })
+})

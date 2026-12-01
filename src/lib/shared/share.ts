@@ -33,6 +33,9 @@ export const SHARE_FIELDS: Record<string, Record<string, any>> = {
     ch: { field: 'childCount', ...num },
     pl: { field: 'parentLivingWith', ...num },
     pn: { field: 'parentNotLivingWith', ...num },
+    hl: { field: 'handicappedParentLivingWith', ...num },
+    hn: { field: 'handicappedParentNotLivingWith', ...num },
+    ps: { field: 'parentSharePct', ...num },
     or: { field: 'otherReliefs', ...num },
   },
 }
