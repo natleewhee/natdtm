@@ -1,0 +1,88 @@
+{
+  "_comment": "Generated from the real engines by src/lib/shared/e2e-expectations.ts (see e2e-expectations.test.ts). Inputs are exactly what the e2e types; expected figures are exactly what the page displays. If an engine change makes the unit test fail, regenerate the expected blocks and say why in the commit message. The drive car is a frozen copy of the corolla entry in public/data/cars.json so the weekly price refresh cannot move the number.",
+  "clock": "2026-12-01T10:00:00+08:00",
+  "today": "2026-12-01",
+  "house": {
+    "inputs": {
+      "Purchase price": "900000",
+      "Purchase date": "2018-06-15",
+      "CPF used at purchase": "150000",
+      "Loan taken": "630000",
+      "Mortgage rate (p.a.)": "2.60",
+      "Loan tenure": "25",
+      "Legal fees at purchase": "3000",
+      "Sale price": "1250000",
+      "Sale date": "2025-12-15",
+      "Legal fees at sale": "2500"
+    },
+    "defaultsNote": "Property type private; selling agent commission left at the page default of 1% of the sale price; no overrides, no joint loan.",
+    "expected": {
+      "hero": "+S$201,349",
+      "Cash proceeds": "S$572,713",
+      "− Outstanding loan payoff": "−S$481,762",
+      "− CPF refund (principal + accrued interest)": "−S$180,526"
+    }
+  },
+  "retire": {
+    "inputs": {
+      "Current age": "32",
+      "Envisioned retirement age": "50",
+      "Plan until age": "90",
+      "Monthly salary": "7000",
+      "Annual salary growth": "3.0",
+      "Annual bonus / AWS": "14000",
+      "Current CPF Ordinary Account": "80000",
+      "Current CPF Special Account": "40000",
+      "Current CPF MediSave Account": "30000",
+      "Current portfolio value": "50000",
+      "Monthly contribution": "1000",
+      "Assumed annual return": "3.0",
+      "Desired monthly withdrawal": "4000",
+      "Inflation assumption": "2.5",
+      "Safe withdrawal rate": "3"
+    },
+    "expected": {
+      "hero": "−S$1,108,686",
+      "CPF Ordinary Account": "S$613,810",
+      "Total CPF": "S$1,195,563",
+      "Money market investments": "S$371,683",
+      "Combined portfolio (investments + OA + SA)": "S$1,386,768",
+      "Required nest egg": "S$2,495,454"
+    }
+  },
+  "drive": {
+    "inputs": {
+      "Monthly Gross Salary": "12000",
+      "Cash Downpayment": "100000"
+    },
+    "tenure": 7,
+    "coe": {
+      "catA": 98000,
+      "catB": 121000
+    },
+    "car": {
+      "id": "corolla",
+      "name": "Toyota Corolla Altis",
+      "short": "Corolla Altis",
+      "type": "Sedan · Hybrid",
+      "price": 214888,
+      "omv": 27305,
+      "coe": "Cat B",
+      "loanCap": 60,
+      "rateTier": "green",
+      "top5": true,
+      "rank": 2,
+      "desc": "Singapore's most trusted sedan. Bulletproof reliability, low running costs.",
+      "ves": 0,
+      "vesBand": "B"
+    },
+    "expected": {
+      "Monthly instalment": "S$1,567",
+      "Actual loan": "S$114,888",
+      "Total interest": "S$16,728",
+      "Your take-home": "S$9,600",
+      "totalRepayable": "Total repayable: S$131,616",
+      "verdict": "Affordable"
+    }
+  }
+}
