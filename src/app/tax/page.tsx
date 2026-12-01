@@ -9,6 +9,7 @@ import { MoneyInput, NumberInput, SectionDivider, Segmented } from '@/components
 import TaxResults from '@/components/tax/Results'
 import ReliefsOptimiser from '@/components/tax/ReliefsOptimiser'
 import ShellHeader from '@/components/shared/ShellHeader'
+import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
 import Button from '@/components/shared/Button'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
@@ -229,7 +230,7 @@ export default function TaxWisePage() {
       {/* Compliance line */}
       <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
         <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
-          Educational tool only · Not tax advice · Not affiliated with IRAS or CPF Board
+          Educational tool only · Not tax advice · Not affiliated with IRAS or CPF Board · <RatesChecked mathRoute="/tax/the-math" />
         </p>
       </div>
 

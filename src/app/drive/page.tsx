@@ -18,6 +18,7 @@ import { ResultPanel } from '@/components/drive/ResultPanel'
 import { AffordabilityCeilingCard } from '@/components/drive/AffordabilityCeilingCard'
 import { GaragePanel } from '@/components/drive/GaragePanel'
 import ShellHeader from '@/components/shared/ShellHeader'
+import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
 import Button from '@/components/shared/Button'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
@@ -351,7 +352,7 @@ export default function DriveReadyPage() {
       {/* ── MAS disclaimer ── */}
       <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:'8px 24px',textAlign:'center'}}>
         <p style={{fontSize: 12,color:C.faint,margin:0}}>
-          Educational tool only · Not financial advice · Not affiliated with any insurer or MAS-licensed entity
+          Educational tool only · Not financial advice · Not affiliated with any insurer or MAS-licensed entity · <RatesChecked mathRoute="/drive/the-math" />
         </p>
       </div>
 

@@ -11,6 +11,7 @@ import { MoneyInput, PercentInput, NumberInput, DateInput, Segmented, SectionDiv
 import SaleResults from '@/components/house/SaleResults'
 import NextPurchase from '@/components/house/NextPurchase'
 import ShellHeader from '@/components/shared/ShellHeader'
+import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
 import Button from '@/components/shared/Button'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
@@ -272,7 +273,7 @@ export default function HouseMuchPage() {
       {/* Compliance line */}
       <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
         <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
-          Educational tool only · Not financial or legal advice · Not affiliated with HDB, CPF Board, or IRAS
+          Educational tool only · Not financial or legal advice · Not affiliated with HDB, CPF Board, or IRAS · <RatesChecked mathRoute="/house/the-math" />
         </p>
       </div>
 

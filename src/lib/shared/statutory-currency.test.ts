@@ -15,6 +15,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { STATUTORY_AUDIT_DATE } from './audit.ts'
 
 const REGISTER = new URL('../../../docs/statutory-sources.md', import.meta.url)
 const LIB_DIR = new URL('../', import.meta.url)
@@ -123,4 +124,10 @@ test('every Scheduled changes row ends in a recognised status', () => {
   const dataRows = lines.filter((l: any) => /^\|\s*\d{4}-\d{2}-\d{2}\s*\|/.test(l))
   const parsed = dataRows.filter((l: any) => /\|\s*(pending|applied)\s*\|\s*$/.test(l))
   assert.equal(parsed.length, dataRows.length, 'every Scheduled changes row must end in "pending" or "applied"')
+})
+
+test('the date users see ("Singapore rates checked …") equals the register\'s Audit date', () => {
+  const m = registerText().match(/\*\*Audit date:\s*(\d{4}-\d{2}-\d{2})\*\*/)
+  assert.ok(m, 'register must have a **Audit date: YYYY-MM-DD** line')
+  assert.equal(STATUTORY_AUDIT_DATE, m[1], 'update src/lib/shared/audit.ts together with the register Audit date')
 })
