@@ -49,7 +49,7 @@ export default function ScoreHistorySparkline({ history }: { history?: any; }) {
           {formatShortDate(history[0].date)} – {formatShortDate(history[history.length - 1].date)}
         </span>
       </div>
-      <svg width="100%" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" style={{ display: 'block' }}>
+      <svg width="100%" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" style={{ display: 'block' }} role="img" aria-label={`Insurance Score history: ${history.length} checks, from ${scores[0]} to ${scores[scores.length - 1]}.`}>
         <path d={pathD} fill="none" stroke={lineColor} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         {points.map((p: any, i: any) => (
           <circle

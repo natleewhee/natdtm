@@ -78,6 +78,8 @@ export function CoeHistoryChart() {
   const catAPts = history.map((e: any, i: any) => `${toX(i)},${toY(e.catA.premium)}`).join(' ')
   const catBPts = history.map((e: any, i: any) => `${toX(i)},${toY(e.catB.premium)}`).join(' ')
   const latest = history[history.length - 1]
+  const range2 = (vals: number[]) => `low ${SGD(Math.min(...vals))}, high ${SGD(Math.max(...vals))}`
+  const coeLabel = `COE premiums over the last ${history.length} bidding exercises: Cat A ${range2(history.map((e: any) => e.catA.premium))}, latest ${SGD(latest.catA.premium)}; Cat B ${range2(history.map((e: any) => e.catB.premium))}, latest ${SGD(latest.catB.premium)}.`
 
   return card(
     <>
@@ -91,7 +93,7 @@ export function CoeHistoryChart() {
           <div style={{fontSize:C.base,fontFamily:C.fontMono,fontWeight:700,color:C.blue}}>{SGD(latest.catB.premium)}</div>
         </div>
       </div>
-      <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{overflow:'visible',display:'block'}}>
+      <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{overflow:'visible',display:'block'}} role="img" aria-label={coeLabel}>
         {[0.25,0.5,0.75].map(p => (
           <line key={p} x1={padL} x2={padL+cW} y1={padT+cH*p} y2={padT+cH*p} stroke={C.border} strokeWidth="0.5" strokeDasharray="3,3"/>
         ))}
