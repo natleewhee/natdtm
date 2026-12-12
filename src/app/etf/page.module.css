@@ -4,7 +4,7 @@
 .hero { background: var(--color-ndtm); padding: 56px 24px 60px; text-align: center; }
 .heroEyebrow {
   font-family: var(--font-ndtm); font-size: 10px; font-weight: 600;
-  color: rgba(255,255,255,0.4); letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 14px;
+  color: rgba(255,255,255,0.55); letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 14px;
 }
 .heroTitle {
   font-family: var(--font-display); font-size: clamp(30px, 5.5vw, 48px);

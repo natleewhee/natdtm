@@ -36,7 +36,7 @@ function Band({ band }: { band?: any; }) {
 export default function ComparisonRow({ columns, today }: { columns?: any; today?: any; }) {
   if (!columns || columns.length === 0) return null
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Scenario comparison table, scrolls sideways on small screens">
       <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
         <thead>
           <tr style={{ borderBottom: `2px solid ${C.border}` }}>

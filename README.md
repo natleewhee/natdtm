@@ -174,7 +174,8 @@ npm run dev          # dev server
 npm run build        # production build
 npm run lint         # eslint
 npm test             # unit tests (node --test)
-npm run test:e2e     # Playwright: page smoke + keyboard path
+npm run test:e2e     # Playwright: page smoke, keyboard path, and an accessibility sweep of every page
+npm run check:size   # after a build: fails if route bundles balloon (see docs/architecture.md)
 npm run test:e2e:visual   # screenshot baselines (regenerate on the CI runner)
 ```
 

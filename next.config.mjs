@@ -20,6 +20,19 @@ function resolveCommitSha() {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Vercel stores every route's traced files per deployment. Without this,
+  // each of the ~50 page and image routes carried ~40 MB (1.7 GB in total):
+  // ~34 MB of `sharp`'s native libvips (glibc and musl builds), which the
+  // app never uses (it has no next/image, and next/og renders with satori and
+  // resvg), plus 3 MB of the social-card renderer that only the *image*
+  // routes need. Page entries end in `/page`, route handlers (including the
+  // opengraph-image routes) in `/route`, so the og renderer is dropped from
+  // pages only. Guarded by scripts/check-deploy-size.mjs (CI build job).
+  // See docs/architecture.md, "Deployment size".
+  outputFileTracingExcludes: {
+    '/**': ['./node_modules/sharp/**', './node_modules/@img/**'],
+    '/**/page': ['./node_modules/next/dist/compiled/@vercel/og/**'],
+  },
   // React Compiler: memoizes components and hooks automatically, so no
   // hand-written useMemo/useCallback is needed for render performance.
   // Safe with the mutable theme object `C` (src/lib/shared/theme.js)

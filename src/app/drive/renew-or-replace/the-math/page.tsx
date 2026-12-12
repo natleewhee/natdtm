@@ -16,7 +16,7 @@ function P({ children }: { children?: any; }) {
 }
 function Table({ rows }: { rows?: any; }) {
   return (
-    <div style={{ overflowX: 'auto', marginBottom: 20 }}>
+    <div style={{ overflowX: 'auto', marginBottom: 20 }} tabIndex={0} role="region" aria-label="Data table, scrolls sideways on small screens">
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: C.sm }}>
         <thead>
           <tr style={{ background: C.ndtm }}>

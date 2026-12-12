@@ -55,7 +55,7 @@ export default function Sankey({ flow }: { flow?: any; }) {
 
   return (
     <div ref={wrapRef} style={{ position: 'relative' }}>
-      <div style={{ overflowX: 'auto', padding: '4px 4px 4px' }}>
+      <div style={{ overflowX: 'auto', padding: '4px 4px 4px' }} tabIndex={0} role="region" aria-label="Cashflow diagram, scrolls sideways on small screens">
         <svg
           viewBox={`0 0 ${width} ${height}`} width="100%" style={{ display: 'block', minWidth: 1040 }}
           role="img"

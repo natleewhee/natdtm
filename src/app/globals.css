@@ -39,7 +39,7 @@
   --color-surface: #221b16;
   --color-text: #f7f1ea;
   --color-muted: #ab9a8c;
-  --color-faint: #908173;
+  --color-faint: #9a8b7d;
   --color-accent: #e0763f;
   --color-primary-text: #2b1208;
   --color-accent-bg: #2e1f16;
@@ -70,8 +70,8 @@
   --color-bg: #faf5ef;
   --color-surface: #ffffff;
   --color-text: #2b2019;
-  --color-muted: #7e6e60;
-  --color-faint: #816d5c;
+  --color-muted: #725f50;
+  --color-faint: #766555;
   --color-accent: #ad4b25;
   --color-primary-text: #fffaf6;
   --color-accent-bg: #f6e6d8;
@@ -227,8 +227,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .shell-footer-links a { text-decoration: none; color: var(--color-muted); }
 .shell-footer-links a:hover { color: var(--color-accent); }
 .shell-footer-disclaimer { margin: 0; font-size: 12px; line-height: 1.6; color: var(--color-muted); }
+/* Visually hidden, still read by screen readers and search engines. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
 .shell-footer-version {
-  font-family: var(--font-mono); font-size: 11px; margin: 12px 0 0; opacity: 0.6;
+  font-family: var(--font-mono); font-size: 11px; margin: 12px 0 0; color: var(--color-faint);
 }
 @media (max-width: 640px) {
   .shell-footer-col-divided { padding-left: 0; border-left: none; }
@@ -502,8 +507,13 @@ main { min-height: 60vh; }
 
 /* ── mobile tab bar (src/components/shared/TabBar.js) ───────────── */
 .tabbar, .tabbar-sheet, .tabbar-scrim { display: none; }
+/* How much of the viewport's bottom edge the tab bar covers. Anything else
+   pinned to the bottom on a phone (a sticky call-to-action) must sit above
+   this, or the tab bar hides it. 0 wherever the tab bar isn't shown. */
+:root { --tabbar-offset: 0px; }
 @media (max-width: 640px) {
-  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  :root { --tabbar-offset: calc(64px + env(safe-area-inset-bottom)); }
+  body { padding-bottom: var(--tabbar-offset); }
   /* The tab bar's Tools tab names the current tool, so the header's
      switcher would say it twice. */
   .shell-tool-switcher { display: none; }
@@ -732,7 +742,7 @@ main { min-height: 60vh; }
 }
 .start-next {
   min-height: 46px; padding: 0 22px; border-radius: 999px; border: none; cursor: pointer;
-  background: var(--color-accent); color: #fff; font-weight: 700; font-size: 14.5px;
+  background: var(--color-accent); color: var(--color-primary-text); font-weight: 700; font-size: 14.5px;
 }
 .start-next:focus-visible, .start-back:focus-visible, .start-skip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .start-privacy { margin-top: 18px; font-size: 12px; color: var(--color-muted); text-align: center; }
@@ -752,7 +762,7 @@ main { min-height: 60vh; }
 .me-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .me-btn {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px;
-  border: none; background: var(--color-accent); color: #fff; font-weight: 700; font-size: 14px;
+  border: none; background: var(--color-accent); color: var(--color-primary-text); font-weight: 700; font-size: 14px;
   cursor: pointer; text-decoration: none;
 }
 .me-btn--ghost { background: none; border: 1.5px solid var(--color-border); color: var(--color-primary); }
