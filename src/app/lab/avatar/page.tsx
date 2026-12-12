@@ -20,6 +20,7 @@ export default function AvatarLabPage() {
       <DataAvatar score={score} label="Demo score" />
       <input
         type="range"
+        aria-label="Demo score"
         min={0}
         max={100}
         value={score}

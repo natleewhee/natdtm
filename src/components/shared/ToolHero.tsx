@@ -18,7 +18,7 @@ export const TRUST_COMMON = ['Zero data collected', 'Free, forever']
 
 const eyebrowStyle = {
   fontFamily: 'var(--font-ndtm)', fontSize: 10, fontWeight: 600,
-  color: 'rgba(255,255,255,0.35)', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 14,
+  color: 'rgba(255,255,255,0.55)', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 14,
 }
 
 export default function ToolHero({ eyebrow, title, lede, badges = [], layout = 'center', aside = null }: { eyebrow?: any; title?: any; lede?: any; badges?: any; layout?: any; aside?: any; }) {

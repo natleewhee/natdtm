@@ -442,7 +442,7 @@ export default function RenewOrReplacePage() {
 
             {/* Verdict */}
             <div style={{background:C.ndtm,borderRadius:C.rXL,padding:28,marginBottom:24}}>
-              <div style={{fontSize:C.xs,fontWeight:700,color:'rgba(255,255,255,0.45)',textTransform:'uppercase',letterSpacing:'0.1em',marginBottom:6}}>Our assessment</div>
+              <div style={{fontSize:C.xs,fontWeight:700,color:'rgba(255,255,255,0.55)',textTransform:'uppercase',letterSpacing:'0.1em',marginBottom:6}}>Our assessment</div>
               <div style={{fontFamily:C.fontDisplay,fontSize:22,color:'#fff',marginBottom:10,lineHeight:1.3}}>{results.verdict.headline}</div>
               <p style={{fontSize:C.sm,color:'rgba(255,255,255,0.7)',margin:'0 0 14px',lineHeight:1.7}}>{results.verdict.rationale}</p>
               {results.verdict.caveats.length > 0 && (

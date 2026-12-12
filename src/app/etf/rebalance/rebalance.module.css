@@ -19,7 +19,7 @@
 .emptyState { text-align: center; padding: 20px 0; }
 .emptyStateBody { font-size: 14px; color: var(--color-muted); margin: 0 0 20px; line-height: 1.6; }
 .emptyStateLink {
-  display: inline-block; padding: 13px 28px; background: var(--color-accent); color: #fff;
+  display: inline-block; padding: 13px 28px; background: var(--color-accent); color: var(--color-primary-text);
   border-radius: var(--radius-md); font-size: 14px; font-weight: 700; text-decoration: none;
 }
 

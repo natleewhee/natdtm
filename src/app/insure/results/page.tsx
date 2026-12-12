@@ -81,8 +81,8 @@ function PillarRow({ row, index, result }: { row?: any; index?: any; result?: an
     return () => clearTimeout(t)
   }, [row, index])
 
-  const barColor = row.isGap ? '#e2564a' : getBandColor(row.color).arc
-  const textColor = row.isGap ? '#f2a99f' : getBandColor(row.color).text
+  const barColor = row.isGap ? 'var(--color-red)' : getBandColor(row.color).arc
+  const textColor = row.isGap ? 'var(--color-red-text)' : getBandColor(row.color).text
   const scoreLabel = row.isGate
     ? (row.score === 100 ? 'Covered' : row.score === 25 ? 'Unsure' : 'Not covered')
     : row.isGap ? 'Gap flagged'
@@ -195,8 +195,8 @@ function DisabilityIncomeCard({ result }: { result?: any; }) {
   const di = result.pillars.di
   if (di.score === null) return null // not answered — the insight card nudge covers this
 
-  const barColor = di.score >= 80 ? '#4caf7d' : di.score >= 50 ? '#5b9bd1' : di.score > 0 ? '#d9a441' : '#e2564a'
-  const textColor = di.score >= 80 ? '#8fd9b2' : di.score >= 50 ? '#a8d0ee' : di.score > 0 ? '#f0cf8f' : '#f2a99f'
+  const barColor = di.score >= 80 ? 'var(--color-green)' : di.score >= 50 ? 'var(--color-blue)' : di.score > 0 ? 'var(--color-amber)' : 'var(--color-red)'
+  const textColor = di.score >= 80 ? 'var(--color-green-text)' : di.score >= 50 ? 'var(--color-blue-text)' : di.score > 0 ? 'var(--color-amber-text)' : 'var(--color-red-text)'
 
   return (
     <div style={{

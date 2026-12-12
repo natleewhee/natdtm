@@ -201,13 +201,77 @@ tokens directly, and `kit-guard.test.ts` fails if `--l-` comes back.
 `.github/workflows/ci.yml` runs on every push and PR:
 
 - `unit` — `npm ci`, `npm run lint`, `npm test`
-- `build` — `npm run build` (needs `unit`)
+- `build` — `npm run build`, then `npm run check:size` (needs `unit`);
+  see "Deployment size" below
 - `e2e` — Playwright browser install (cached) then `npm run test:e2e`
-  (page smoke + one keyboard path; needs `unit`)
+  (page smoke, keyboard path, the accessibility sweep below; needs `unit`)
 
 `workflow_dispatch` additionally regenerates the `visual` project's
 screenshot baselines on the runner image. Branch protection should
 require `unit` and `build`.
+
+## Accessibility guards
+
+Three layers, because each catches what the others cannot:
+
+- `src/lib/shared/theme-contrast.test.ts` (unit, instant) parses the real
+  `globals.css`. It asserts `theme.ts` mirrors the CSS tokens, every text
+  token reaches 4.5:1 on **every** background token including the tinted
+  card backgrounds, a primary button's label reads on the accent fill, and
+  form-control outlines reach 3:1. Change a colour token and this tells you
+  which pairing you broke.
+- `e2e/a11y.spec.js` (browser) visits every sitemap page plus `/start`,
+  `/me`, `/import`, `/drive/data-status` and a finished InsureCheck result,
+  in light and dark at desktop and phone width, **with a populated profile**
+  (the dashboard and cross-tool banners only exist once numbers are saved).
+  Each visit must have no uncaught browser error (a hydration mismatch is
+  one), no sideways scroll on a phone, an `<h1>`, and zero axe-core WCAG
+  2.x A/AA violations. It also asserts the portfolio call-to-action is not
+  covered by the mobile tab bar.
+- Colours that bypass the tokens (a hard-coded `#fff` on the accent button,
+  dark-theme hex copied onto a light card) are what the browser sweep is for.
+  Use `var(--color-*)` tokens in new work: they follow the theme.
+
+Anything pinned to the bottom edge on a phone must sit above the tab bar:
+position it with `bottom: var(--tabbar-offset)` (0 wherever the tab bar is
+not shown), as the ETF preferences bar does.
+
+JSX quirk worth knowing: the server and client bundles disagreed about the
+space in `<strong>Label:</strong> text &gt; more…` (multi-line text containing
+an HTML entity after an inline tag), which surfaced as a hydration error on
+`/drive/coe-explained`. Write `{' '}` after the closing tag when a line
+combines those; the browser sweep will flag it if it recurs.
+
+## Deployment size
+
+Vercel stores the files each route's function needs, per deployment, and
+counts them against the plan's "Functions Storage" allowance. `next build`
+lists those files in one `*.nft.json` per route entry under `.next/server`.
+
+In Nov 2026 every entry carried ~40 MB: `sharp`'s native libvips (glibc and
+musl builds, ~34 MB) plus the social-card renderer (`@vercel/og`, ~3 MB).
+With the social-image routes spread across every tool, all ~42 page entries
+inherited them: **1.7 GB per deployment** against a 10 GB allowance, so a
+handful of pushes exhausted it. Nothing in the app uses either one on the
+server: there is no `next/image`, and `next/og` renders with satori and
+resvg, not sharp.
+
+`outputFileTracingExcludes` in `next.config.mjs` drops `sharp` and `@img`
+from every entry and `@vercel/og` from *page* entries (`/**/page`); the
+social-image routes (`/**/route`) keep the renderer. Result: 1.7 GB to
+~120 MB, and the largest entry went from 40 MB to 4.9 MB. The social images
+are still generated from `OgCard` and the tool registry, so they follow copy
+changes with no extra step.
+
+`npm run check:size` (`scripts/check-deploy-size.mjs`, tested in
+`src/lib/shared/deploy-size.test.ts`) fails the CI build job if any entry
+traces more than 12 MB, the total passes 300 MB, or `sharp` / `@img` appear
+in any trace. If it trips: find which new import pulled the weight in
+(a server-side `three`, `sharp`, a large data file read with `fs`), rather
+than raising the budget.
+
+Deleting old deployments in the Vercel dashboard is what frees storage
+already used; this only stops each new one from costing 14x as much.
 
 ## TypeScript
 

@@ -230,7 +230,7 @@ export default function RetireWellPage() {
                 {SGD(houseNumbers.cashProceeds)} cash proceeds → starting portfolio, {SGD(houseNumbers.totalCPFRefund)} CPF refund → Ordinary Account. Nothing is applied until you say so, and you can edit any field afterward.
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
               <Button variant="accent" onClick={applyHouseNumbers}>Use these numbers</Button>
               <Button variant="outline" onClick={() => setHouseDismissed(true)}>Dismiss</Button>
             </div>

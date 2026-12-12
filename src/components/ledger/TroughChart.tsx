@@ -36,7 +36,7 @@ export default function TroughChart({ primary, alt, events = {}, troughMonth, to
   const areaD = line(primaryBalances) + ' L ' + px(11) + ' ' + py(yMin) + ' L ' + px(0) + ' ' + py(yMin) + ' Z'
 
   return (
-    <div style={{ overflowX: 'auto', padding: '4px 4px 4px' }}>
+    <div style={{ overflowX: 'auto', padding: '4px 4px 4px' }} tabIndex={0} role="region" aria-label="Cash balance chart, scrolls sideways on small screens">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block', minWidth: 760 }} role="img"
         aria-label={`Line chart of running cash balance over twelve months. Tightest month is ${MONTHS[troughMonth]}.`}>
         <defs>

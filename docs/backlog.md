@@ -139,3 +139,43 @@ discrepancies* in the register, which fails CI until it is fixed.
 - ~~**CPF senior-worker rates step up again on 1 Jan 2027**~~ Fixed in the 2026-11-26 rates + mobile PR: `CPF_RATE_SCHEDULE` is date-aware and holds the 2027 rates, which apply automatically. The same PR also corrected TaxWise's 55–65 employee shares (were the 2025 rates).
 - ~~**EEAI cap for older EVs.**~~ Fixed in the 2026-11-26 rates + mobile PR: `EEAI_CAPS` by registration date (S$20k 2021–23, S$15k 2024–25, S$7.5k 2026).
 - ~~**VES bands were revised for 2026–27 (hybrids lose rebates, only EVs get them).**~~ Fixed in the 2026-11-26 rates + mobile PR: verified against OneMotoring; `VES_SCHEDULE` holds 2026 and 2027 amounts by date, VES is derived from each car's band, and seven C2/C3 cars with stale surcharges were corrected.
+
+## Whole-site audit (2026-12-12)
+
+Crawled every page in light and dark at 390px and 1280px, with an empty and
+a populated profile, running axe-core (WCAG 2.x A/AA), layout-overflow,
+console-error and tap-target checks, then fixed what it found. The checks
+now run in CI (`e2e/a11y.spec.js`, `theme-contrast.test.ts`,
+`check-deploy-size.mjs`; see `docs/architecture.md`).
+
+Fixed in that PR:
+
+- Vercel Functions Storage: ~1.7 GB of function files per deployment, from
+  `sharp` and the social-card renderer traced into every page. Now ~120 MB.
+- WhatETF's "Generate My Portfolio" button was hidden behind the mobile tab
+  bar (the sticky bar and the tab bar were both `bottom: 0`).
+- `/retire` scrolled sideways on a phone once a HouseMuch sale was saved
+  (the banner's button row could not wrap).
+- Hydration error on `/drive/coe-explained` (a space lost in one bundle).
+- ~115 colour-contrast failures across ~50 pages: muted/faint text on tinted
+  cards, the footer build stamp (2.2:1), hero eyebrows, light-mode cards
+  using dark-theme hex (ETF withholding-tax cards were 1.4:1), white label on
+  the dark-theme accent button.
+- Unlabelled sliders, no page heading on `/insure/check`, scrollable tables
+  and charts with no keyboard access.
+
+Still open:
+
+- **Tap targets.** Many chips and in-page nav links are 33-38px tall on a
+  phone: above WCAG 2.2 AA's 24px minimum, under the usual 44px guidance
+  (`The Math` links, section jump links on the-math pages, the ETF compare
+  toggles). Raising them to 44px changes the look of dense rows, so it wants
+  a design decision.
+- **Results screens.** The sweep drives every page's default state, the
+  populated dashboard, and a finished InsureCheck. TaxWise's results were
+  also checked by hand. The results of HouseMuch, DriveReady (needs a car
+  chosen first) and MyLedger need scripted flows to be covered the same way.
+- **Vercel dashboard.** The code fix stops new deployments from being heavy;
+  the storage already used drops only when old deployments are deleted
+  there (or a retention policy expires them).
+- `/lab/*` (noindex, unlinked) logs a `THREE.Clock` deprecation warning.

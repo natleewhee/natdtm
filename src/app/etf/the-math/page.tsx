@@ -112,8 +112,8 @@ Example (Growth, 4-5 ETFs, no tilt):
             <Body>Singapore investors pay withholding tax on dividends from overseas ETFs. The difference between US-domiciled and Ireland-domiciled funds is significant:</Body>
             <div className={styles.whtGrid}>
               {[
-                { label:'US-domiciled (e.g. VOO, SPY)', rate:'30% WHT', color:'#f2a99f', bg:'rgba(239,68,68,0.12)', border:'rgba(239,68,68,0.35)' },
-                { label:'Ireland-domiciled UCITS (e.g. CSPX)', rate:'15% WHT', color:'#8fd9b2', bg:'rgba(16,185,129,0.12)', border:'rgba(16,185,129,0.35)' },
+                { label:'US-domiciled (e.g. VOO, SPY)', rate:'30% WHT', color:'var(--color-red-text)', bg:'var(--color-red-bg)', border:'var(--color-red)' },
+                { label:'Ireland-domiciled UCITS (e.g. CSPX)', rate:'15% WHT', color:'var(--color-green-text)', bg:'var(--color-green-bg)', border:'var(--color-green)' },
               ].map(item => (
                 <div key={item.label} className={styles.whtCard} style={{ '--wht-color': item.color, '--wht-bg': item.bg, '--wht-border': item.border } as CSSProperties}>
                   <p className={styles.whtLabel}>{item.label}</p>

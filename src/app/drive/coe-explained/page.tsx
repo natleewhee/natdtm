@@ -88,7 +88,7 @@ export default function COEExplainerPage() {
         </p>
         <Callout>
           <p style={{ fontSize: C.sm, color: C.accentText, margin: 0, lineHeight: 1.6 }}>
-            <strong>Category A vs B:</strong> Cat A covers cars with OMV ≤ S$20,000 (broadly, mass-market). Cat B covers cars with OMV &gt; S$20,000 (broadly, larger or more premium). Cat B COE is typically more expensive. Most EVs qualify for Cat A despite their price because their OMV (what LTA values the car at, roughly the manufacturer&apos;s export price) is low.
+            <strong>Category A vs B:</strong>{' '}Cat A covers cars with OMV ≤ S$20,000 (broadly, mass-market). Cat B covers cars with OMV &gt; S$20,000 (broadly, larger or more premium). Cat B COE is typically more expensive. Most EVs qualify for Cat A despite their price because their OMV (what LTA values the car at, roughly the manufacturer&apos;s export price) is low.
           </p>
         </Callout>
 
@@ -153,7 +153,7 @@ export default function COEExplainerPage() {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
             {DEMO_CARS.map(car => (
               <button key={car.id} onClick={() => setSelectedCar(car)}
-                style={{ padding: '7px 14px', borderRadius: 100, border: `1.5px solid ${selectedCar.id === car.id ? C.accent : 'rgba(255,255,255,0.2)'}`, background: selectedCar.id === car.id ? C.accent : 'transparent', color: selectedCar.id === car.id ? '#fff' : 'rgba(255,255,255,0.6)', fontSize: C.xs, cursor: 'pointer', fontFamily: C.fontBody, fontWeight: selectedCar.id === car.id ? 700 : 400 }}>
+                style={{ padding: '7px 14px', borderRadius: 100, border: `1.5px solid ${selectedCar.id === car.id ? C.accent : 'rgba(255,255,255,0.2)'}`, background: selectedCar.id === car.id ? C.accent : 'transparent', color: selectedCar.id === car.id ? 'var(--color-primary-text)' : 'rgba(255,255,255,0.6)', fontSize: C.xs, cursor: 'pointer', fontFamily: C.fontBody, fontWeight: selectedCar.id === car.id ? 700 : 400 }}>
                 {car.name}
               </button>
             ))}
@@ -162,13 +162,13 @@ export default function COEExplainerPage() {
           {/* COE Slider */}
           <div style={{ marginBottom: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-              <label style={{ fontSize: C.xs, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>COE Price</label>
+              <label htmlFor="coe-price" style={{ fontSize: C.xs, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>COE Price</label>
               <span style={{ fontSize: C.lg, fontFamily: C.fontMono, fontWeight: 700, color: '#fff' }}>{SGD(coe)}</span>
             </div>
-            <input type="range" min={60000} max={150000} step={1000} value={coe}
+            <input id="coe-price" type="range" min={60000} max={150000} step={1000} value={coe} aria-valuetext={SGD(coe)}
               onChange={e => setCoe(Number(e.target.value))}
               style={{ width: '100%', accentColor: C.accent }} />
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: 'rgba(255,255,255,0.3)', marginTop: 2 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
               <span>S$60,000 (historic low)</span><span>S$150,000 (historic high)</span>
             </div>
           </div>
@@ -181,9 +181,9 @@ export default function COEExplainerPage() {
               { label: 'Monthly Instalment', value: SGD(result.monthly), sub: `over ${selectedCar.tenure} years` },
             ].map(({ label, value, sub }) => (
               <div key={label} style={{ background: 'rgba(255,255,255,0.08)', borderRadius: C.r, padding: '12px 14px' }}>
-                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{label}</div>
+                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.55)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{label}</div>
                 <div style={{ fontSize: C.lg, fontFamily: C.fontMono, fontWeight: 700, color: '#fff', marginBottom: 2 }}>{value}</div>
-                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.35)' }}>{sub}</div>
+                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.55)' }}>{sub}</div>
               </div>
             ))}
           </div>

@@ -45,6 +45,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Fails if route bundles balloon (sharp's native libs once added 1.7 GB
+      # per deployment to Vercel "Functions Storage"). See check-deploy-size.mjs.
+      - run: npm run check:size
 
   e2e:
     runs-on: ubuntu-latest

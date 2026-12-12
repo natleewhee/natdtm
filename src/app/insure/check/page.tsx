@@ -1128,6 +1128,7 @@ export default function CheckPage() {
         marginTop: '24px',
         width: 'calc(100% - 32px)',
       }}>
+        <h1 className="sr-only">InsureCheck: your insurance score, step {step} of {TOTAL_STEPS}</h1>
         {restoredFromSave && step === 1 && (
           <div style={{
             marginBottom: 16, padding: '10px 14px', background: 'var(--color-accent-bg)',

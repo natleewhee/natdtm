@@ -341,10 +341,10 @@ export default function HowItWorksPage() {
           </BodyText>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {[
-              { color: '#f2a99f', bg: '#341714', range: '0 – 39',   label: 'At risk',           desc: 'You have critical gaps. At least one major area of protection is missing.' },
-              { color: '#f0cf8f', bg: '#2e2313', range: '40 – 59',  label: 'Partially covered', desc: "You have some coverage but meaningful gaps remain that are worth addressing." },
-              { color: '#a8d0ee', bg: '#16232e', range: '60 – 79',  label: 'Mostly covered',    desc: "You're in reasonable shape. A few areas to tighten up." },
-              { color: '#8fd9b2', bg: '#16271f', range: '80 – 100', label: 'Well protected',    desc: 'Your coverage meets or exceeds the key benchmarks. Well done.' },
+              { color: 'var(--color-red-text)', bg: 'var(--color-red-bg)', range: '0 – 39',   label: 'At risk',           desc: 'You have critical gaps. At least one major area of protection is missing.' },
+              { color: 'var(--color-amber-text)', bg: 'var(--color-amber-bg)', range: '40 – 59',  label: 'Partially covered', desc: "You have some coverage but meaningful gaps remain that are worth addressing." },
+              { color: 'var(--color-blue-text)', bg: 'var(--color-blue-bg)', range: '60 – 79',  label: 'Mostly covered',    desc: "You're in reasonable shape. A few areas to tighten up." },
+              { color: 'var(--color-green-text)', bg: 'var(--color-green-bg)', range: '80 – 100', label: 'Well protected',    desc: 'Your coverage meets or exceeds the key benchmarks. Well done.' },
             ].map(band => (
               <div key={band.range} style={{
                 display: 'flex',
@@ -405,8 +405,8 @@ export default function HowItWorksPage() {
               The weighting
             </p>
             {[
-              { label: 'Critical illness', pct: 40, barColor: '#d9a441', textColor: '#f0cf8f' },
-              { label: 'Life and TPD',     pct: 30, barColor: '#5b9bd1', textColor: '#a8d0ee' },
+              { label: 'Critical illness', pct: 40, barColor: 'var(--color-amber)', textColor: 'var(--color-amber-text)' },
+              { label: 'Life and TPD',     pct: 30, barColor: 'var(--color-blue)', textColor: 'var(--color-blue-text)' },
               { label: 'Premium efficiency', pct: 20, barColor: '#7d6f63', textColor: 'var(--color-muted)' },
             ].map(item => (
               <div key={item.label} style={{ marginBottom: '10px' }}>
@@ -455,7 +455,7 @@ Band inputs → band midpoint used as proxy → score shown as "estimated"`}
             <p style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: '700', color: 'var(--color-faint)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
               Risk profile: scales the CI and Life/TPD targets
             </p>
-            <div style={{ overflowX: 'auto' }}>
+            <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Risk profile multiples, scrolls sideways on small screens">
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
                   <tr>
