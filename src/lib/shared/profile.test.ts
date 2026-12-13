@@ -17,23 +17,23 @@ function makeStorage(): any {
 
 const {
   loadMyNumbers, saveHouseNumbers, saveDriveNumbers, saveRetireNumbers,
-  saveInsureNumbers, saveTaxNumbers, saveEtfNumbers, saveFlowNumbers, saveFlowInputs, loadFlowInputs,
+  saveInsureNumbers, saveTaxNumbers, saveFlowNumbers, saveFlowInputs, loadFlowInputs,
   saveToolInputs, loadToolInputs,
-  clearHouseNumbers, clearDriveNumbers, clearRetireNumbers, clearEtfNumbers, clearFlowNumbers,
+  clearHouseNumbers, clearDriveNumbers, clearRetireNumbers, clearFlowNumbers,
   listProfiles, createProfile, renameProfile, deleteProfile, setActiveProfile, getActiveProfileId,
   exportProfiles, importProfiles,
   MAX_PROFILES,
 } = await import('./profile.ts')
 
-test('loadMyNumbers returns empty v7 defaults when nothing stored', () => {
+test('loadMyNumbers returns empty v8 defaults when nothing stored', () => {
   const data = loadMyNumbers()
-  assert.equal(data.version, 7)
+  assert.equal(data.version, 8)
   assert.equal(data.house, null)
   assert.equal(data.drive, null)
   assert.equal(data.retire, null)
   assert.equal(data.insure, null)
   assert.equal(data.tax, null)
-  assert.equal(data.etf, null)
+  assert.equal('etf' in data, false, 'the retired WhatETF slot is not part of the schema')
   assert.equal(data.flow, null)
   assert.equal(data.ledger, null)
 })
@@ -51,14 +51,14 @@ test('loadMyNumbers migrates a v1 record into the v3 shape', () => {
     drive: { monthlyCost: 1500, carLabel: 'Toyota Corolla', salary: 6000, savedAt: 456 },
   }))
   const data = loadMyNumbers()
-  assert.equal(data.version, 7)
+  assert.equal(data.version, 8)
   assert.equal(data.house.cashProceeds, 500000)
   assert.equal(data.house.propertyValue, 1200000)
   assert.equal(data.house.outstandingBalance, null)
   assert.equal(data.drive.monthlyInstalment, 1500)
   assert.equal(data.drive.carLabel, 'Toyota Corolla')
   assert.equal(data.retire, null)
-  assert.equal(data.etf, null)
+  assert.equal('etf' in data, false)
   assert.equal(data.flow, null)
 })
 
@@ -70,16 +70,16 @@ test('loadMyNumbers migrates a v2 record, preserving existing slots', () => {
     retire: { salary: 7000, oaBalance: 80000, source: 'auto', savedAt: 2 },
   }))
   const data = loadMyNumbers()
-  assert.equal(data.version, 7)
+  assert.equal(data.version, 8)
   assert.equal(data.house.outstandingBalance, 400000)
   assert.equal(data.retire.salary, 7000)
   assert.equal(data.insure, null)
   assert.equal(data.tax, null)
-  assert.equal(data.etf, null)
+  assert.equal('etf' in data, false)
   assert.equal(data.flow, null)
 })
 
-test('loadMyNumbers migrates a v3 record, preserving existing slots and adding etf', () => {
+test('loadMyNumbers migrates a v3 record, preserving existing slots', () => {
   window.localStorage.setItem('ndtm_my_numbers_v1', JSON.stringify({
     version: 3,
     house: null, drive: null, retire: null,
@@ -87,22 +87,22 @@ test('loadMyNumbers migrates a v3 record, preserving existing slots and adding e
     tax: { monthlyTakeHome: 5000, source: 'auto', savedAt: 2 },
   }))
   const data = loadMyNumbers()
-  assert.equal(data.version, 7)
+  assert.equal(data.version, 8)
   assert.equal(data.insure.monthlyPremium, 300)
   assert.equal(data.tax.monthlyTakeHome, 5000)
-  assert.equal(data.etf, null)
+  assert.equal('etf' in data, false)
   assert.equal(data.flow, null)
 })
 
-test('loadMyNumbers migrates a v4 record, preserving existing slots and adding flow', () => {
+test('loadMyNumbers migrates a v4 record, adding flow and dropping the retired etf slot', () => {
   window.localStorage.setItem('ndtm_my_numbers_v1', JSON.stringify({
     version: 4,
     house: null, drive: null, retire: null, insure: null, tax: null,
     etf: { portfolioValue: 25000, monthlyContribution: 800, source: 'auto', savedAt: 1 },
   }))
   const data = loadMyNumbers()
-  assert.equal(data.version, 7)
-  assert.equal(data.etf.portfolioValue, 25000)
+  assert.equal(data.version, 8)
+  assert.equal('etf' in data, false, 'the WhatETF figures are dropped, not carried forward')
   assert.equal(data.flow, null)
 })
 
@@ -116,16 +116,6 @@ test('saveInsureNumbers and saveTaxNumbers round-trip independently', () => {
   assert.equal(data.tax.monthlyTakeHome, 6200)
   assert.equal(data.tax.marginalRate, 0.115)
   assert.equal(data.tax.age, 40)
-})
-
-test('saveEtfNumbers round-trips independently', () => {
-  window.localStorage.removeItem('ndtm_my_numbers_v1')
-  saveEtfNumbers({ portfolioValue: 25000, monthlyContribution: 800 })
-  const data = loadMyNumbers()
-  assert.equal(data.etf.portfolioValue, 25000)
-  assert.equal(data.etf.monthlyContribution, 800)
-  assert.equal(data.etf.source, 'auto')
-  assert.equal(typeof data.etf.savedAt, 'number')
 })
 
 test('saveFlowNumbers round-trips independently', () => {
@@ -187,7 +177,7 @@ test('loadToolInputs returns null when nothing has been saved', () => {
 
 test('saveToolInputs / loadToolInputs round-trips for every supported tool', () => {
   window.localStorage.removeItem('ndtm_my_numbers_v1')
-  for (const tool of ['house', 'drive', 'retire', 'insure', 'tax', 'etf', 'ledger']) {
+  for (const tool of ['house', 'drive', 'retire', 'insure', 'tax', 'flow', 'ledger']) {
     const inputs = { tool, purchasePrice: '900000' }
     saveToolInputs(tool, inputs)
     assert.deepEqual(loadToolInputs(tool), inputs, `${tool} round-trips`)
@@ -283,18 +273,11 @@ test('saveToolInputs(house) does not clobber saveHouseNumbers metrics, and vice 
   assert.deepEqual(data.house.inputs, { purchasePrice: '900000' }, 'inputs survive a later metrics save')
 })
 
-test('saveToolInputs(etf) does not clobber saveEtfNumbers metrics, and vice versa', () => {
+test('saveToolInputs refuses a retired tool and loadToolInputs finds nothing for it', () => {
   window.localStorage.removeItem('ndtm_my_numbers_v1')
-  saveEtfNumbers({ portfolioValue: 25000, monthlyContribution: 800 })
-  saveToolInputs('etf', { risk: 'Growth', simplicity: '4-5 ETFs', tilts: ['Japan'] })
-  let data = loadMyNumbers()
-  assert.equal(data.etf.portfolioValue, 25000, 'metrics survive an inputs save')
-  assert.deepEqual(data.etf.inputs, { risk: 'Growth', simplicity: '4-5 ETFs', tilts: ['Japan'] })
-
-  saveEtfNumbers({ portfolioValue: 30000, monthlyContribution: 900 })
-  data = loadMyNumbers()
-  assert.equal(data.etf.portfolioValue, 30000, 'metrics still update normally')
-  assert.deepEqual(data.etf.inputs, { risk: 'Growth', simplicity: '4-5 ETFs', tilts: ['Japan'] }, 'inputs survive a later metrics save')
+  assert.equal(saveToolInputs('etf', { risk: 'Growth' }), false, 'WhatETF was retired, so it has no inputs slot')
+  assert.equal(loadToolInputs('etf'), null)
+  assert.equal('etf' in loadMyNumbers(), false)
 })
 
 test('saveToolInputs is scoped per profile, same as saveFlowInputs', () => {
@@ -371,11 +354,11 @@ test('the ledger scenario payload survives a profile switch away and back', () =
 test('clearFlowNumbers nulls only the flow slot', () => {
   window.localStorage.removeItem('ndtm_my_numbers_v1')
   saveFlowNumbers({ livingExpenses: 3200 })
-  saveEtfNumbers({ portfolioValue: 25000, monthlyContribution: 800 })
+  saveRetireNumbers({ salary: 7000 })
   clearFlowNumbers()
   const data = loadMyNumbers()
   assert.equal(data.flow, null)
-  assert.notEqual(data.etf, null)
+  assert.notEqual(data.retire, null)
 })
 
 test('loadMyNumbers ignores an unknown version', () => {
@@ -467,7 +450,7 @@ test('an old flat (pre-profiles) payload migrates into a single "My Numbers" pro
   const data = loadMyNumbers()
   assert.equal(data.house.outstandingBalance, 400000)
   assert.equal(data.insure.monthlyPremium, 300)
-  assert.equal(data.version, 7)
+  assert.equal(data.version, 8)
 })
 
 test('createProfile adds a new empty profile and makes it active', () => {
@@ -651,11 +634,11 @@ const { MODULE_SCHEMA, saveModule, clearModule, loadSlot, writeSlot } = await im
 test('v7: empty store has an insureHistory slot', () => {
   window.localStorage = makeStorage()
   const data = loadMyNumbers()
-  assert.equal(data.version, 7)
+  assert.equal(data.version, 8)
   assert.equal(data.insureHistory, null)
 })
 
-test('v7: a v6 store migrates up and is re-persisted at v7', () => {
+test('v7: a v6 store migrates up and is re-persisted at the current version', () => {
   window.localStorage = makeStorage()
   window.localStorage.setItem('ndtm_my_numbers_v1', JSON.stringify({
     schemaVersion: 1, activeProfileId: 'a',
@@ -663,7 +646,7 @@ test('v7: a v6 store migrates up and is re-persisted at v7', () => {
   }))
   assert.equal(loadMyNumbers().tax.annualTax, 900)
   const raw = JSON.parse((window.localStorage.getItem('ndtm_my_numbers_v1') as any))
-  assert.equal(raw.profiles[0].data.version, 7)
+  assert.equal(raw.profiles[0].data.version, 8)
 })
 
 test('v7: legacy per-profile score history keys move into insureHistory and are removed', () => {
@@ -725,15 +708,14 @@ test('saveModule coerces every schema field, matching the old hand-written saver
   assert.equal(loadMyNumbers().house.propertyType, 'private')
 })
 
-test('saveModule keeps saved inputs and the etf keep-coercer keeps the other half', () => {
+test('saveModule keeps a slot\'s saved inputs when its numbers are saved', () => {
   window.localStorage = makeStorage()
-  saveToolInputs('etf', { risk: 'high' })
-  saveModule('etf', { portfolioValue: 10000 })
-  saveModule('etf', { monthlyContribution: 500 })
-  const e = loadMyNumbers().etf
-  assert.equal(e.portfolioValue, 10000)
-  assert.equal(e.monthlyContribution, 500)
-  assert.deepEqual(e.inputs, { risk: 'high' })
+  saveToolInputs('retire', { currentAge: '40' })
+  saveModule('retire', { salary: 9000, oaBalance: 50000 })
+  const r = loadMyNumbers().retire
+  assert.equal(r.salary, 9000)
+  assert.equal(r.oaBalance, 50000)
+  assert.deepEqual(r.inputs, { currentAge: '40' })
 })
 
 test('saveModule / clearModule reject unknown slots; clearModule empties a slot', () => {
@@ -746,5 +728,59 @@ test('saveModule / clearModule reject unknown slots; clearModule empties a slot'
 })
 
 test('MODULE_SCHEMA covers every synced tool slot', () => {
-  assert.deepEqual(Object.keys(MODULE_SCHEMA).sort(), ['drive', 'etf', 'flow', 'house', 'insure', 'retire', 'tax'])
+  assert.deepEqual(Object.keys(MODULE_SCHEMA).sort(), ['drive', 'flow', 'house', 'insure', 'retire', 'tax'])
+})
+
+// ─── v8: the WhatETF slot is dropped (tool retired Dec 2026) ──────────────
+
+test('v8: a v7 profile loses the retired etf slot and keeps everything else', () => {
+  window.localStorage = makeStorage()
+  window.localStorage.setItem('ndtm_my_numbers_v1', JSON.stringify({
+    schemaVersion: 1, activeProfileId: 'a',
+    profiles: [{ id: 'a', name: 'Me', createdAt: 1, updatedAt: 1, data: {
+      version: 7,
+      retire: { salary: 8000, investmentBalance: 20000, source: 'auto', savedAt: 5 },
+      etf: { portfolioValue: 50000, monthlyContribution: 1000, inputs: { risk: 'Growth' }, source: 'auto', savedAt: 6 },
+      insureHistory: [{ score: 61, date: '2026-10-01' }],
+    } }],
+  }))
+  const data = loadMyNumbers()
+  assert.equal(data.version, 8)
+  assert.equal('etf' in data, false, 'the etf slot is gone')
+  assert.equal(data.retire.salary, 8000)
+  // dropped, not folded in: RetireWell rewrites this field, so a folded-in
+  // amount would only look like it had been kept
+  assert.equal(data.retire.investmentBalance, 20000)
+  assert.deepEqual(data.insureHistory, [{ score: 61, date: '2026-10-01' }])
+})
+
+test('v8: the migration is persisted, so the old figures leave storage too', () => {
+  window.localStorage = makeStorage()
+  window.localStorage.setItem('ndtm_my_numbers_v1', JSON.stringify({
+    schemaVersion: 1, activeProfileId: 'a',
+    profiles: [{ id: 'a', name: 'Me', createdAt: 1, updatedAt: 1, data: { version: 7, etf: { portfolioValue: 50000, savedAt: 6 } } }],
+  }))
+  loadMyNumbers()
+  // Any later write re-persists the migrated store.
+  saveModule('tax', { annualTax: 1 })
+  const raw = JSON.parse((window.localStorage.getItem('ndtm_my_numbers_v1') as any))
+  assert.equal(raw.profiles[0].data.version, 8)
+  assert.equal('etf' in raw.profiles[0].data, false)
+  assert.ok(!JSON.stringify(raw).includes('50000'), 'the old portfolio value is no longer stored')
+})
+
+test('v8: importing a backup made before the removal migrates it and drops the etf slot', () => {
+  window.localStorage = makeStorage()
+  const backup = JSON.stringify({
+    schemaVersion: 1, activeProfileId: 'x',
+    profiles: [{ id: 'x', name: 'Old backup', createdAt: 1, updatedAt: 1, data: {
+      version: 7, tax: { annualTax: 4100, savedAt: 3 }, etf: { portfolioValue: 70000, savedAt: 4 },
+    } }],
+  })
+  const res = importProfiles(backup)
+  assert.equal(res.ok, true, (res as any).error)
+  const data = loadMyNumbers()
+  assert.equal(data.version, 8)
+  assert.equal(data.tax.annualTax, 4100)
+  assert.equal('etf' in data, false)
 })

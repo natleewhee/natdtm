@@ -32,12 +32,12 @@
 .coo-row          { cursor:pointer; transition:background 0.15s; border-radius:8px; }
 .coo-row:hover    { background:rgba(255,255,255,0.04) !important; }
 .top5-btn         { transition:all 0.15s; }
-.top5-btn:hover   { border-color:rgba(234,179,8,0.4) !important; background:rgba(51,43,14,0.53) !important; }
-.top5-btn.sel     { border-color:#e0763f !important; background:#2e1f16 !important; }
+.top5-btn:hover   { border-color:var(--color-accent) !important; background:var(--color-accent-bg) !important; }
+.top5-btn.sel     { border-color:var(--color-accent) !important; background:var(--color-accent-bg) !important; }
 .search-row       { transition:background 0.12s; }
 .search-row:hover { background:rgba(255,255,255,0.04) !important; }
-.search-row.hi    { background:#2e1f16 !important; }
-.ndtm-link { color:#e0763f; text-decoration:none; transition:opacity 0.15s; }
+.search-row.hi    { background:var(--color-accent-bg) !important; }
+.ndtm-link { color:var(--color-accent); text-decoration:none; transition:opacity 0.15s; }
 .ndtm-link:hover { opacity:0.75; }
 
 @media (max-width: 640px) {

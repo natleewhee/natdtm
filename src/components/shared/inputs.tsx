@@ -243,7 +243,7 @@ export function Segmented({ options, value, onChange, labelledBy, ariaLabel }: {
           key={opt.value} type="button" onClick={() => onChange(opt.value)}
           aria-pressed={value === opt.value}
           style={{
-            padding: '7px 16px', minHeight: 38, fontSize: C.xs, fontWeight: 700, letterSpacing: '0.06em',
+            padding: '7px 16px', minHeight: 'max(38px, var(--tap-min))', fontSize: C.xs, fontWeight: 700, letterSpacing: '0.06em',
             textTransform: 'uppercase', cursor: 'pointer', borderRadius: 6, border: 'none',
             fontFamily: C.fontBody, background: value === opt.value ? C.ndtm : 'transparent',
             color: value === opt.value ? '#fff' : C.muted, transition: 'all 0.2s',
@@ -262,7 +262,7 @@ export function Toggle({ active, onClick, children }: { active?: any; onClick?: 
     <button
       type="button" onClick={onClick} aria-pressed={active}
       style={{
-        display: 'inline-flex', alignItems: 'center', gap: 8, padding: '9px 14px',
+        display: 'inline-flex', alignItems: 'center', gap: 8, padding: '9px 14px', minHeight: 'var(--tap-min)',
         background: active ? C.accentBg : C.bg, border: `1.5px solid ${active ? C.accent : C.border}`,
         borderRadius: 100, cursor: 'pointer', fontSize: C.xs, fontWeight: 700,
         color: active ? C.accent : C.muted, fontFamily: C.fontBody,

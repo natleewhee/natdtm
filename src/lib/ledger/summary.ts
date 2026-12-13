@@ -46,7 +46,7 @@ export function filledModules(myNumbers: Record<string,any>) {
   const d = myNumbers || {}
   const has = (slot: string) => !!d[slot] && Number.isFinite(d[slot].savedAt)
   return {
-    insure: has('insure'), drive: has('drive'), etf: has('etf'), house: has('house'),
+    insure: has('insure'), drive: has('drive'), house: has('house'),
     retire: has('retire'), tax: has('tax'), flow: has('flow'),
   }
 }
@@ -94,7 +94,7 @@ export function summarise(myNumbers: Record<string, any>, now: number = Date.now
   }
 
   // Net worth — anything with a balance contributes.
-  const worthSources = ['house', 'drive', 'retire', 'etf'].filter((k) => filled[k])
+  const worthSources = ['house', 'drive', 'retire'].filter((k) => filled[k])
   if (worthSources.length) {
     const nw = calcNetWorth(state)
     const parts = [

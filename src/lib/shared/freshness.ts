@@ -1,8 +1,8 @@
 // src/lib/shared/freshness.ts
 // One staleness check for every hand-maintained dataset in the suite.
 // Several tools carry an AS_OF constant for data that has to be updated
-// by hand — COE premiums, ETF returns, broker fees — but only DriveReady
-// ever checked whether that date had gone stale. A silently outdated
+// by hand — COE premiums, statutory rates — but only DriveReady ever
+// checked whether that date had gone stale. A silently outdated
 // number is worse than one labelled as outdated, so this generalizes
 // DriveReady's isCoeFallbackStale into something every tool can use.
 
@@ -11,8 +11,6 @@
 // figure moves, not official guidance.
 export const FRESHNESS_WINDOWS = {
   coe: 45,        // LTA bids twice a month — 45 days means a bid was missed
-  marketData: 365, // annual return series: stale once a full year has passed
-  fees: 550,      // broker commissions and fund TERs change slowly
   statutory: 1100, // tax rates, stamp duty, CPF rates: revised in Budgets, not often
 }
 
@@ -40,11 +38,11 @@ export function daysSince(asOf: any, now: Date = new Date()): number | null {
  * 'mid-2025' (resolved via {@link normalizeAsOf}). `stale` is null when
  * the date can't be parsed, so callers can tell "unknown" apart from "fine".
  * @param {*} asOf - The AS_OF date or label to check.
- * @param {number} [windowDays=FRESHNESS_WINDOWS.marketData] - Days before the data is considered stale.
+ * @param {number} windowDays - Days before the data is considered stale (see FRESHNESS_WINDOWS).
  * @param {Date} [now=new Date()] - The current date.
  * @returns {{days: (number|null), months: (number|null), stale: (boolean|null)}} The freshness result.
  */
-export function checkFreshness(asOf: any, windowDays: number = FRESHNESS_WINDOWS.marketData, now: Date = new Date()): {days: (number|null), months: (number|null), stale: (boolean|null)} {
+export function checkFreshness(asOf: any, windowDays: number, now: Date = new Date()): {days: (number|null), months: (number|null), stale: (boolean|null)} {
   const iso = normalizeAsOf(asOf)
   const days = daysSince(iso, now)
   if (days == null) return { days: null, months: null, stale: null }

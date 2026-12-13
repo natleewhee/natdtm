@@ -1,0 +1,117 @@
+// Scripted flows that take each calculator to its RESULTS screen, for the
+// accessibility sweep in a11y.spec.js. A page scanned in its empty input state
+// says nothing about the answer screen, which has its own cards, colours and
+// charts, so each flow ends by waiting for something that exists only on the
+// results screen. If a flow can't reach it, that fails loudly instead of the
+// sweep quietly auditing the wrong page.
+//
+// The inputs are the ones real-numbers.spec.js already checks against the
+// engine (e2e/fixtures/expectations.json), so these screens show real figures
+// rather than empty or error states.
+
+import { expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+const fx = JSON.parse(readFileSync(new URL('./fixtures/expectations.json', import.meta.url), 'utf8'))
+
+async function fillAll(page, inputs) {
+  for (const [label, value] of Object.entries(inputs)) {
+    await page.getByLabel(label, { exact: true }).fill(value)
+  }
+}
+
+/**
+ * @typedef {{ name: string, route: string, clock?: string, reach: (page: import('@playwright/test').Page) => Promise<void> }} ResultScreen
+ * `route` is only a label for failure messages; `reach` does the navigation.
+ */
+
+/** @type {ResultScreen[]} */
+export const RESULT_SCREENS = [
+  {
+    name: 'HouseMuch results',
+    route: '/house',
+    clock: fx.clock,
+    async reach(page) {
+      await page.goto('/house')
+      await fillAll(page, fx.house.inputs)
+      await page.getByRole('button', { name: 'Calculate my true profit/loss' }).click()
+      await expect(page.getByText(fx.house.expected.hero, { exact: true }).first()).toBeVisible()
+    },
+  },
+  {
+    name: 'RetireWell results',
+    route: '/retire',
+    clock: fx.clock,
+    async reach(page) {
+      await page.goto('/retire')
+      await fillAll(page, fx.retire.inputs)
+      await page.getByRole('button', { name: 'Check my retirement readiness' }).click()
+      await expect(page.getByText(fx.retire.expected.hero, { exact: true }).first()).toBeVisible()
+    },
+  },
+  {
+    name: 'DriveReady results',
+    route: '/drive',
+    clock: fx.clock,
+    async reach(page) {
+      const d = fx.drive
+      // Live data can't move the page: COE and the car catalogue are stubbed.
+      await page.route('**/drive/api/coe', (route) => route.fulfill({
+        json: { status: 'live', catA: { premium: d.coe.catA }, catB: { premium: d.coe.catB }, month: '2026-11', biddingNo: 2 },
+      }))
+      await page.route('**/drive/api/car-catalog', (route) => route.fulfill({
+        json: { cars: [d.car], updatedAt: '2026-11-30' },
+      }))
+      await page.goto(`/drive?carA=${d.car.id}&tenure=${d.tenure}`)
+      await fillAll(page, d.inputs)
+      await page.getByRole('button', { name: /Check if I can afford/ }).click()
+      await expect(page.getByText(d.expected.verdict, { exact: true }).first()).toBeVisible()
+      // The stat boxes count up to their value; audit them at rest.
+      await expect(page.getByText('Monthly instalment', { exact: true }).first().locator('..')).toContainText(d.expected['Monthly instalment'], { timeout: 10_000 })
+    },
+  },
+  {
+    name: 'Renew or Replace results',
+    route: '/drive/renew-or-replace',
+    async reach(page) {
+      await page.goto('/drive/renew-or-replace')
+      await page.getByRole('button', { name: /Compare options/ }).click()
+      await expect(page.getByText('Our assessment').first()).toBeVisible()
+    },
+  },
+  {
+    name: 'MyLedger scenario comparison',
+    route: '/ledger',
+    async reach(page) {
+      await page.goto('/ledger')
+      await page.locator('#a-age').fill('40')
+      await page.locator('#a-retire').fill('65')
+      await page.locator('#a-life').fill('90')
+      await page.locator('#a-salary').fill('8000')
+      await page.locator('#pos-cash').fill('200000')
+      await page.locator('#pos-inv').fill('300000')
+      await page.locator('#a-ref').fill('4000')
+      await page.locator('#pos-pv').fill('1000000')
+      await page.locator('#pos-mb').fill('300000')
+      await page.getByRole('button', { name: '+ Add a what-if path' }).click()
+      await page.getByRole('button', { name: '+ Add a move' }).click()
+      await page.getByRole('button', { name: 'Move cash' }).click()
+      await page.locator('input[id$="-amt"]').last().fill('120000')
+      await page.getByRole('button', { name: '+ Add a move' }).click()
+      await page.getByRole('button', { name: 'Buy / change a car' }).click()
+      await expect(page.getByText('Side by side')).toBeVisible()
+      await expect(page.getByText('Sustainable monthly withdrawal')).toBeVisible()
+    },
+  },
+  {
+    name: 'TaxWise results',
+    route: '/tax',
+    async reach(page) {
+      await page.goto('/tax')
+      await page.getByLabel('Age', { exact: true }).fill('35')
+      await page.getByLabel('Monthly salary', { exact: true }).fill('8500')
+      await page.getByRole('button', { name: 'Work out my tax' }).click()
+      await expect(page.getByText('Tax payable').first()).toBeVisible()
+    },
+  },
+]

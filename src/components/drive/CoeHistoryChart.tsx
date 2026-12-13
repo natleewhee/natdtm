@@ -60,7 +60,7 @@ export function CoeHistoryChart() {
           </div>
           <div style={{background:C.bg,borderRadius:C.r,padding:'10px 12px',border:`1px solid ${C.border}`}}>
             <div style={{fontSize:C.xs,color:C.muted,marginBottom:4}}>Cat B · {monthLabel(e.month)}</div>
-            <div style={{fontSize:C.base,fontFamily:C.fontMono,fontWeight:700,color:C.blue}}>{SGD(e.catB.premium)}</div>
+            <div style={{fontSize:C.base,fontFamily:C.fontMono,fontWeight:700,color:C.blueText}}>{SGD(e.catB.premium)}</div>
           </div>
         </div>
       </>
@@ -90,7 +90,7 @@ export function CoeHistoryChart() {
         </div>
         <div style={{background:C.bg,borderRadius:C.r,padding:'10px 12px',border:`1px solid ${C.border}`}}>
           <div style={{fontSize:C.xs,color:C.muted,marginBottom:4}}>Latest Cat B · {monthLabel(latest.month)}</div>
-          <div style={{fontSize:C.base,fontFamily:C.fontMono,fontWeight:700,color:C.blue}}>{SGD(latest.catB.premium)}</div>
+          <div style={{fontSize:C.base,fontFamily:C.fontMono,fontWeight:700,color:C.blueText}}>{SGD(latest.catB.premium)}</div>
         </div>
       </div>
       <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{overflow:'visible',display:'block'}} role="img" aria-label={coeLabel}>

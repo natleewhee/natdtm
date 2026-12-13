@@ -54,7 +54,7 @@ function EntryRow({ entry, onLoad, onDelete, onRename }: { entry?: any; onLoad?:
             <span style={{color:C.faint}}>·</span>
             <span style={{fontFamily:C.fontMono,color:C.primary,fontWeight:700}}>{SGD(c.monthly)}/mo</span>
             <span style={{color:verdictColor(c.verdict),fontWeight:700,fontSize: '12px'}}>{c.verdict}</span>
-            {c.tdsrExceeded && <span style={{color:C.red,fontWeight:700,fontSize: '12px'}} title="Exceeds the bank's 55% TDSR limit">⚠ TDSR</span>}
+            {c.tdsrExceeded && <span style={{color:C.redText,fontWeight:700,fontSize: '12px'}} title="Exceeds the bank's 55% TDSR limit">⚠ TDSR</span>}
           </div>
         ))}
         {cars.length === 0 && <span style={{fontSize:C.xs,color:C.faint}}>No result saved for this scenario</span>}
@@ -65,7 +65,7 @@ function EntryRow({ entry, onLoad, onDelete, onRename }: { entry?: any; onLoad?:
           Load
         </button>
         <button type="button" onClick={() => onDelete(entry.id)} aria-label={`Delete scenario "${entry.name}"`}
-          style={{fontSize:C.xs,fontWeight:700,color:C.red,background:'none',border:`1px solid ${C.red}44`,borderRadius:6,padding:'6px 12px',cursor:'pointer'}}>
+          style={{fontSize:C.xs,fontWeight:700,color:C.redText,background:'none',border:`1px solid ${C.red}44`,borderRadius:6,padding:'6px 12px',cursor:'pointer'}}>
           Delete
         </button>
       </div>

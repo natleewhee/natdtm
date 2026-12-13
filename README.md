@@ -1,6 +1,6 @@
 # ndtm — nat does the math
 
-One Next.js 16 app hosting seven free Singapore financial-decision
+One Next.js 16 app hosting six free Singapore financial-decision
 calculators under a single shell, domain, and dark design system, with a
 home dashboard that pulls them into one picture of your money. Every
 number is traceable to a "the math" page that shows exactly how it was
@@ -11,13 +11,12 @@ Deployed at **https://natdtm.vercel.app**. Full architecture notes in
 [`docs/architecture.md`](docs/architecture.md); statutory-constant sources
 in [`docs/statutory-sources.md`](docs/statutory-sources.md).
 
-## The seven tools
+## The six tools
 
 | Tool | Route | What it answers |
 |---|---|---|
 | **InsureCheck** | `/insure` | A 3-minute Insurance Score — critical illness, life/TPD, and hospitalisation gaps in real dollars against Singapore planning benchmarks. |
 | **DriveReady** | `/drive` | True monthly cost of a car — instalment, PARF/COE depreciation, TDSR — before you commit. The only vertical with live data (`/drive/api/*`). |
-| **WhatETF** | `/etf` | An illustrative ETF portfolio for Singapore investors — UCITS-aware, tax-efficient, DCA-ready — generated in the browser. |
 | **HouseMuch** | `/house` | What a property actually made you: profit/loss after CPF accrued-interest refund, mortgage interest, and stamp duties (BSD/ABSD/SSD). |
 | **RetireWell** | `/retire` | Whether you will have enough: CPF contributions and interest projected properly, investments stress-tested against a safe withdrawal rate. |
 | **TaxWise** | `/tax` | What you owe IRAS, your marginal vs effective rate, and what each relief (SRS, CPF top-up) is worth in dollars saved. |
@@ -51,7 +50,7 @@ src/app/
   <tool>/                          one directory per vertical: page.js,
                                     layout.js (route metadata), the-math/,
                                     plus any sub-routes (e.g. drive/api/,
-                                    drive/renew-or-replace/, etf/rebalance/)
+                                    drive/renew-or-replace/)
   <tool>/<tool>.css               per-vertical animations/utility classes
                                     that have no shared-token equivalent
 
@@ -95,7 +94,8 @@ Originally three separate apps (`sginsurecheck`, `sgdriveready`,
 `sgwhatetf`) under a "Coah" brand, later merged and rebranded to a
 personal "ndtm" identity with a permanent dark "Digital Workbench" theme,
 then extended to eight tools, later consolidated to seven when FlowState
-was absorbed into MyLedger as its Capacity module. Identifiers and strings have been renamed
+was absorbed into MyLedger as its Capacity module, and to six when WhatETF
+was retired (Dec 2026; its old URLs answer 410). Identifiers and strings have been renamed
 off the old brand; the one remaining trace is the `--l-*` CSS
 custom-property prefix (kept deliberately — a repo-wide rename of every
 token was judged higher risk than value). See `docs/architecture.md` for
@@ -116,7 +116,7 @@ string-concatenating a hex suffix, `${C.accent}44`, which needs real hex).
 - **Type** — Space Grotesk (display), Inter (body), JetBrains Mono
   (all numeric data), self-hosted, no font CDN
 
-Shared components carry one visual language across all seven tools:
+Shared components carry one visual language across all six tools:
 `Button` (press feedback), `VerdictBadge` (mono uppercase stamp),
 `ExploreSection` (terminal-style "show the math" collapsible),
 `ResultHero` (verdict + big mono number + plain sentence), `MathTOC`,

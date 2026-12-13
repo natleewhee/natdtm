@@ -166,7 +166,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .ndtm-button:disabled { cursor: not-allowed; }
 .ndtm-button--full { width: 100%; }
 .ndtm-button--accent { background: var(--color-accent); color: var(--color-primary-text); box-shadow: 0 4px 16px rgba(224,118,63,0.18); }
-.ndtm-button--dark { background: var(--color-ndtm); color: var(--color-primary); border: 1.5px solid var(--color-border); box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
+.ndtm-button--dark { background: var(--color-ndtm); color: var(--color-on-ndtm); border: 1.5px solid var(--color-border); box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
 .ndtm-button--dark:disabled { background: var(--color-bg); color: var(--color-faint); box-shadow: none; border: 1.5px solid var(--color-border); }
 .ndtm-button--outline { background: transparent; border: 2px solid var(--color-primary); color: var(--color-primary); box-shadow: none; }
 
@@ -224,7 +224,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
 }
 .shell-footer-links { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.shell-footer-links a { text-decoration: none; color: var(--color-muted); }
+.shell-footer-links a {
+  display: inline-flex; align-items: center; min-height: var(--tap-min);
+  text-decoration: none; color: var(--color-muted);
+}
 .shell-footer-links a:hover { color: var(--color-accent); }
 .shell-footer-disclaimer { margin: 0; font-size: 12px; line-height: 1.6; color: var(--color-muted); }
 /* Visually hidden, still read by screen readers and search engines. */
@@ -237,6 +240,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 @media (max-width: 640px) {
   .shell-footer-col-divided { padding-left: 0; border-left: none; }
+  /* 44px rows in one column would add ~120px; two columns cost nothing. */
+  .shell-footer-links { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 }
 
 /* Keeps the footer off mid-screen on short pages (was the .v-insure /
@@ -429,6 +434,8 @@ main { min-height: 60vh; }
   --color-ndtm: #0d0a08;
   --color-ndtm-mid: #0d0a08;
   --color-ndtm-light: #241a12;
+  /* Text on those always-dark panels: light in both themes, unlike --color-primary. */
+  --color-on-ndtm: #f7f1ea;
 
   --color-primary: var(--color-text);
   --font-ndtm: var(--font-display);
@@ -501,7 +508,7 @@ main { min-height: 60vh; }
   .shell-header-subnav > * { flex-shrink: 0; }
   .shell-header-subnav .shell-header-link {
     font-size: 13px; padding: 6px 12px; border-radius: 999px;
-    border: 1px solid var(--color-border); min-height: 32px; display: inline-flex; align-items: center;
+    border: 1px solid var(--color-border); min-height: max(32px, var(--tap-min)); display: inline-flex; align-items: center;
   }
 }
 
@@ -511,6 +518,26 @@ main { min-height: 60vh; }
    pinned to the bottom on a phone (a sticky call-to-action) must sit above
    this, or the tab bar hides it. 0 wherever the tab bar isn't shown. */
 :root { --tabbar-offset: 0px; }
+/* Smallest a touch target may be: 44px on phones and touch screens, nothing
+   extra where a mouse is the norm, so desktop keeps its denser layout.
+   Components use `min-height: var(--tap-min)` (or max(Npx, var(--tap-min))
+   when they already have a larger floor). The browser sweep in
+   e2e/a11y.spec.js fails any control under 44px on a phone, except links
+   inside running text (WCAG 2.5.8 exempts those). */
+:root { --tap-min: 0px; }
+@media (max-width: 640px), (pointer: coarse) {
+  :root { --tap-min: 44px; }
+  /* Page-local buttons and fields are mostly inline-styled and compact, and a
+     new one would otherwise be missed, so the floor is set for all of them.
+     Inline `minHeight` still wins where a control has a larger one. The
+     width floor is 36px because a seven-button stepper must fit a 320px
+     screen; nothing may be narrower. A button inside running text is a text
+     link in all but name and stays inline (WCAG 2.5.8). */
+  button:not(p button), [role="button"]:not(p [role="button"]) { min-height: var(--tap-min); min-width: 36px; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]), select, textarea { min-height: var(--tap-min); }
+  /* A disclosure row is a target too; padding keeps the native marker. */
+  details > summary { padding-block: 14px; }
+}
 @media (max-width: 640px) {
   :root { --tabbar-offset: calc(64px + env(safe-area-inset-bottom)); }
   body { padding-bottom: var(--tabbar-offset); }
@@ -609,7 +636,7 @@ main { min-height: 60vh; }
 .dash-profile { color: var(--color-muted); font-weight: 500; }
 .dash-actions { display: flex; align-items: center; gap: 14px; }
 .dash-privacy {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: max(36px, var(--tap-min)); padding: 0 12px;
   border-radius: 999px; border: 1.5px solid var(--color-border); background: none;
   color: var(--color-muted); font-size: 13px; font-weight: 600; cursor: pointer;
 }
@@ -621,7 +648,7 @@ main { min-height: 60vh; }
   padding: 3px 8px; border-radius: 999px; background: var(--color-accent-bg);
 }
 .dash--private .dash-tile-value { letter-spacing: .04em; }
-.dash-update { font-size: 13px; font-weight: 600; color: var(--color-accent); text-decoration: none; }
+.dash-update { display: inline-flex; align-items: center; min-height: var(--tap-min); font-size: 13px; font-weight: 600; color: var(--color-accent); text-decoration: none; }
 .dash-update:hover { text-decoration: underline; }
 .dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .dash-tile {
@@ -650,7 +677,7 @@ main { min-height: 60vh; }
 }
 .dash-insight-title { font-weight: 600; font-size: 14.5px; margin-bottom: 4px; }
 .dash-insight-fact { font-size: 13px; color: var(--color-muted); line-height: 1.5; margin-bottom: 6px; }
-.dash-insight-link { font-size: 12.5px; font-weight: 600; color: var(--color-accent); text-decoration: none; }
+.dash-insight-link { display: inline-flex; align-items: center; min-height: var(--tap-min); font-size: 12.5px; font-weight: 600; color: var(--color-accent); text-decoration: none; }
 .dash-backup { margin-top: 12px; font-size: 13px; color: var(--color-muted); }
 .dash-backup a { color: var(--color-accent); font-weight: 600; text-decoration: none; }
 .dash-note { margin-top: 12px; font-size: 11.5px; color: var(--color-muted); }
@@ -767,7 +794,7 @@ main { min-height: 60vh; }
 }
 .me-btn--ghost { background: none; border: 1.5px solid var(--color-border); color: var(--color-primary); }
 .me-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
-.me-link { font-size: 13.5px; font-weight: 600; color: var(--color-accent); text-decoration: none; }
+.me-link { display: inline-flex; align-items: center; min-height: var(--tap-min); font-size: 13.5px; font-weight: 600; color: var(--color-accent); text-decoration: none; }
 .me-msg { padding: 10px 14px; border-radius: 12px; font-size: 13.5px; margin-bottom: 14px; }
 .me-msg--ok { background: var(--color-green-bg, var(--color-accent-bg)); color: var(--color-green-text, var(--color-primary)); }
 .me-msg--error { background: var(--color-red-bg); color: var(--color-red-text); }

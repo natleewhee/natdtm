@@ -7,13 +7,12 @@ const NOW = Date.UTC(2026, 10, 25)
 const DAY = 86_400_000
 
 const FIXTURE = {
-  version: 7,
+  version: 8,
   house: { outstandingBalance: 400_000, monthlyInstalment: 2_000, propertyValue: 1_200_000, propertyType: 'private', savedAt: NOW - 10 * DAY },
   drive: { monthlyInstalment: 1_200, salary: 9_000, loanOutstanding: 60_000, carValue: 90_000, savedAt: NOW - 3 * DAY },
   retire: { salary: 10_000, oaBalance: 120_000, saBalance: 80_000, maBalance: 50_000, investmentBalance: 30_000, monthlyContribution: 800, savedAt: NOW - 200 * DAY },
   insure: { monthlyPremium: 350, score: 72, savedAt: NOW - DAY },
   tax: { monthlyTakeHome: 7_600, annualTax: 6_200, marginalRate: 0.115, age: 34, savedAt: NOW },
-  etf: { portfolioValue: 45_000, monthlyContribution: 1_000, savedAt: NOW - 30 * DAY },
   flow: null, ledger: null, insureHistory: null,
 }
 
@@ -41,8 +40,8 @@ test('tiles agree with MyLedger\'s engine for the same profile', () => {
 
 test('known values for the fixture', () => {
   const s = byId(summarise(FIXTURE, NOW))
-  // 800k property equity + 30k car equity + 250k CPF + 75k invested
-  assert.equal(s.netWorth.value, 1_155_000)
+  // 800k property equity + 30k car equity + 250k CPF + 30k invested
+  assert.equal(s.netWorth.value, 1_110_000)
   // 7,600 take-home − 2,000 − 1,200 − 350 = 4,050
   assert.equal(s.capacity.value, 4_050)
   // (2,000 + 1,200) / 10,000 salary
@@ -70,7 +69,7 @@ test('no TDSR tile without a loan; no capacity tile without an income', () => {
   const noLoans = byId(summarise({ version: 7, retire: { ...FIXTURE.retire } }, NOW))
   assert.equal(noLoans.tdsr, undefined)
   assert.ok(noLoans.capacity)
-  const noIncome = byId(summarise({ version: 7, etf: { portfolioValue: 1000, savedAt: NOW } }, NOW))
+  const noIncome = byId(summarise({ version: 8, retire: { investmentBalance: 1000, savedAt: NOW } }, NOW))
   assert.equal(noIncome.capacity, undefined)
   assert.equal(noIncome.netWorth.value, 1000)
 })

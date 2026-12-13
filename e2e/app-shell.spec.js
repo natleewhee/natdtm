@@ -8,10 +8,12 @@ test('/sw.js is served site-wide and lists every tool page from the registry', a
   expect(res.status()).toBe(200)
   expect(res.headers()['content-type']).toContain('javascript')
   const body = await res.text()
-  for (const route of ['/', '/insure', '/drive', '/etf', '/house', '/retire', '/tax', '/ledger', '/tax/the-math']) {
+  for (const route of ['/', '/insure', '/drive', '/house', '/retire', '/tax', '/ledger', '/tax/the-math']) {
     expect(body).toContain(`"${route}"`)
   }
-  expect(body).toContain("CACHE_NAME = 'ndtm-v2'")
+  // v3 (Dec 2026) drops the caches that still held the retired /etf pages.
+  expect(body).toContain("CACHE_NAME = 'ndtm-v3'")
+  expect(body).not.toContain('"/etf"')
 })
 
 test('the root manifest makes the whole site installable', async ({ page, request }) => {

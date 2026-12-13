@@ -212,6 +212,7 @@ const s: Record<string, any> = {
   },
   toggleBtn: (active: any) => ({
     flex: 1,
+    minHeight: 'var(--tap-min)',
     padding: '8px',
     borderRadius: '8px',
     border: 'none',

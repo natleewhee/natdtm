@@ -1,5 +1,5 @@
 // Site-wide web app manifest (super-app plan U7): the whole of natdtm
-// installs as one app, not just WhatETF. Next serves this at
+// installs as one app. Next serves this at
 // /manifest.webmanifest and links it from every page.
 import { TOOLS } from '@/lib/shared/tools'
 

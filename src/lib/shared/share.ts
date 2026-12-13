@@ -9,8 +9,8 @@
 // the tool in a view-only mode that does not save to the visitor's
 // profile until they choose to keep the numbers.
 //
-// DriveReady and WhatETF already encode their state in the URL their own
-// way; this module covers the tools that did not.
+// DriveReady already encodes its state in the URL its own way; this module
+// covers the tools that did not.
 
 import { getTool } from './tools.ts'
 import { NSMAN_RELIEF, MIN_SUPPORTED_INCOME_YEAR } from '../tax/calc.ts'

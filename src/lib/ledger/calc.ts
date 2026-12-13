@@ -55,12 +55,12 @@ export const TAKE_HOME_RATE = 0.80
  * last saved, filled to zero/null where a module is empty. Cash savings
  * has no source tool to sync from, so it always starts at zero and is
  * manual-entry only.
- * @param {object} myNumbers - The shared "My Numbers" store, keyed by tool (house, drive, retire, insure, tax, etf, flow).
+ * @param {object} myNumbers - The shared "My Numbers" store, keyed by tool (house, drive, retire, insure, tax, flow).
  * @returns {object} A resolved ledger state: salary, monthlyTakeHome, insurancePremium,
  *   livingExpenses, house, car, cpf, investmentBalance, cashSavings.
  */
 export function buildBaselineState(myNumbers: Record<string, any>): Record<string, any> {
-  const { house, drive, retire, insure, tax, etf, flow } = myNumbers || {}
+  const { house, drive, retire, insure, tax, flow } = myNumbers || {}
   return {
     salary: retire?.salary || drive?.salary || 0,
     // Exact after-tax take-home from TaxWise, when it's been run —
@@ -93,10 +93,8 @@ export function buildBaselineState(myNumbers: Record<string, any>): Record<strin
       sa: retire?.saBalance || 0,
       ma: retire?.maBalance || 0,
     },
-    // RetireWell's CPF-investment-scheme balance plus WhatETF's own
-    // brokerage holdings (if the rebalance tool has been used) — two
-    // different pots of invested money, so they add rather than override.
-    investmentBalance: (retire?.investmentBalance || 0) + (etf?.portfolioValue || 0),
+    // RetireWell's "current portfolio value".
+    investmentBalance: retire?.investmentBalance || 0,
     cashSavings: 0,
   }
 }

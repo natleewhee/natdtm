@@ -915,13 +915,13 @@ This score is never included in finalScore.`}
                 Modern Utilities for the Common Good
               </span>
             </div>
-            <a href="#" style={{
+            {/* Part of the mock share card: text, not a link to nowhere. */}
+            <span style={{
               fontSize: '11px',
               color: 'var(--color-faint)',
-              textDecoration: 'none',
             }}>
               natdtm.vercel.app
-            </a>
+            </span>
           </div>
         </div>
 

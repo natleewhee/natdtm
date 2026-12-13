@@ -10,10 +10,6 @@ const GLYPHS: Record<string, any> = {
     <circle cx="7.5" cy="20" r="1.2" />
     <circle cx="16.5" cy="20" r="1.2" />
   </>,
-  etf: <>
-    <path d="M4 16l5-5 4 4 7-8" />
-    <path d="M15 7h5v5" />
-  </>,
   house: <>
     <path d="M4 11l8-7 8 7" />
     <path d="M6 10v9h12v-9" />

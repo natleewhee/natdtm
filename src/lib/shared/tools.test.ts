@@ -30,21 +30,29 @@ test('registry: every landing and the-math route has a page on disk', () => {
 })
 
 test('toolCountWord follows the registry', () => {
-  assert.equal(TOOL_COUNT, 7)
-  assert.equal(toolCountWord(), 'Seven')
+  assert.equal(TOOL_COUNT, 6)
+  assert.equal(toolCountWord(), 'Six')
   assert.equal(toolCountWord(12), '12')
 })
 
 test('getToolByPath matches a tool route tree and nothing else', () => {
   assert.equal(getToolByPath('/drive')!.id, 'drive')
   assert.equal(getToolByPath('/drive/renew-or-replace/the-math')!.id, 'drive')
-  assert.equal(getToolByPath('/etf/portfolio')!.id, 'etf')
   assert.equal(getToolByPath('/'), null)
   assert.equal(getToolByPath('/lab/world'), null)
   assert.equal(getToolByPath('/drivex'), null)
   assert.equal(getToolByPath(undefined), null)
   assert.equal(getTool('tax')!.name, 'TaxWise')
   assert.equal(getTool('flow'), null)
+})
+
+test('retired tools are gone from the registry, the sitemap and the router', () => {
+  // WhatETF was retired in Dec 2026; /flow before it. Their old URLs answer
+  // 410 (see src/app/etf/route.ts), so nothing should still list or route them.
+  for (const id of ['etf', 'flow']) assert.equal(getTool(id), null, `${id} is still registered`)
+  assert.equal(getToolByPath('/etf'), null)
+  assert.equal(getToolByPath('/etf/portfolio'), null)
+  assert.ok(!sitemapRoutes().some((r) => r.path.startsWith('/etf')), 'the sitemap still lists /etf')
 })
 
 test('sitemapRoutes covers home, every tool page and every extra route, once each', () => {

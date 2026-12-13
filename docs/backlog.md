@@ -164,18 +164,27 @@ Fixed in that PR:
 - Unlabelled sliders, no page heading on `/insure/check`, scrollable tables
   and charts with no keyboard access.
 
+Fixed in the follow-up PR:
+
+- **Tap targets.** Phone controls are now at least 44px tall and 36px wide
+  (`--tap-min` in `globals.css`; inline links in running text are exempt).
+  `e2e/a11y.spec.js` fails on any shortfall.
+- **Results screens.** HouseMuch, RetireWell, DriveReady, Renew or Replace,
+  MyLedger and TaxWise results are driven by scripted flows
+  (`e2e/results-screens.js`) and swept like every other page.
+- WhatETF and the `/lab` avatar experiment were retired (see below).
+
 Still open:
 
-- **Tap targets.** Many chips and in-page nav links are 33-38px tall on a
-  phone: above WCAG 2.2 AA's 24px minimum, under the usual 44px guidance
-  (`The Math` links, section jump links on the-math pages, the ETF compare
-  toggles). Raising them to 44px changes the look of dense rows, so it wants
-  a design decision.
-- **Results screens.** The sweep drives every page's default state, the
-  populated dashboard, and a finished InsureCheck. TaxWise's results were
-  also checked by hand. The results of HouseMuch, DriveReady (needs a car
-  chosen first) and MyLedger need scripted flows to be covered the same way.
 - **Vercel dashboard.** The code fix stops new deployments from being heavy;
   the storage already used drops only when old deployments are deleted
   there (or a retention policy expires them).
-- `/lab/*` (noindex, unlinked) logs a `THREE.Clock` deprecation warning.
+
+## WhatETF and avatar retired (2026-12-13)
+
+WhatETF (`/etf/*`) and the `/lab` avatar and world pages were removed, along
+with the `three` dependency. Old `/etf/*` URLs answer `410 Gone` with a short
+message page. Profile schema is now v8: saved WhatETF figures are dropped on
+upgrade (not folded into RetireWell, which rewrites its own balance), so
+MyLedger net worth no longer includes them. The service-worker cache is
+`ndtm-v3` so stale cached `/etf` pages are cleared.

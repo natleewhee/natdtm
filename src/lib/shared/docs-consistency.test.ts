@@ -15,8 +15,8 @@ import { TOOLS } from './tools.ts'
 // grow a second hard-coded list.
 const routes = TOOLS.map((t) => t.route)
 
-test('the registry lists at least seven distinct tool routes', () => {
-  assert.ok(routes.length >= 7, `registry has only ${routes.length} tools`)
+test('the registry lists at least six distinct tool routes', () => {
+  assert.ok(routes.length >= 6, `registry has only ${routes.length} tools`)
   assert.equal(new Set(routes).size, routes.length)
 })
 
