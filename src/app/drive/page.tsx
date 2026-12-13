@@ -545,7 +545,7 @@ export default function DriveReadyPage() {
                 }
                 {/* Always reachable, whether live or not — "is the feed
                     actually working?" should never require reading code. */}
-                <a href="/drive/data-status" style={{fontSize: '12px',color:C.faint,textDecoration:'underline'}}>
+                <a href="/drive/data-status" style={{display:'inline-flex',alignItems:'center',minHeight:'var(--tap-min)',fontSize: '12px',color:C.faint,textDecoration:'underline'}}>
                   {coeLoading ? 'Data status' : coeStatus === 'live' ? '✓ Live · data status' : 'Why? · data status'}
                 </a>
               </div>

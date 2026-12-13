@@ -36,10 +36,13 @@ test('checkFreshness flags COE data older than the bidding window', () => {
   assert.equal(stale.stale, true)
 })
 
-test('checkFreshness flags the ETF mid-2025 dataset as stale today', () => {
-  // This is the real case that prompted the helper: WhatETF's returns,
-  // broker fees and benchmarks are all labelled mid-2025.
-  const r = checkFreshness('mid-2025', FRESHNESS_WINDOWS.marketData, NOW)
+// A year-long window for the generic cases below; no tool needs one today.
+const YEAR = 365
+
+test('checkFreshness flags a mid-2025 label as stale a year on', () => {
+  // The case that prompted the helper: a dataset labelled "mid-2025" that
+  // nobody noticed had stopped being current.
+  const r = checkFreshness('mid-2025', YEAR, NOW)
   assert.equal(r.stale, true)
   assert.ok(r.months! >= 12, `expected 12+ months, got ${r.months}`)
 })
@@ -50,19 +53,19 @@ test('checkFreshness does not flag statutory rates that are merely a year old', 
 })
 
 test('checkFreshness returns null staleness for an unparseable date', () => {
-  const r = checkFreshness('sometime', FRESHNESS_WINDOWS.marketData, NOW)
+  const r = checkFreshness('sometime', YEAR, NOW)
   assert.equal(r.stale, null)
   assert.equal(r.days, null)
 })
 
 test('freshnessLabel reads plainly when fresh and warns when not', () => {
   assert.equal(freshnessLabel('2026-07-01', FRESHNESS_WINDOWS.coe, NOW), 'Data as of 2026-07-01')
-  const warn = freshnessLabel('mid-2025', FRESHNESS_WINDOWS.marketData, NOW)
+  const warn = freshnessLabel('mid-2025', YEAR, NOW)
   assert.match((warn as any), /^⚠/)
   assert.match((warn as any), /months old/)
 })
 
 test('freshnessLabel switches to years for very old data', () => {
-  const warn = freshnessLabel('2023-01-01', FRESHNESS_WINDOWS.marketData, NOW)
+  const warn = freshnessLabel('2023-01-01', YEAR, NOW)
   assert.match((warn as any), /years old/)
 })

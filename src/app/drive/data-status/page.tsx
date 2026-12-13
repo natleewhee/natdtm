@@ -234,7 +234,7 @@ export default function DataStatusPage() {
               onClick={() => { setCoe(null); setCars(null); setTick(t => t + 1) }}
               style={{
                 fontFamily: 'var(--font-mono)', fontSize: 12, letterSpacing: '.06em',
-                textTransform: 'uppercase', padding: '10px 18px', borderRadius: 4,
+                textTransform: 'uppercase', padding: '10px 18px', minHeight: 'var(--tap-min)', borderRadius: 4,
                 border: `1px solid ${C.border}`, background: C.surface, color: C.text, cursor: 'pointer',
               }}
             >

@@ -84,7 +84,6 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
   const [maHealthFrequency, setMaHealthFrequency] = useState('monthly')
 
   // ─── Investing ───────────────────────────────────────────────────────
-  const [investSource, setInvestSource] = useState('manual')
   const [investMonthly, setInvestMonthly] = useState('')
 
   // ─── Tax ─────────────────────────────────────────────────────────────
@@ -146,7 +145,6 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       setInsuranceFrequency(saved.insuranceFrequency || 'monthly')
       setMaHealthPremium(saved.maHealthPremium ?? String(DEFAULT_MA_HEALTH_PREMIUM))
       setMaHealthFrequency(saved.maHealthFrequency || 'monthly')
-      setInvestSource(saved.investSource || 'manual')
       setInvestMonthly(saved.investMonthly || '')
       setTaxSource(saved.taxSource || 'manual')
       setAnnualTax(saved.annualTax || '')
@@ -167,7 +165,7 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
     }
 
     const myNumbers = loadMyNumbers()
-    const { house, drive, retire, insure, tax, etf } = myNumbers
+    const { house, drive, retire, insure, tax } = myNumbers
 
     const knownSalary = retire?.salary || drive?.salary || 0
     if (knownSalary > 0) { setSalary(String(Math.round(knownSalary))); setSalaryPrefilled(true) }
@@ -191,10 +189,6 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       setInsurancePremium(String(Math.round(insure.monthlyPremium)))
       setInsuranceFrequency('monthly') // InsureCheck always syncs a monthly figure
     }
-    if (etf?.monthlyContribution) {
-      setInvestSource('auto')
-      setInvestMonthly(String(Math.round(etf.monthlyContribution)))
-    }
     if (tax?.annualTax != null) {
       setTaxSource('auto')
       setAnnualTax(String(Math.round(tax.annualTax)))
@@ -213,7 +207,7 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       hasHouse, houseSource, outstandingBalance, rate, monthlyInstalment, cpfServicing, hasJointLoan, yourSharePct,
       hasCar, carSource, carInstalment,
       insuranceSource, insurancePremium, insuranceFrequency, maHealthPremium, maHealthFrequency,
-      investSource, investMonthly,
+      investMonthly,
       taxSource, annualTax,
       livingMode, quickAmount, categories, backStart, backEnd, backMonths, showReconcile,
       liquidSavings,
@@ -228,7 +222,7 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
     hasHouse, houseSource, outstandingBalance, rate, monthlyInstalment, cpfServicing, hasJointLoan, yourSharePct,
     hasCar, carSource, carInstalment,
     insuranceSource, insurancePremium, insuranceFrequency, maHealthPremium, maHealthFrequency,
-    investSource, investMonthly,
+    investMonthly,
     taxSource, annualTax,
     livingMode, quickAmount, categories, backStart, backEnd, backMonths, showReconcile,
     liquidSavings,
@@ -493,9 +487,6 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       <div style={{ maxWidth: 260 }}>
         <MoneyInput id="flow-invest" label="Monthly DCA / investing" value={investMonthly} onChange={(e: any) => setInvestMonthly(e.target.value)} />
       </div>
-      {investSource === 'auto' && (
-        <p style={{ marginTop: 8, fontSize: C.xs, color: C.faint }}>Synced from WhatETF. Edit freely.</p>
-      )}
 
       <SectionDivider label="Income tax" />
       {taxSource === 'auto' ? (

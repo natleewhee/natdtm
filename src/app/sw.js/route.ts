@@ -9,13 +9,14 @@
 // - /drive/api/* (live COE / car data): network-first with a cached copy
 //   for offline;
 // - /data/*.json (bundled reference data): stale-while-revalidate.
-// Bump CACHE_VERSION to drop every older cache, including the old
-// /etf-scoped "whatetf-v1" one.
+// Bump CACHE_VERSION to drop every older cache: v3 (Dec 2026) clears the
+// cached /etf pages left by the retired WhatETF tool, which would otherwise
+// still open offline.
 import { TOOLS } from '@/lib/shared/tools'
 
 export const dynamic = 'force-static'
 
-const CACHE_VERSION = 'v2'
+const CACHE_VERSION = 'v3'
 
 export function swSource() {
   const shell = ['/', ...TOOLS.flatMap((t) => [t.route, t.mathRoute])]

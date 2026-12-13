@@ -17,7 +17,7 @@ test('a new visitor sees the pitch, a labelled sample and one card per decision'
   await expect(sample).toContainText('Sample household')
   await expect(sample).toContainText('Net worth')
   await expect(page.getByRole('heading', { name: 'Or start with one decision' })).toBeVisible()
-  await expect(page.locator('a.home-tool-card')).toHaveCount(7)
+  await expect(page.locator('a.home-tool-card')).toHaveCount(6)
   await expect(page.locator('a.home-tool-card[href="/insure"]')).toContainText('Am I covered enough?')
   await expect(page.getByRole('heading', { name: /^Your money/ })).toHaveCount(0)
 })
@@ -54,7 +54,7 @@ test('onboarding fills the dashboard and pre-fills the tools', async ({ page }) 
   await expect(page.getByLabel('What your numbers say').locator('.dash-insight')).toHaveCount(2)
   // Returning visitors get the compact calculator list.
   await expect(page.getByRole('heading', { name: 'All calculators' })).toBeVisible()
-  await expect(page.locator('a.home-tool-card')).toHaveCount(7)
+  await expect(page.locator('a.home-tool-card')).toHaveCount(6)
   await expect(page.getByText(/S\$3,000\/mo of TDSR room left/)).toBeVisible()
   // The marginal rate is stored as a fraction; the home page shows a percent.
   await expect(page.getByText(/about S\$70/)).toBeVisible()

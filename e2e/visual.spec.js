@@ -10,7 +10,7 @@ import { test, expect } from '@playwright/test'
 // font-rendering sensitive, so U18 owns generating and pinning them on
 // the CI runner image. First local run: `npm run test:e2e:visual -- --update-snapshots`.
 
-const PAGES = ['/', '/drive', '/drive/the-math', '/etf', '/tax', '/insure', '/ledger']
+const PAGES = ['/', '/drive', '/drive/the-math', '/tax', '/insure', '/ledger']
 
 for (const path of PAGES) {
   test(`visual: ${path}`, async ({ page }) => {

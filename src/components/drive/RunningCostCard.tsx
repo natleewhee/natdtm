@@ -46,7 +46,7 @@ export function RunningCostCard({ r, visible }: { r?: any; visible?: any; }) {
         <div style={{background:C.blueBg,border:`1px solid ${C.blue}33`,borderRadius:C.r,padding:'12px 14px',marginBottom:12}}>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:4}}>
             <span style={{fontSize:C.xs,fontWeight:700,color:C.blueText,textTransform:'uppercase',letterSpacing:'0.08em'}}>All-in monthly cost</span>
-            <span style={{fontSize:C.base,fontFamily:C.fontMono,fontWeight:700,color:C.blue}}>{SGD(allInMonthly)}</span>
+            <span style={{fontSize:C.base,fontFamily:C.fontMono,fontWeight:700,color:C.blueText}}>{SGD(allInMonthly)}</span>
           </div>
           <p style={{fontSize:C.xs,color:C.blueText,margin:0,lineHeight:1.5,opacity:0.8}}>
             Instalment ({SGD(monthly)}) + depreciation ({SGD(deprAtTenure.monthlyDepr)}) + insurance, road tax, maintenance &amp; parking ({SGD(running.monthly)}), the fullest picture of what this car costs you per month.

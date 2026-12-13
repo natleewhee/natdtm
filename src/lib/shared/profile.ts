@@ -34,7 +34,7 @@ export const MAX_PROFILES = 3
 const DEFAULT_PROFILE_NAME = 'My Numbers'
 
 const EMPTY: ProfileData = {
-  version: 7,
+  version: 8,
   // { source: 'auto'|'manual', savedAt,
   //   outstandingBalance, rate, tenureRemaining, monthlyInstalment, propertyValue, cpfServicing,
   //   cashProceeds, totalCPFRefund, salePrice, saleDate }
@@ -53,10 +53,6 @@ const EMPTY: ProfileData = {
   // { source, savedAt, monthlyTakeHome, annualTax, marginalRate, age } —
   // lets MyLedger use an exact after-tax take-home instead of a flat 80%.
   tax: null,
-  // { source, savedAt, portfolioValue, monthlyContribution } — WhatETF's
-  // DCA plan and (if the rebalance tool has been used) actual current
-  // holdings, so MyLedger's net worth isn't missing money invested there.
-  etf: null,
   // { source, savedAt, livingExpenses, monthlySurplus, trueSavingsRate,
   //   cashSavingsRate } — FlowState's measured monthly living spend.
   // MyLedger's own investment-capacity math used to assume this was
@@ -121,6 +117,15 @@ function migrateV6(parsed: ProfileData) {
   return { ...parsed, version: 7, insureHistory: parsed.insureHistory ?? null }
 }
 
+// v7 → v8 drops the etf slot: the WhatETF tool was removed (Dec 2026), so
+// nothing reads or can edit it. It is dropped rather than folded into
+// retire.investmentBalance, because RetireWell rewrites that field every time
+// it runs, so a folded-in amount would quietly vanish later anyway.
+function migrateV7(parsed: ProfileData) {
+  const { etf: _etf, ...rest } = parsed
+  return { ...rest, version: 8 }
+}
+
 // Migrates one profile's inner per-module data (the shape EMPTY
 // describes) up to the current version — same logic that used to run
 // directly against the raw localStorage payload, before profiles
@@ -128,12 +133,12 @@ function migrateV6(parsed: ProfileData) {
 // loadMyNumbers() used to return wholesale.
 function migrateInnerData(parsed: any): ProfileData | null {
   if (!parsed || typeof parsed !== 'object') return null
-  if (parsed.version === 7) return parsed
-  const steps: Record<number, (d: ProfileData) => ProfileData> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6 }
+  if (parsed.version === 8) return parsed
+  const steps: Record<number, (d: ProfileData) => ProfileData> = { 1: migrateV1, 2: migrateV2, 3: migrateV3, 4: migrateV4, 5: migrateV5, 6: migrateV6, 7: migrateV7 }
   if (!steps[parsed.version]) return null
   let data = parsed
   // migrateV1 jumps straight to v5; every other step advances one version.
-  while (data.version !== 7) data = steps[data.version](data)
+  while (data.version !== 8) data = steps[data.version](data)
   return data
   return null
 }
@@ -488,16 +493,11 @@ export function setActiveProfile(id: string) {
 
 // Field coercers. Each takes (value, existingSlot, key) and returns what is
 // stored. A field absent from a save call is still coerced, so omitting it
-// stores its default (0 / null) exactly as the hand-written savers did,
-// except `keep`, which falls back to the stored value.
+// stores its default (0 / null) exactly as the hand-written savers did.
 const num = (v: any) => Number(v) || 0
 const numOrNull = (v: null) => (v != null ? Number(v) || 0 : null)
 const strOrNull = (v: any) => v || null
 const orDefault = (d: string) => (v: any) => v || d
-// Keep the stored value when the caller omits the field — WhatETF's
-// portfolio page (DCA plan) and rebalance page (holdings) each know only
-// their own half of the etf slot.
-const keep = (v: null, existing: { [x: string]: any }, key: string|number) => (v != null ? Number(v) || 0 : (existing[key] ?? 0))
 
 /**
  * What each tool's synced-numbers slot holds and how each field is
@@ -523,7 +523,6 @@ export const MODULE_SCHEMA = {
   },
   insure: { monthlyPremium: num, score: numOrNull },
   tax: { monthlyTakeHome: num, annualTax: num, marginalRate: num, age: num, ya: num },
-  etf: { portfolioValue: keep, monthlyContribution: keep },
   // FlowState's measured monthly figures, now produced by MyLedger's
   // Capacity module; the slot name is kept so stored data stays valid.
   flow: { livingExpenses: num, monthlySurplus: numOrNull, trueSavingsRate: numOrNull, cashSavingsRate: numOrNull },
@@ -579,7 +578,7 @@ export function writeSlot(slot: string, value: unknown) {
 // the tool restores it on mount via loadToolInputs(tool). Merges onto the
 // tool's slot so it never clobbers the synced numbers other tools read.
 // 'flow' holds the Capacity module's inputs (formerly FlowState's).
-const TOOLS_WITH_INPUTS = ['house', 'drive', 'retire', 'insure', 'tax', 'etf', 'flow', 'ledger']
+const TOOLS_WITH_INPUTS = ['house', 'drive', 'retire', 'insure', 'tax', 'flow', 'ledger']
 
 export function saveToolInputs(tool: string, inputs: Record<string, any>) {
   if (!TOOLS_WITH_INPUTS.includes(tool)) return false
@@ -609,8 +608,6 @@ export const saveRetireNumbers = (v: Record<string,unknown>|undefined) => saveMo
 export const saveInsureNumbers = (v: Record<string,unknown>|undefined) => saveModule('insure', v)
 /** @deprecated use saveModule('tax', …) */
 export const saveTaxNumbers = (v: Record<string,unknown>|undefined) => saveModule('tax', v)
-/** @deprecated use saveModule('etf', …) */
-export const saveEtfNumbers = (v: Record<string,unknown>|undefined) => saveModule('etf', v)
 /** @deprecated use saveModule('flow', …) */
 export const saveFlowNumbers = (v: Record<string,unknown>|undefined) => saveModule('flow', v)
 /** @deprecated use saveToolInputs('flow', …) */
@@ -628,7 +625,5 @@ export const clearRetireNumbers = () => clearModule('retire')
 export const clearInsureNumbers = () => clearModule('insure')
 /** @deprecated use clearModule('tax') */
 export const clearTaxNumbers = () => clearModule('tax')
-/** @deprecated use clearModule('etf') */
-export const clearEtfNumbers = () => clearModule('etf')
 /** @deprecated use clearModule('flow') */
 export const clearFlowNumbers = () => clearModule('flow')

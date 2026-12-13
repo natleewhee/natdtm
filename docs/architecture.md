@@ -1,6 +1,6 @@
 # Architecture
 
-How the seven verticals share one app. Companion to the top-level
+How the six verticals share one app. Companion to the top-level
 `README.md`.
 
 ## The shell
@@ -46,7 +46,7 @@ src/app/<tool>/
                      wraps children in <div className="v-<tool>">
   <tool>.css         animations / utility classes with no shared-token home
   the-math/page.tsx  the methodology page (see "the math convention")
-  <sub-route>/       optional (drive/api, drive/renew-or-replace, etf/rebalance…)
+  <sub-route>/       optional (drive/api, drive/renew-or-replace…)
 
 src/components/<tool>/
   <Feature>.tsx      presentational components for this tool
@@ -61,11 +61,9 @@ src/lib/<tool>/
                      src/lib/shared/theme.ts directly
 ```
 
-All seven verticals now match this shape (`insure/calc.ts`, `etf/calc.ts`;
+All six verticals now match this shape (`insure/calc.ts`, `drive/calc.ts`;
 MyLedger's Capacity engine, formerly FlowState, is
-`src/lib/ledger/capacity/calc.ts`). WhatETF keeps CSS modules (they
-already read the shared `--color-*` tokens) and its `.v-etf` wrapper,
-which scopes a few WhatETF-only custom properties.
+`src/lib/ledger/capacity/calc.ts`).
 
 ## Shared engine core
 
@@ -88,15 +86,16 @@ sent to a server.
 - **Shape.** A wrapper `{ schemaVersion, activeProfileId, profiles: [...] }`.
   Each profile is `{ id, name, createdAt, updatedAt, data }` where `data`
   is the per-module slot set: `house`, `drive`, `retire`, `insure`, `tax`,
-  `etf`, `flow` (MyLedger's Capacity module), `ledger`, `insureHistory`.
+  `flow` (MyLedger's Capacity module), `ledger`, `insureHistory`.
   Up to `MAX_PROFILES` (3) named profiles.
-- **Schema history.** The inner `data.version` has migrated v1 → v7 in
-  place (`migrateV1`…`migrateV6`, table-driven): v1 carried one-shot snapshot fields for
+- **Schema history.** The inner `data.version` has migrated v1 → v8 in
+  place (`migrateV1`…`migrateV7`, table-driven): v1 carried one-shot snapshot fields for
   the RetireWell prefill; v2 added fuller per-module state for MyLedger's
-  net-worth/TDSR math; v3 added `insure`/`tax`; v4 added `etf`; v5 added
+  net-worth/TDSR math; v3 added `insure`/`tax`; v4 added `etf` (dropped again in v8); v5 added
   `flow`; v6 added `ledger`; v7 added `insureHistory`, adopting each
   profile's legacy `iga_score_history[:profileId]` key (removed only after
-  the store write lands) so export/import carries score history. A browser that has never seen profiles has
+  the store write lands) so export/import carries score history; v8 dropped `etf` (WhatETF was
+  retired; its saved figures are discarded, not folded into RetireWell). A browser that has never seen profiles has
   its old flat payload migrated into one profile named "My Numbers".
 - **API.** `MODULE_SCHEMA` declares each synced slot's fields and their
   coercion; `saveModule(tool, values)` / `clearModule(slot)` /
@@ -234,7 +233,8 @@ Three layers, because each catches what the others cannot:
 
 Anything pinned to the bottom edge on a phone must sit above the tab bar:
 position it with `bottom: var(--tabbar-offset)` (0 wherever the tab bar is
-not shown), as the ETF preferences bar does.
+not shown). Nothing uses it today beyond the page's own bottom padding;
+it is there for the next sticky call-to-action.
 
 JSX quirk worth knowing: the server and client bundles disagreed about the
 space in `<strong>Label:</strong> text &gt; more…` (multi-line text containing

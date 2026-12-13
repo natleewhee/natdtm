@@ -49,7 +49,7 @@ export default function NotFound() {
       <div style={{ display: 'flex', gap: '16px', marginTop: '8px', fontSize: '13px' }}>
         <Link href="/insure" style={{ color: 'var(--color-faint)', textDecoration: 'none' }}>Insure</Link>
         <Link href="/drive" style={{ color: 'var(--color-faint)', textDecoration: 'none' }}>Drive</Link>
-        <Link href="/etf" style={{ color: 'var(--color-faint)', textDecoration: 'none' }}>Invest</Link>
+        <Link href="/house" style={{ color: 'var(--color-faint)', textDecoration: 'none' }}>House</Link>
       </div>
     </div>
   )

@@ -107,7 +107,7 @@ export function describeTransfer(json: string) {
   const profiles = Array.isArray(store.profiles) ? store.profiles : [{ name: 'My Numbers', data: store }]
   return profiles.map((p: any) => ({
     name: p.name || 'My Numbers',
-    tools: ['insure', 'drive', 'etf', 'house', 'retire', 'tax', 'flow', 'ledger'].filter((k) => p.data?.[k]),
+    tools: ['insure', 'drive', 'house', 'retire', 'tax', 'flow', 'ledger'].filter((k) => p.data?.[k]),
   }))
 }
 

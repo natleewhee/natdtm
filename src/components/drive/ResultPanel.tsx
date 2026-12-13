@@ -12,7 +12,6 @@ import { suggestAdjustments } from '@/lib/drive/solve'
 import VerdictBadge from '@/components/shared/VerdictBadge'
 import { calc } from '@/lib/drive/calc'
 import { calcUsed } from '@/lib/drive/used-car'
-import { encodePrefsToParams } from '@/lib/etf/calc'
 
 export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenure?: any; visible?: any; slim?: any; }) {
   const [phase, setPhase] = useState(0)
@@ -68,11 +67,6 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
   const contentIn = phase >= 3
   const metricsIn = phase >= 4
   const loanReduced = canDown && extraDown > 0
-  // Stage 3 cross-tool nudge: when this car leaves real room under the 30%
-  // comfort limit, offer to carry that number straight into WhatETF's DCA
-  // planner — reuses ETF's own encodePrefsToParams so this can never drift
-  // out of sync with how /etf/preferences reads its query params.
-  const headroom = canDown && verdict === 'Affordable' ? Math.round(takeHome * 0.30 - monthly) : 0
   const verdictIcon = verdict==='Affordable' ? '✦' : verdict==='Stretch' ? '◈' : '✕'
   return (
     <div style={{flex:1,background:C.surface,border:`1.5px solid ${phase>=1?vborder:C.border}`,borderRadius:C.rL,overflow:'hidden',opacity:phase>=1?1:0,transform:phase>=1?'translateY(0) scale(1)':'translateY(16px) scale(0.98)',transition:'opacity 0.4s cubic-bezier(0.16,1,0.3,1),transform 0.4s,border-color 0.4s,box-shadow 0.5s',boxShadow:glowing?`${C.shadow},0 0 0 1px ${vc}22`:C.shadow}}>
@@ -110,7 +104,7 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
         </div>
         <p style={{marginTop:13,fontSize:C.sm,color:C.text,lineHeight:1.75,opacity:contentIn?1:0,transition:'opacity 0.5s 0.35s'}}>
           {!canDown
-            ? <>{SGD(reqDown)} min. downpayment required ({100-car.loanCap}% of price). You&apos;re short by <strong style={{color:C.red}}>{SGD(shortfall)}</strong>.</>
+            ? <>{SGD(reqDown)} min. downpayment required ({100-car.loanCap}% of price). You&apos;re short by <strong style={{color:C.redText}}>{SGD(shortfall)}</strong>.</>
             : verdict==='Affordable'
             ? <>{SGD(monthly)}/mo is {(ratio*100).toFixed(1)}% of take-home, comfortably within the 30% safe threshold.</>
             : verdict==='Stretch'
@@ -121,7 +115,7 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
       <div style={{padding:slim?'14px 18px 22px':'18px 24px 26px'}}>
         {tdsrExceeded && (
           <div style={{background:C.redBg,border:`1px solid ${C.red}44`,borderRadius:C.r,padding:'14px 16px',marginBottom:16,opacity:metricsIn?1:0,transition:'opacity 0.5s'}}>
-            <div style={{fontSize:C.xs,fontWeight:700,color:C.red,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:5}}>⚠ Exceeds MAS TDSR limit</div>
+            <div style={{fontSize:C.xs,fontWeight:700,color:C.redText,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:5}}>⚠ Exceeds MAS TDSR limit</div>
             <p style={{fontSize:C.sm,color:C.redText,lineHeight:1.65,margin:0}}>
               {existingDebt > 0
                 ? <>Your existing debt (<strong>{SGD(existingDebt)}/mo</strong>) plus {mySharePct < 100 ? 'your share of' : ''} this car&apos;s instalment (<strong>{SGD(r.myMonthlyShare)}/mo</strong>) comes to <strong>{(tdsr*100).toFixed(1)}%</strong> of your gross income, above the bank&apos;s 55% Total Debt Servicing Ratio ceiling. A lender may reject this loan regardless of the verdict above.</>
@@ -137,7 +131,7 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
         {canDown && <GaugeBar ratio={ratio} visible={metricsIn}/>}
         {!canDown && (
           <div style={{background:C.redBg,border:`1px solid ${C.red}44`,borderRadius:C.r,padding:'14px 16px',marginBottom:16,opacity:metricsIn?1:0,transition:'opacity 0.5s'}}>
-            <div style={{fontSize:C.xs,fontWeight:700,color:C.red,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:5}}>⚠ Downpayment shortfall</div>
+            <div style={{fontSize:C.xs,fontWeight:700,color:C.redText,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:5}}>⚠ Downpayment shortfall</div>
             <p style={{fontSize:C.sm,color:C.redText,lineHeight:1.65}}>You need <strong>{SGD(reqDown)}</strong> minimum. Save <strong>{SGD(shortfall)}</strong> more to qualify.</p>
           </div>
         )}
@@ -172,23 +166,6 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
             <div>
               <div style={{fontSize:C.xs,fontWeight:700,color:C.accent,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:4}}>Green rate savings vs ICE</div>
               <p style={{fontSize:C.sm,color:C.accentText,lineHeight:1.65}}>Save <strong>{SGD(saving)}</strong> total: <strong>{SGD(saving/(rTenure*12))}/mo</strong> less than a petrol loan at the same amount.</p>
-            </div>
-          </div>
-        )}
-        {headroom > 50 && (
-          <div style={{display:'flex',alignItems:'flex-start',gap:12,background:C.accentBg,border:`1px solid ${C.accent}44`,borderRadius:C.r,padding:'12px 14px',marginBottom:14,opacity:metricsIn?1:0,transition:'opacity 0.5s 0.5s'}}>
-            <span style={{fontSize:20,flexShrink:0}}>🧭</span>
-            <div>
-              <div style={{fontSize:C.xs,fontWeight:700,color:C.accent,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:4}}>ndtm / invest</div>
-              <p style={{fontSize:C.sm,color:C.accentText,lineHeight:1.65,margin:'0 0 8px'}}>
-                This leaves <strong>{SGD(headroom)}/mo</strong> under your 30% comfort limit, untouched by this car.
-              </p>
-              <a
-                href={`/etf/preferences?${encodePrefsToParams({ risk: 'Balanced', simplicity: '2-3 ETFs', tilts: [], monthlyInvestment: String(headroom) }).toString()}`}
-                style={{fontSize:C.sm,fontWeight:700,color:C.accent,textDecoration:'none'}}
-              >
-                See what {SGD(headroom)}/mo could grow into →
-              </a>
             </div>
           </div>
         )}

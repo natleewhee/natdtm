@@ -16,6 +16,7 @@ export default function MathTOC({ items }: { items?: any; }) {
           key={item.id}
           href={`#${item.id}`}
           style={{
+            display: 'inline-flex', alignItems: 'center', minHeight: 'var(--tap-min)',
             fontSize: 12.5, color: 'var(--color-muted)', textDecoration: 'none',
             padding: '6px 12px', borderRadius: 999, border: '1px solid var(--color-border)',
             whiteSpace: 'nowrap',

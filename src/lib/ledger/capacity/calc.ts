@@ -205,7 +205,7 @@ export const SOURCE: Record<string, { tool: string; href: string | null }> = {
   house: { tool: 'HouseMuch', href: '/house' },
   car: { tool: 'DriveReady', href: '/drive' },
   insure: { tool: 'InsureCheck', href: '/insure' },
-  etf: { tool: 'WhatETF', href: '/etf' },
+  invest: { tool: 'entered on this page', href: null },
   living: { tool: 'entered on this page', href: null },
   maHealth: { tool: 'estimate, edit on this page', href: null },
 }
@@ -277,7 +277,7 @@ export function buildMonthlyFlow(state: Record<string, any>): {nodes: Record<str
     car: car ? { label: 'Car loan', fate: FATE.GONE, value: carInstalment, source: 'car' } : null,
     insurance: insurance > 0 ? { label: 'Life & CI cover', fate: FATE.GONE, value: insurance, source: 'insure' } : null,
     living: { label: 'Living expenses', fate: FATE.GONE, value: living, source: 'living' },
-    invest: invest > 0 ? { label: 'Invested', fate: FATE.INVESTED, value: invest, source: 'etf' } : null,
+    invest: invest > 0 ? { label: 'Invested', fate: FATE.INVESTED, value: invest, source: 'invest' } : null,
     surplus: { label: 'Cash left over', fate: surplus >= 0 ? FATE.KEPT : FATE.GONE, value: surplus, source: 'living' },
 
     equity: mortgage ? { label: 'Into your equity', fate: FATE.KEPT, value: mortgage.principal, source: 'house', sub: 'mortgage principal' } : null,

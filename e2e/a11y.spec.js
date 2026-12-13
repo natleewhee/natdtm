@@ -1,9 +1,12 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { RESULT_SCREENS } from './results-screens.js'
 
-// Every public page, in light and dark, at desktop and phone width, must
-// have: no uncaught browser error (a hydration mismatch is one), no sideways
-// page scroll on a phone, and zero WCAG 2.x A/AA violations from axe-core.
+// Every public page AND every calculator's results screen, in light and dark,
+// at desktop and phone width, must have: no uncaught browser error (a
+// hydration mismatch is one), a page heading, zero WCAG 2.x A/AA violations
+// from axe-core, and, on a phone, no sideways page scroll and no touch target
+// under 44px tall or 36px wide (see TAP_MIN_* below).
 //
 // Why this exists: a Dec 2026 sweep found colour pairs at 1.4:1 in light
 // mode (dark-theme colours copied onto light cards), a muted-text token that
@@ -37,6 +40,8 @@ const SAVED_PROFILE = JSON.stringify({
       insure: { source: 'manual', savedAt: now, monthlyPremium: 450, score: 62 },
       // marginalRate is a fraction (0.115 = 11.5%)
       tax: { source: 'manual', savedAt: now, monthlyTakeHome: 7800, annualTax: 14000, marginalRate: 0.115, age: 35, ya: 2026 },
+      // A slot from before WhatETF was retired: version 7 stays on purpose so
+      // every page in the sweep also proves an old saved profile migrates cleanly.
       etf: { source: 'manual', savedAt: now, portfolioValue: 50000, monthlyContribution: 1000 },
       flow: { source: 'manual', savedAt: now, livingExpenses: 3500, monthlySurplus: 1800, trueSavingsRate: 0.2, cashSavingsRate: 0.25 },
       ledger: null, insureHistory: null,
@@ -62,6 +67,64 @@ async function publicRoutes(request) {
 }
 
 const describeNode = (n) => `${n.target.join(' ')}  ${(n.any[0]?.message ?? n.failureSummary ?? '').split('\n')[0]}`.slice(0, 220)
+
+// Touch targets on a phone. 44px is the usual thumb-reach guidance (WCAG 2.5.8
+// itself only asks for 24px). Height is the strict dimension; width may drop to
+// 36px because a seven-button stepper (DriveReady's loan tenure) has to fit a
+// 320px screen. Links and buttons inside running text are exempt, as in
+// WCAG 2.5.8: they are text, not controls, and inflating them breaks the line.
+// Keep in step with `--tap-min` and the touch rule in globals.css.
+const TAP_MIN_HEIGHT = 44
+const TAP_MIN_WIDTH = 36
+
+/**
+ * Everything wrong with the page as it currently stands.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} label  what to call the page in a failure message
+ * @param {{ phone: boolean, errors: string[] }} opts  `errors` are the uncaught
+ *   errors gathered since navigation began
+ */
+async function auditPage(page, label, { phone, errors }) {
+  const problems = []
+  for (const e of errors) problems.push(`${label}: uncaught error: ${e}`)
+
+  // Screen-reader users and search engines both lean on a page heading.
+  if ((await page.locator('h1').count()) < 1) problems.push(`${label}: has no <h1>`)
+
+  if (phone) {
+    const w = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }))
+    if (w.scroll > w.client + 1) problems.push(`${label}: scrolls sideways on a phone (${w.scroll}px content in a ${w.client}px screen)`)
+
+    const small = await page.evaluate(([minH, minW]) => {
+      const visible = (el) => {
+        const r = el.getBoundingClientRect(); const s = getComputedStyle(el)
+        return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'
+      }
+      const controls = document.querySelectorAll(
+        'a[href], button, [role="button"], [role="tab"], summary, select, textarea, ' +
+        'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"])')
+      return [...controls].filter(visible).filter((el) => {
+        if (el.closest('.sr-only')) return false
+        const linkInText = el.tagName === 'A' && getComputedStyle(el).display === 'inline' && el.closest('p, li, td, dd, figcaption')
+        const buttonInText = (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button') && el.closest('p')
+        if (linkInText || buttonInText) return false
+        const r = el.getBoundingClientRect()
+        return r.height < minH - 0.5 || r.width < minW - 0.5
+      }).map((el) => {
+        const r = el.getBoundingClientRect()
+        const text = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 40)
+        return `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/)[0] : ''} "${text}" is ${Math.round(r.width)}x${Math.round(r.height)}px`
+      })
+    }, [TAP_MIN_HEIGHT, TAP_MIN_WIDTH])
+    for (const t of small) problems.push(`${label}: touch target too small (needs ${TAP_MIN_WIDTH}x${TAP_MIN_HEIGHT}px): ${t}`)
+  }
+
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze()
+  for (const v of violations) {
+    for (const n of v.nodes) problems.push(`${label}: ${v.id} (${v.impact}): ${describeNode(n)}`)
+  }
+  return problems
+}
 
 const MATRIX = [
   { scheme: 'light', size: 'desktop', viewport: { width: 1280, height: 800 } },
@@ -93,41 +156,39 @@ for (const m of MATRIX) {
       if (res?.status() !== 200) problems.push(`${route}: HTTP ${res?.status()}`)
       // The results screen animates its bars in; everything else settles fast.
       await page.waitForTimeout(route === '/insure/results' ? 2200 : 450)
-
-      for (const e of errors) problems.push(`${route}: uncaught error: ${e}`)
-
-      // Screen-reader users and search engines both lean on a page heading.
-      if ((await page.locator('h1').count()) < 1) problems.push(`${route}: has no <h1>`)
-
-      if (m.mobile) {
-        const w = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }))
-        if (w.scroll > w.client + 1) problems.push(`${route}: scrolls sideways on a phone (${w.scroll}px content in a ${w.client}px screen)`)
-      }
-
-      const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze()
-      for (const v of violations) {
-        for (const n of v.nodes) problems.push(`${route}: ${v.id} (${v.impact}): ${describeNode(n)}`)
-      }
+      problems.push(...await auditPage(page, route, { phone: !!m.mobile, errors }))
       await page.close()
     }
     await context.close()
     expect(problems, `${problems.length} problem(s) across ${routes.length} pages:\n${problems.join('\n')}`).toEqual([])
   })
-}
 
-test('on a phone, the portfolio call-to-action is not hidden behind the tab bar', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
-  const page = await context.newPage()
-  await page.goto('/etf/preferences')
-  const button = page.getByRole('button', { name: /Generate My Portfolio/ })
-  await expect(button).toBeVisible()
-  // elementFromPoint returns whatever is actually on top at that spot: if the
-  // tab bar covers the button, it returns a tab bar link instead.
-  const topmost = await button.evaluate((el) => {
-    const r = el.getBoundingClientRect()
-    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-    return el === hit || el.contains(hit)
+  // The answer screens have their own cards, colours and charts, and only
+  // exist once a form is filled in, so each is reached by a scripted flow
+  // (results-screens.js) from a clean profile, which is what a first visit has.
+  test(`every results screen is accessible and error-free: ${m.scheme}, ${m.size}`, async ({ browser }) => {
+    test.setTimeout(360_000)
+    const context = await browser.newContext({
+      viewport: m.viewport, isMobile: !!m.mobile, hasTouch: !!m.mobile, colorScheme: m.scheme,
+    })
+    const problems = []
+    for (const screen of RESULT_SCREENS) {
+      const page = await context.newPage()
+      const errors = []
+      page.on('pageerror', (e) => errors.push(e.message.split('\n')[0].slice(0, 160)))
+      try {
+        if (screen.clock) await page.clock.setFixedTime(screen.clock)
+        await screen.reach(page)
+      } catch (e) {
+        problems.push(`${screen.name}: could not reach the results screen: ${String(e.message).split('\n')[0].slice(0, 180)}`)
+        await page.close()
+        continue
+      }
+      await page.waitForTimeout(1200) // count-up stats and chart transitions settle
+      problems.push(...await auditPage(page, screen.name, { phone: !!m.mobile, errors }))
+      await page.close()
+    }
+    await context.close()
+    expect(problems, `${problems.length} problem(s) across ${RESULT_SCREENS.length} results screens:\n${problems.join('\n')}`).toEqual([])
   })
-  expect(topmost, 'the tab bar sits on top of the Generate My Portfolio button').toBe(true)
-  await context.close()
-})
+}
