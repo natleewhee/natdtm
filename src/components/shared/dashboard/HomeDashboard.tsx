@@ -23,6 +23,7 @@ import { needsBackup } from '@/lib/shared/transfer'
 import { sampleNumbers } from '@/lib/shared/sampleHousehold'
 import { maskFigures, readPrivacy, setPrivacy, subscribeToPrivacy } from '@/lib/shared/privacy'
 import ToolIcon from '@/components/shared/ToolIcon'
+import RetiredNotice from './RetiredNotice'
 
 const SERVER = '\u0000server'
 const getServerSnapshot = () => SERVER
@@ -173,6 +174,7 @@ export default function HomeDashboard() {
         </div>
       </div>
 
+      <RetiredNotice />
       <div className="dash-hero">
         {netWorth && (
           <Link href={getTool(netWorth.toolId)!.route} className="dash-hero-worth">

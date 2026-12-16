@@ -21,6 +21,9 @@ async function fillAll(page, inputs) {
 }
 
 test('/house shows the engine-true profit, loan payoff and CPF refund', async ({ page }) => {
+  // The fixture's sale date is a year before its clock; without pinning, the
+  // page's "recent sale" rules drift as real time passes and this test ages.
+  await page.clock.setFixedTime(fx.clock)
   await page.goto('/house')
   await fillAll(page, fx.house.inputs)
   await page.getByRole('button', { name: 'Calculate my true profit/loss' }).click()

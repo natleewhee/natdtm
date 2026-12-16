@@ -24,7 +24,7 @@ const STORE_KEY = 'ndtm_my_numbers_v1'
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 // Public pages that the sitemap leaves out.
-const EXTRA_ROUTES = ['/start', '/me', '/import', '/drive/data-status']
+const EXTRA_ROUTES = ['/start', '/me', '/me/summary', '/import', '/drive/data-status']
 
 const now = Date.now()
 const SAVED_PROFILE = JSON.stringify({
@@ -168,8 +168,11 @@ for (const m of MATRIX) {
   // (results-screens.js) from a clean profile, which is what a first visit has.
   test(`every results screen is accessible and error-free: ${m.scheme}, ${m.size}`, async ({ browser }) => {
     test.setTimeout(360_000)
+    // Service workers blocked: once one has registered it answers fetches
+    // itself, and page.route() never sees them, so the stubbed COE and car
+    // catalogue would be silently replaced by live data.
     const context = await browser.newContext({
-      viewport: m.viewport, isMobile: !!m.mobile, hasTouch: !!m.mobile, colorScheme: m.scheme,
+      viewport: m.viewport, isMobile: !!m.mobile, hasTouch: !!m.mobile, colorScheme: m.scheme, serviceWorkers: 'block',
     })
     const problems = []
     for (const screen of RESULT_SCREENS) {
@@ -180,7 +183,7 @@ for (const m of MATRIX) {
         if (screen.clock) await page.clock.setFixedTime(screen.clock)
         await screen.reach(page)
       } catch (e) {
-        problems.push(`${screen.name}: could not reach the results screen: ${String(e.message).split('\n')[0].slice(0, 180)}`)
+        problems.push(`${screen.name}: could not reach the results screen: ${String(e.message).replace(/\x1b\[[0-9;]*m/g, '').split('\n').slice(0, 8).join(' | ').slice(0, 600)}`)
         await page.close()
         continue
       }
