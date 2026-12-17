@@ -56,6 +56,23 @@ export default function AffordPage() {
     if (s.salary > 0) { setIncome(String(Math.round(s.salary))); filled = true }
     if (s.cpf.oa > 0) { setCpf(String(Math.round(s.cpf.oa))); filled = true }
     if (t.obligations > 0) { setDebt(String(Math.round(t.obligations))); filled = true }
+    // A link from the sale calculator carries the proceeds to reinvest; those win
+    // over the saved profile. Values are digits only, so anything else is ignored.
+    const q = new URLSearchParams(window.location.search)
+    const fromLink = (key: string, set: (v: string) => void) => {
+      const v = q.get(key)
+      if (v && /^\d{1,9}(\.\d{1,2})?$/.test(v)) { set(v); filled = true }
+    }
+    fromLink('cash', setCash)
+    fromLink('cpf', setCpf)
+    fromLink('income', setIncome)
+    fromLink('debt', setDebt)
+    fromLink('absd', setAbsd)
+    const kindParam = q.get('kind')
+    if (kindParam === 'hdb' || kindParam === 'ec' || kindParam === 'private') {
+      setKind(kindParam)
+      if (kindParam === 'private') { setLoanSource('bank'); setRate('3.50') }
+    }
     setPrefilled(filled)
   }, [])
 
@@ -103,7 +120,7 @@ export default function AffordPage() {
         <div style={card}>
           {prefilled && (
             <p role="status" style={{ margin: '0 0 16px', padding: '10px 14px', background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.r, fontSize: C.xs, color: C.accentText, fontWeight: 600 }}>
-              Prefilled from your saved numbers. Edit anything.
+              Prefilled from your saved numbers or the link you followed. Edit anything.
             </p>
           )}
 

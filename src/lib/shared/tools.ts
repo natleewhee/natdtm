@@ -73,7 +73,7 @@ export const TOOLS = [
     eyebrow: 'House',
     route: '/house',
     mathRoute: '/house/the-math',
-    desc: 'What did your house really make you? True profit/loss after CPF refund, mortgage interest and stamp duties, not just sale minus purchase.',
+    desc: 'What did your house really make you? True profit/loss after CPF refund, mortgage interest and stamp duties, not just sale minus purchase. And how much home you can buy next.',
     disclaimer: 'HouseMuch: educational tool only, not financial or legal advice. Stamp duty and CPF accrued interest figures are estimates based on public formulas and may not reflect the latest rates. Verify with IRAS, CPF Board, and a conveyancing lawyer before making any property decision. Not affiliated with HDB, CPF Board, or IRAS.',
     sitemap: [{ path: '/house/afford', priority: 0.8 }],
   },

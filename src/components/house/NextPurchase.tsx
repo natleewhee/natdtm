@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState, type SetStateAction } from 'react'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
@@ -67,8 +68,15 @@ export default function NextPurchase({ saleResult }: { saleResult?: any; }) {
         <MoneyInput id="np-cpf" label="Extra CPF you're adding" hint="Beyond what the sale gives you" value={extraCPF} onChange={(e: any) => setExtraCPF(e.target.value)} />
       </div>
 
-      <div style={{ marginTop: 20 }}>
+      <div style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <Button variant="dark" onClick={() => setCalculated(true)}>Check if I can afford it →</Button>
+        {/* Not sure which price to try? Carry the sale proceeds over and let the lending rules say. */}
+        <Link
+          href={`/house/afford?cash=${Math.max(0, Math.round((saleResult?.cashProceeds || 0) + num(extraCash)))}&cpf=${Math.max(0, Math.round((saleResult?.totalCPFRefund || 0) + num(extraCPF)))}`}
+          style={{ fontSize: C.sm, fontWeight: 600, color: C.accentText }}
+        >
+          Or see the most you could buy →
+        </Link>
       </div>
 
       {result && (
