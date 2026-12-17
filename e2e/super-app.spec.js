@@ -185,3 +185,22 @@ test('the one-page summary lists the key figures; the retirement notice shows on
   await expect(page.getByRole('table', { name: 'Key figures' })).toContainText('Net worth')
   await expect(page.getByRole('button', { name: 'Print / save as PDF' })).toBeVisible()
 })
+
+test('/house/afford: sizes the most you can buy and shows what stops it', async ({ page }) => {
+  await page.goto('/house/afford')
+  await expect(page.getByRole('heading', { level: 1, name: 'How much home can I buy?' })).toBeVisible()
+  await expect(page.getByText('Enter an income and some cash or CPF above.')).toBeVisible()
+  await page.getByLabel('Gross monthly income (household)').fill('8000')
+  await page.getByLabel('Cash you can put in').fill('400000')
+  await page.getByLabel('CPF Ordinary Account you can use').fill('300000')
+  const max = page.getByTestId('afford-max')
+  await expect(max).toContainText('S$')
+  const before = await max.textContent()
+  await page.getByLabel('Monthly loan repayments today').fill('2500')
+  await expect(max).not.toHaveText(before)
+  await expect(page.getByText('What stops it going higher.')).toBeVisible()
+  // HDB: the Mortgage Servicing Ratio becomes the limit.
+  await page.getByRole('button', { name: 'HDB flat' }).click()
+  await page.getByLabel('Monthly loan repayments today').fill('0')
+  await expect(page.getByText(/MSR/).first()).toBeVisible()
+})

@@ -61,6 +61,7 @@ export default function HouseTheMathPage() {
           { id: 'hdb-minimum-occupation-period', label: 'HDB MOP' },
           { id: 'joint-loans', label: 'Joint loans' },
           { id: 'buying-your-next-place', label: 'Buying next' },
+          { id: 'how-much-can-i-buy', label: 'How much can I buy' },
           { id: 'limitations', label: 'Limitations' },
         ]} />
 
@@ -203,6 +204,21 @@ By cash outlay at purchase:
 Gap > 0  → shortfall (you need to find more)
 Gap ≤ 0  → surplus (money left over)`}</Formula>
           <Caveat>Cash and CPF are treated as interchangeable here for simplicity. In practice, some costs may need to be paid in cash specifically depending on your CPF withdrawal limits. Confirm the split with your banker or lawyer before relying on this for a real purchase.</Caveat>
+        </Section>
+
+        <Section title="How much can I buy">
+          <P>The <a href="/house/afford" style={{ color: 'inherit' }}>affordability page</a> works backwards from your income, debts, cash and CPF to the largest price every test allows. Two ratios cap the monthly repayment, both on gross income and both measured at a stress-test rate rather than the rate you expect to pay:</P>
+          <Formula>{`TDSR budget = 55% × gross income − existing loan repayments
+MSR budget  = MSR cap × gross income        (HDB flats and ECs only)
+Allowed repayment = the smaller of the two
+
+Largest loan = PV(allowed repayment, stress rate, tenure)
+             = payment × (1 − (1 + r)^−n) ÷ r      r = rate ÷ 12, n = months`}</Formula>
+          <P>Then the price is found by testing prices until the upfront money runs out. At a price P the loan is the smaller of the income-based loan and the loan-to-value cap × P. The rest is paid from cash and CPF:</P>
+          <Formula>{`Upfront = (P − loan) + BSD(P) + ABSD × P + legal fees
+Cash needed = Upfront − CPF OA used on the downpayment and BSD
+              (ABSD and legal fees are paid in cash; a bank loan also needs a minimum cash share of P)`}</Formula>
+          <Caveat>Verified in this project&apos;s statutory register: the 55% TDSR limit and the stamp-duty schedules. The MSR cap, stress-test rates, loan-to-value caps and minimum cash share are shown as editable assumptions because they have not been re-checked against MAS and HDB here and LTV limits have changed more than once. HDB grants, age-based tenure and LTV limits, and the haircut banks apply to variable income are not modelled. The result is a ceiling from the rules, not a suggestion to borrow it.</Caveat>
         </Section>
 
         <Section title="Limitations">
