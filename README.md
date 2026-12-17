@@ -17,7 +17,7 @@ in [`docs/statutory-sources.md`](docs/statutory-sources.md).
 |---|---|---|
 | **InsureCheck** | `/insure` | A 3-minute Insurance Score — critical illness, life/TPD, and hospitalisation gaps in real dollars against Singapore planning benchmarks. |
 | **DriveReady** | `/drive` | True monthly cost of a car — instalment, PARF/COE depreciation, TDSR — before you commit. The only vertical with live data (`/drive/api/*`). |
-| **HouseMuch** | `/house` | What a property actually made you: profit/loss after CPF accrued-interest refund, mortgage interest, and stamp duties (BSD/ABSD/SSD). |
+| **HouseMuch** | `/house` | What a property actually made you: profit/loss after CPF accrued-interest refund, mortgage interest, and stamp duties (BSD/ABSD/SSD). `/house/afford` works the other way: the most home your income, debts, cash and CPF allow (TDSR/MSR at the stress rate, LTV, duties). |
 | **RetireWell** | `/retire` | Whether you will have enough: CPF contributions and interest projected properly, investments stress-tested against a safe withdrawal rate. |
 | **TaxWise** | `/tax` | What you owe IRAS, your marginal vs effective rate, and what each relief (SRS, CPF top-up) is worth in dollars saved. |
 | **MyLedger** | `/ledger` | The whole picture: net worth, debt servicing across every loan, monthly investable capacity (CPF/cash split, living expenses, lumpy items), and what a car or a house upgrade does to retirement. |

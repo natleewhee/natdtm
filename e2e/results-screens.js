@@ -71,6 +71,20 @@ export const RESULT_SCREENS = [
     },
   },
   {
+    name: 'HouseMuch affordability',
+    route: '/house/afford',
+    async reach(page) {
+      await page.goto('/house/afford')
+      await page.getByRole('button', { name: 'HDB flat' }).click()
+      await page.getByLabel('Gross monthly income (household)').fill('9000')
+      await page.getByLabel('Monthly loan repayments today').fill('800')
+      await page.getByLabel('Cash you can put in').fill('120000')
+      await page.getByLabel('CPF Ordinary Account you can use').fill('150000')
+      await expect(page.getByTestId('afford-max')).toContainText('S$')
+      await expect(page.getByText('What stops it going higher.')).toBeVisible()
+    },
+  },
+  {
     name: 'Renew or Replace results',
     route: '/drive/renew-or-replace',
     async reach(page) {

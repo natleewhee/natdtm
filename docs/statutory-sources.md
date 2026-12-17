@@ -99,6 +99,20 @@ Two schedules, chosen by when the car's COE was issued (`parfRegimeFor` / `parfR
 
 `COE_FALLBACK` is a stale-data fallback only; the live figure comes from data.gov.sg's mirror of LTA's COE Bidding Results. Freshness is surfaced on `/drive/data-status`. Not re-verified here — it self-heals from the live feed.
 
+## Home affordability — `src/lib/house/afford.ts` (no `_AS_OF` marker)
+
+Only two inputs here are audited rows elsewhere in this register: the 55% TDSR limit (`AFFORD_TDSR_LIMIT`, same as `TDSR_LIMIT` in `drive/calc.ts`) and the BSD schedule (`calcBSD`, see Stamp duty above). Everything else is an **unverified assumption**, shown on `/house/afford` as an editable field with a "confirm with your bank or HDB" note, not baked in silently:
+
+| Assumption (`AFFORD_DEFAULTS`) | Default | Status |
+|---|---|---|
+| MSR cap, HDB flats and ECs in their minimum occupation period | 30% | Widely published; not re-checked against the MAS page |
+| Bank stress-test rate | 4% p.a. | Widely published; not re-checked |
+| HDB loan sizing floor | 3% p.a. | Widely published; not re-checked |
+| Loan-to-value cap | 75% | **Sources disagree** (75% vs 80% for HDB loans); the lower is the default |
+| Minimum cash share, bank loans | 5% | Widely published; not re-checked |
+
+The primary pages (MAS msr-and-tdsr-rules, HDB "Credit to finance a flat purchase", MoneySense "Buying a property") were unreachable from the environment that wrote this. **Next audit: open each, confirm or correct the rows above, and promote any confirmed row into a dated constant with an `_AS_OF` marker.** Not modelled: HDB grants, age and tenure-based LTV limits, variable-income haircuts.
+
 ## Open discrepancies
 
 Wrong shipping constants that are known but not yet fixed. **This section must be

@@ -261,7 +261,7 @@ export default function HouseMuchPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: C.bg, fontFamily: C.fontBody }}>
-      <ShellHeader title="HouseMuch" links={[{ href: '/house/the-math', label: 'The Math' }]} />
+      <ShellHeader title="HouseMuch" links={[{ href: '/house/afford', label: 'Buy' }, { href: '/house/the-math', label: 'The Math' }]} />
 
       <ToolHero
         eyebrow="Singapore Property Profit/Loss Calculator"
