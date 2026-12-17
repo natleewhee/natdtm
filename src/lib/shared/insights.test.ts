@@ -214,3 +214,15 @@ test('year-end reliefs: the sample household is unaffected', () => {
   const now = sgt('2026-12-01T10:00:00')
   assert.equal(yearEnd(sampleNumbers(now), now), undefined)
 })
+
+test('thin-runway appears only when cash savings cover under three months', () => {
+  const flow = (m: number | null) => ({ livingExpenses: 3000, savedAt: NOW, runwayMonths: m })
+  assert.ok(ids(buildInsights({ retire: base.retire, flow: flow(2.04) }, { now: NOW, limit: 10 })).includes('thin-runway'))
+  assert.ok(!ids(buildInsights({ retire: base.retire, flow: flow(3) }, { now: NOW, limit: 10 })).includes('thin-runway'))
+  assert.ok(!ids(buildInsights({ retire: base.retire, flow: flow(null) }, { now: NOW, limit: 10 })).includes('thin-runway'))
+  const i = buildInsights({ retire: base.retire, flow: flow(0.4) }, { now: NOW, limit: 10 }).find((x) => x.id === 'thin-runway')!
+  assert.match(i.title, /under a month/)
+  assert.equal(i.priority, 85)
+  const j = buildInsights({ retire: base.retire, flow: flow(2.04) }, { now: NOW, limit: 10 }).find((x) => x.id === 'thin-runway')!
+  assert.match(j.title, /about 2 months/)
+})

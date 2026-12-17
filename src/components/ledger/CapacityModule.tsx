@@ -361,10 +361,12 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       monthlySurplus: flow.surplus,
       trueSavingsRate: metrics?.trueSavings ?? null,
       cashSavingsRate: metrics?.cashSavings ?? null,
+      // Months the cash savings would cover; null until savings are entered.
+      runwayMonths: num(liquidSavings) > 0 && Number.isFinite(metrics?.runway) ? metrics!.runway : null,
     })
     onCapacityChange?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed off primitives via flow.nodes.living.value/flow.surplus, not the flow object identity (rebuilt every render)
-  }, [calculated, flow?.nodes.living.value, flow?.surplus, metrics?.trueSavings, metrics?.cashSavings])
+  }, [calculated, flow?.nodes.living.value, flow?.surplus, metrics?.trueSavings, metrics?.cashSavings, metrics?.runway, liquidSavings])
 
   const addLumpyItem = () => setLumpyItems(items => [...items, { id: nextLumpyId(), label: '', amount: '', month: '0', type: 'expense' }])
   const updateLumpyItem = (id: any, patch: Record<string, any>) => setLumpyItems(items => items.map(i => i.id === id ? { ...i, ...patch } : i))
