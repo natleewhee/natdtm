@@ -141,6 +141,21 @@ export const RULES = [
     toolId: 'insure', href: '/insure/check', linkLabel: 'Re-run the 3-minute check',
   },
   {
+    id: 'thin-runway',
+    // Only when MyLedger has been given cash savings: runwayMonths is null otherwise.
+    applies: (d: any) => typeof d.flow?.runwayMonths === 'number' && Number.isFinite(d.flow.runwayMonths) && d.flow.runwayMonths < 3,
+    build: (d: any) => {
+      const m = d.flow.runwayMonths
+      const shown = m < 1 ? 'under a month' : `about ${Math.floor(m * 10) / 10} months`
+      return {
+        priority: m < 1.5 ? 85 : 65,
+        title: `Cash savings cover ${shown} of spending`,
+        fact: `At your current monthly cash outgoings (loans, insurance and living costs), the cash you entered lasts ${shown}. A common rule of thumb is three to six months.`,
+      }
+    },
+    toolId: 'ledger', href: '/ledger', linkLabel: 'See the emergency-fund working',
+  },
+  {
     id: 'living-costs-missing',
     applies: (d: any, s: Record<string, any>) => s.salary > 0 && !(s.livingExpenses > 0),
     build: () => ({

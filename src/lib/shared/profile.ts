@@ -54,7 +54,7 @@ const EMPTY: ProfileData = {
   // lets MyLedger use an exact after-tax take-home instead of a flat 80%.
   tax: null,
   // { source, savedAt, livingExpenses, monthlySurplus, trueSavingsRate,
-  //   cashSavingsRate } — FlowState's measured monthly living spend.
+  //   cashSavingsRate, runwayMonths } — FlowState's measured monthly living spend.
   // MyLedger's own investment-capacity math used to assume this was
   // zero (take-home minus loans and insurance, nothing else); once
   // FlowState has run, MyLedger subtracts the real figure instead.
@@ -525,7 +525,7 @@ export const MODULE_SCHEMA = {
   tax: { monthlyTakeHome: num, annualTax: num, marginalRate: num, age: num, ya: num },
   // FlowState's measured monthly figures, now produced by MyLedger's
   // Capacity module; the slot name is kept so stored data stays valid.
-  flow: { livingExpenses: num, monthlySurplus: numOrNull, trueSavingsRate: numOrNull, cashSavingsRate: numOrNull },
+  flow: { livingExpenses: num, monthlySurplus: numOrNull, trueSavingsRate: numOrNull, cashSavingsRate: numOrNull, runwayMonths: numOrNull },
 }
 
 /**
