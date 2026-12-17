@@ -199,6 +199,8 @@ test('/house/afford: sizes the most you can buy and shows what stops it', async 
   await page.getByLabel('Monthly loan repayments today').fill('2500')
   await expect(max).not.toHaveText(before)
   await expect(page.getByText('What stops it going higher.')).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Loan tenure' })).toContainText('35')
+  await expect(page.getByRole('table', { name: 'Interest rate' })).toContainText('(yours)')
   // HDB: the Mortgage Servicing Ratio becomes the limit.
   await page.getByRole('button', { name: 'HDB flat' }).click()
   await page.getByLabel('Monthly loan repayments today').fill('0')

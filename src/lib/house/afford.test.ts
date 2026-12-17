@@ -85,3 +85,19 @@ test('no income, no tenure or no funds gives no price rather than a nonsense one
 test('defaults are the documented ones', () => {
   assert.deepEqual([AFFORD_DEFAULTS.msrPct, AFFORD_DEFAULTS.bankStressPct, AFFORD_DEFAULTS.ltvPct, AFFORD_DEFAULTS.minCashPct], [30, 4, 75, 5])
 })
+
+test('a longer tenure never lowers the ceiling, and a higher rate never raises it', () => {
+  const t = { ...base, grossMonthlyIncome: 9_000, cash: 500_000, cpfOA: 300_000 }
+  let prev = -1
+  for (const years of [15, 20, 25, 30, 35]) {
+    const p = calcAffordability({ ...t, tenureYears: years }).maxPrice
+    assert.ok(p >= prev, `${years}y: ${p} < ${prev}`)
+    prev = p
+  }
+  let last = Infinity
+  for (const rate of [3, 4, 5, 6]) {
+    const p = calcAffordability({ ...t, ratePct: rate }).maxPrice
+    assert.ok(p <= last, `${rate}%: ${p} > ${last}`)
+    last = p
+  }
+})

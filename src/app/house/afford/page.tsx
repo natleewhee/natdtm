@@ -95,6 +95,22 @@ export default function AffordPage() {
     ltvPct: pct(ltv, AFFORD_DEFAULTS.ltvPct), minCashPct: pct(minCash, AFFORD_DEFAULTS.minCashPct),
   }), [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash])
 
+  // How the ceiling moves with the two levers people actually choose: tenure and rate.
+  const sensitivity = useMemo(() => {
+    const common = {
+      grossMonthlyIncome: num(income), existingMonthlyDebt: num(debt), cash: num(cash), cpfOA: num(cpf),
+      propertyKind: kind, loanSource, absdPct: pct(absd, 0), msrPct: pct(msr, AFFORD_DEFAULTS.msrPct),
+      bankStressPct: loanSource === 'bank' ? pct(stress, AFFORD_DEFAULTS.bankStressPct) : undefined,
+      hdbStressPct: loanSource === 'hdb' ? pct(stress, AFFORD_DEFAULTS.hdbStressPct) : undefined,
+      ltvPct: pct(ltv, AFFORD_DEFAULTS.ltvPct), minCashPct: pct(minCash, AFFORD_DEFAULTS.minCashPct),
+    }
+    const r0 = pct(rate, 0), t0 = Math.min(35, pct(tenure, 0))
+    return {
+      tenures: [15, 20, 25, 30, 35].map((t) => ({ t, ...calcAffordability({ ...common, ratePct: r0, tenureYears: t }) })),
+      rates: [-1, 0, 1, 2].map((d) => { const r = Math.max(0, r0 + d); return { d, r, ...calcAffordability({ ...common, ratePct: r, tenureYears: t0 }) } }),
+    }
+  }, [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash])
+
   const hasInputs = num(income) > 0 && (num(cash) > 0 || num(cpf) > 0)
   const u = result.upfront
 
@@ -196,6 +212,40 @@ export default function AffordPage() {
             </>
           )}
         </section>
+
+        {hasInputs && result.maxPrice > 0 && (
+          <section aria-labelledby="afford-sens" style={{ ...card, marginTop: 24 }}>
+            <h2 id="afford-sens" style={{ margin: '0 0 4px', fontSize: C.xs, fontFamily: C.fontMono, letterSpacing: '0.08em', textTransform: 'uppercase', color: C.muted }}>How the ceiling moves</h2>
+            <p style={{ margin: '0 0 14px', fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>A longer tenure or a lower rate lifts the income-based loan, but cash and CPF still cap the price. Other inputs stay as above.</p>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: C.sm }}>
+              <caption style={{ textAlign: 'left', fontWeight: 600, color: C.primary, paddingBottom: 6 }}>Loan tenure</caption>
+              <thead><tr><th scope="col" style={{ textAlign: 'left', padding: '6px 0', color: C.muted, fontWeight: 600 }}>Years</th><th scope="col" style={{ textAlign: 'right', color: C.muted, fontWeight: 600 }}>Most you can buy</th><th scope="col" style={{ textAlign: 'right', color: C.muted, fontWeight: 600 }}>Per month</th></tr></thead>
+              <tbody>
+                {sensitivity.tenures.map((x) => (
+                  <tr key={x.t} style={{ borderTop: `1px solid ${C.border}` }}>
+                    <th scope="row" style={{ textAlign: 'left', padding: '8px 0', fontWeight: x.t === Math.round(pct(tenure, 0)) ? 700 : 400 }}>{x.t}</th>
+                    <td style={{ textAlign: 'right', fontFamily: C.fontMono }}>{x.maxPrice > 0 ? SGD(x.maxPrice) : 'None'}</td>
+                    <td style={{ textAlign: 'right', fontFamily: C.fontMono }}>{x.maxPrice > 0 ? SGD(x.monthlyPayment) : '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: C.sm, marginTop: 18 }}>
+              <caption style={{ textAlign: 'left', fontWeight: 600, color: C.primary, paddingBottom: 6 }}>Interest rate</caption>
+              <thead><tr><th scope="col" style={{ textAlign: 'left', padding: '6px 0', color: C.muted, fontWeight: 600 }}>Rate</th><th scope="col" style={{ textAlign: 'right', color: C.muted, fontWeight: 600 }}>Most you can buy</th><th scope="col" style={{ textAlign: 'right', color: C.muted, fontWeight: 600 }}>Per month</th></tr></thead>
+              <tbody>
+                {sensitivity.rates.map((x) => (
+                  <tr key={x.d} style={{ borderTop: `1px solid ${C.border}` }}>
+                    <th scope="row" style={{ textAlign: 'left', padding: '8px 0', fontWeight: x.d === 0 ? 700 : 400 }}>{x.r.toFixed(2)}%{x.d === 0 ? ' (yours)' : ''}</th>
+                    <td style={{ textAlign: 'right', fontFamily: C.fontMono }}>{x.maxPrice > 0 ? SGD(x.maxPrice) : 'None'}</td>
+                    <td style={{ textAlign: 'right', fontFamily: C.fontMono }}>{x.maxPrice > 0 ? SGD(x.monthlyPayment) : '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p style={{ margin: '12px 0 0', fontSize: 11, color: C.faint, lineHeight: 1.5 }}>Sizing never uses a rate below the stress-test rate, so rates under it change your monthly payment but not the loan the rules allow.</p>
+          </section>
+        )}
 
         <p style={{ marginTop: 20, fontSize: C.xs, color: C.faint, lineHeight: 1.6 }}>
           This is a ceiling from the rules, not a recommendation to borrow it. Banks also look at your age, credit record and property valuation, and HDB grants are not counted. <Link href="/house" style={{ color: 'inherit' }}>Selling a home instead? Work out the true profit.</Link>
