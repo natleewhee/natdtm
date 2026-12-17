@@ -650,6 +650,11 @@ main { min-height: 60vh; }
 .dash--private .dash-tile-value { letter-spacing: .04em; }
 .dash-update { display: inline-flex; align-items: center; min-height: var(--tap-min); font-size: 13px; font-weight: 600; color: var(--color-accent); text-decoration: none; }
 .dash-update:hover { text-decoration: underline; }
+.dash-notice { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; padding: 12px 16px; background: var(--color-surface); border: 1.5px solid var(--color-border); border-radius: 12px; font-size: 13px; line-height: 1.5; color: var(--color-primary); }
+.dash-notice p { margin: 0; }
+.dash-notice button { flex: none; padding: 6px 14px; font: inherit; font-weight: 600; color: var(--color-accent); background: transparent; border: 1.5px solid var(--color-border); border-radius: 8px; cursor: pointer; }
+.dash-notice button:hover { border-color: var(--color-accent); }
+@media (max-width: 640px) { .dash-notice { flex-direction: column; align-items: flex-start; } }
 .dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .dash-tile {
   display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; min-height: 132px;
@@ -818,4 +823,26 @@ main { min-height: 60vh; }
 .share-banner-btn {
   min-height: 38px; padding: 0 14px; border-radius: 999px; border: none; background: var(--color-accent);
   color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
+}
+
+/* /me/summary: a one-page printable summary. */
+.sum-wrap { max-width: 760px; margin: 0 auto; padding: 32px 24px 80px; color: var(--color-primary); }
+.sum-actions { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+.sum-title { font-size: 26px; margin: 0 0 6px; }
+.sum-lede { margin: 0 0 20px; color: var(--color-muted); font-size: 14px; }
+.sum-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sum-caption { text-align: left; font-weight: 700; padding-bottom: 8px; }
+.sum-table th, .sum-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+.sum-table thead th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-muted); }
+.sum-value { font-family: var(--font-mono); font-weight: 600; white-space: nowrap; }
+.sum-h2 { font-size: 18px; margin: 28px 0 8px; }
+.sum-list { margin: 0; padding-left: 20px; line-height: 1.6; font-size: 14px; }
+.sum-src { color: var(--color-muted); }
+.sum-note { margin-top: 28px; font-size: 12px; color: var(--color-muted); }
+@media print {
+  .shell-header, .shell-footer, .tabbar, [class*='tab-bar'], .sum-actions { display: none !important; }
+  body { background: #fff !important; }
+  .sum-wrap { color: #000; padding: 0; max-width: none; }
+  .sum-lede, .sum-note, .sum-src, .sum-table thead th { color: #333; }
+  .sum-table th, .sum-table td { border-bottom-color: #bbb; }
 }

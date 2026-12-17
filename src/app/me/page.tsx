@@ -86,6 +86,8 @@ function MePanel() {
         </ul>
         <p className="me-hint">Switch, rename or add profiles (up to 3) from the <strong>{profiles.find((p) => p.isActive)?.name}</strong> menu at the top of any page.</p>
         <Link href="/start" className="me-link">Update my numbers →</Link>
+        {' '}
+        <Link href="/me/summary" className="me-link">Print a one-page summary →</Link>
       </section>
 
       <section className="me-card" aria-labelledby="me-phone">

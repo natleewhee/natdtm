@@ -160,3 +160,28 @@ test('privacy mode masks every figure on the dashboard and is remembered', async
   await page.getByRole('button', { name: 'Show numbers' }).click()
   await expect(dash).toContainText('S$1,050,000')
 })
+
+test('the one-page summary lists the key figures; the retirement notice shows once', async ({ page }) => {
+  await page.goto('/start')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await fillStep(page, { 'Monthly gross salary': '9100' })
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Skip' }).click()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('button', { name: 'Save and see my picture' }).click()
+  await expect(page).toHaveURL(/\/$/)
+
+  const notice = page.getByRole('complementary', { name: 'What changed' })
+  await expect(notice).toContainText('WhatETF has been retired')
+  await notice.getByRole('button', { name: 'Got it' }).click()
+  await expect(notice).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: /^Your money/ })).toBeVisible()
+  await expect(notice).toHaveCount(0)
+
+  await page.goto('/me')
+  await page.getByRole('link', { name: /Print a one-page summary/ }).click()
+  await expect(page).toHaveURL(/\/me\/summary$/)
+  await expect(page.getByRole('heading', { level: 1, name: /My money summary/ })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Key figures' })).toContainText('Net worth')
+  await expect(page.getByRole('button', { name: 'Print / save as PDF' })).toBeVisible()
+})
