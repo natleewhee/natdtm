@@ -166,32 +166,33 @@ for (const m of MATRIX) {
   // The answer screens have their own cards, colours and charts, and only
   // exist once a form is filled in, so each is reached by a scripted flow
   // (results-screens.js) from a clean profile, which is what a first visit has.
-  test(`every results screen is accessible and error-free: ${m.scheme}, ${m.size}`, async ({ browser }) => {
-    test.setTimeout(360_000)
-    // Service workers blocked: once one has registered it answers fetches
-    // itself, and page.route() never sees them, so the stubbed COE and car
-    // catalogue would be silently replaced by live data.
-    const context = await browser.newContext({
-      viewport: m.viewport, isMobile: !!m.mobile, hasTouch: !!m.mobile, colorScheme: m.scheme, serviceWorkers: 'block',
-    })
-    const problems = []
-    for (const screen of RESULT_SCREENS) {
+  // One test per screen so each has its own time budget: a single test over
+  // every screen outgrew any fixed limit as screens were added.
+  for (const screen of RESULT_SCREENS) {
+    test(`${screen.name} is accessible and error-free: ${m.scheme}, ${m.size}`, async ({ browser }) => {
+      test.setTimeout(120_000)
+      // Service workers blocked: once one has registered it answers fetches
+      // itself, and page.route() never sees them, so the stubbed COE and car
+      // catalogue would be silently replaced by live data.
+      const context = await browser.newContext({
+        viewport: m.viewport, isMobile: !!m.mobile, hasTouch: !!m.mobile, colorScheme: m.scheme, serviceWorkers: 'block',
+      })
       const page = await context.newPage()
       const errors = []
       page.on('pageerror', (e) => errors.push(e.message.split('\n')[0].slice(0, 160)))
       try {
         if (screen.clock) await page.clock.setFixedTime(screen.clock)
-        await screen.reach(page)
-      } catch (e) {
-        problems.push(`${screen.name}: could not reach the results screen: ${String(e.message).replace(/\x1b\[[0-9;]*m/g, '').split('\n').slice(0, 8).join(' | ').slice(0, 600)}`)
-        await page.close()
-        continue
+        try {
+          await screen.reach(page)
+        } catch (e) {
+          throw new Error(`${screen.name}: could not reach the results screen: ${String(e.message).replace(/\x1b\[[0-9;]*m/g, '').split('\n').slice(0, 8).join(' | ').slice(0, 600)}`)
+        }
+        await page.waitForTimeout(1200) // count-up stats and chart transitions settle
+        const problems = await auditPage(page, screen.name, { phone: !!m.mobile, errors })
+        expect(problems, `${problems.length} problem(s) on ${screen.name}:\n${problems.join('\n')}`).toEqual([])
+      } finally {
+        await context.close()
       }
-      await page.waitForTimeout(1200) // count-up stats and chart transitions settle
-      problems.push(...await auditPage(page, screen.name, { phone: !!m.mobile, errors }))
-      await page.close()
-    }
-    await context.close()
-    expect(problems, `${problems.length} problem(s) across ${RESULT_SCREENS.length} results screens:\n${problems.join('\n')}`).toEqual([])
-  })
+    })
+  }
 }
