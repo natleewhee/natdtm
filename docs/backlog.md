@@ -188,3 +188,28 @@ message page. Profile schema is now v8: saved WhatETF figures are dropped on
 upgrade (not folded into RetireWell, which rewrites its own balance), so
 MyLedger net worth no longer includes them. The service-worker cache is
 `ndtm-v3` so stale cached `/etf` pages are cleared.
+
+## Since the retirement of WhatETF (2026-12-14 to 2026-12-18)
+
+Shipped: `/me/summary` printable one-page summary; `thin-runway`,
+`car-flat-vs-effective` and `home-equity` dashboard insights;
+`/house/afford` ("how much can I buy", with tenure and rate what-if tables
+and a link from the sale calculator that carries the proceeds over); Vercel
+builds skipped for `claude/*` branches (`ignoreCommand` in `vercel.json`).
+
+Still open:
+
+- **Lending assumptions in `/house/afford` are unverified.** MSR 30%, bank
+  stress rate 4%, HDB floor 3%, LTV 75% (sources disagree with 80%) and the
+  5% minimum cash are recorded in `docs/statutory-sources.md` as
+  assumptions. Confirm against MAS, HDB and MoneySense, then promote them to
+  dated `_AS_OF` constants so the CI currency check covers them.
+- **HDB grants and age/tenure-based LTV** are not in the affordability
+  engine; add once the rules above are verified.
+- **Dashboard tile for affordability** needs cash savings in the profile,
+  which no tool stores today.
+- **Results coverage** for DriveReady's compare view and MyLedger's Sankey
+  states (the scripted sweep in `e2e/results-screens.js` does not reach them).
+- **Shareable result image or PDF** beyond `/me/summary`.
+- **Vercel dashboard:** delete old deployments; the code fix only stops new
+  ones being heavy.
