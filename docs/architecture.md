@@ -273,6 +273,11 @@ than raising the budget.
 Deleting old deployments in the Vercel dashboard is what frees storage
 already used; this only stops each new one from costing 14x as much.
 
+`vercel.json` also sets an `ignoreCommand` so pushes to `claude/*` branches
+do not trigger a Vercel build at all (no preview deployment, no storage).
+CI (build, unit, e2e, visual) still runs on them. Remove the command if you
+want previews of those branches.
+
 ## TypeScript
 
 The whole of `src` is TypeScript under `strict` (2026-11-27/28).
