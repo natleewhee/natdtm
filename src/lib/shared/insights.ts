@@ -12,6 +12,7 @@ import { SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER } from '../tax/calc.ts'
 import { optimiseReliefs, leverCapacity } from '../tax/optimise.ts'
 import { taxInputsFromForm } from '../tax/fromForm.ts'
 import { ratePercent } from './money.ts'
+import { effectiveRateFromFlat } from './loan.ts'
 
 const DAY = 86_400_000
 const SGT_OFFSET = 8 * 3_600_000 // Singapore is UTC+8 all year
@@ -154,6 +155,36 @@ export const RULES = [
       }
     },
     toolId: 'ledger', href: '/ledger', linkLabel: 'See the emergency-fund working',
+  },
+  {
+    id: 'car-flat-vs-effective',
+    // drive.rate is a FLAT rate in percent; tenureRemaining is the loan tenure in years.
+    applies: (d: any) => Number(d.drive?.rate) > 0 && Number(d.drive?.tenureRemaining) >= 1,
+    build: (d: any) => {
+      const flat = Number(d.drive.rate)
+      const years = Number(d.drive.tenureRemaining)
+      const eff = effectiveRateFromFlat(flat, years)
+      return {
+        priority: 45,
+        title: `A ${flat.toFixed(2)}% flat car loan costs about ${eff.toFixed(1)}% a year`,
+        fact: `Flat rates charge interest on the full amount for all ${years} years, even as you pay it down. On a reducing balance, which is how a home loan or most other credit is quoted, the same instalments work out to about ${eff.toFixed(1)}% a year.`,
+      }
+    },
+    toolId: 'drive', href: '/drive', linkLabel: 'See the car loan in DriveReady',
+  },
+  {
+    id: 'home-equity',
+    applies: (d: any) => Number(d.house?.propertyValue) > 0 && Number(d.house?.outstandingBalance) > 0 && Number(d.house.outstandingBalance) < Number(d.house.propertyValue),
+    build: (d: any) => {
+      const value = Number(d.house.propertyValue), owed = Number(d.house.outstandingBalance)
+      const equity = value - owed
+      return {
+        priority: 35,
+        title: `About ${money(equity)} of your home is paid off`,
+        fact: `At the value you entered (${money(value)}) and ${money(owed)} still owed, ${Math.round((equity / value) * 100)}% of the home is yours on paper. Selling costs, CPF refunds and accrued interest are not counted.`,
+      }
+    },
+    toolId: 'house', href: '/house', linkLabel: 'Work out a sale in HouseMuch',
   },
   {
     id: 'living-costs-missing',

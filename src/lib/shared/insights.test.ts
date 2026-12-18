@@ -226,3 +226,19 @@ test('thin-runway appears only when cash savings cover under three months', () =
   const j = buildInsights({ retire: base.retire, flow: flow(2.04) }, { now: NOW, limit: 10 }).find((x) => x.id === 'thin-runway')!
   assert.match(j.title, /about 2 months/)
 })
+
+test('car loan insight converts the flat rate to a reducing-balance rate', () => {
+  const d = { retire: base.retire, drive: { ...base.drive, rate: 2.5, tenureRemaining: 7, savedAt: NOW } }
+  const hit = buildInsights(d, { now: NOW, limit: 9 }).find((i) => i.id === 'car-flat-vs-effective')!
+  assert.match(hit.title, /2\.50% flat car loan costs about 4\.\d% a year/)
+  assert.equal(buildInsights({ retire: base.retire, drive: { ...base.drive, rate: 0, tenureRemaining: 7 } }, { now: NOW, limit: 9 }).some((i) => i.id === 'car-flat-vs-effective'), false)
+})
+
+test('home equity insight needs both a value and a balance owed below it', () => {
+  const find = (house: any) => buildInsights({ retire: base.retire, house }, { now: NOW, limit: 9 }).find((i) => i.id === 'home-equity')
+  const hit = find({ ...base.house, propertyValue: 1_000_000, outstandingBalance: 400_000 })!
+  assert.equal(hit.title, 'About S$600,000 of your home is paid off')
+  assert.match(hit.fact, /60% of the home/)
+  assert.equal(find({ ...base.house, propertyValue: 300_000, outstandingBalance: 400_000 }), undefined)
+  assert.equal(find({ ...base.house, outstandingBalance: null }), undefined)
+})
