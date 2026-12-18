@@ -74,3 +74,26 @@ export function fvAnnuityFactor(r: number, n: number): number {
   if (!Number.isFinite(R) || R <= 0) return N
   return (Math.pow(1 + R, N) - 1) / R
 }
+
+/**
+ * The reducing-balance annual rate (percent) that costs the same as a flat
+ * rate. Flat-rate loans (how car loans are quoted in Singapore) charge
+ * interest on the original principal for the whole tenure, so the equal
+ * instalment is P·(1 + f·n) / (12·n); this finds the annual rate whose
+ * amortised instalment matches it (bisection, rates up to 100%).
+ * @param {number} flatRatePct - Flat rate as a percentage (e.g. 2.5).
+ * @param {number} tenureYears - Loan tenure in years.
+ * @returns {number} Effective annual rate as a percentage, 0 when inputs are not positive.
+ */
+export function effectiveRateFromFlat(flatRatePct: number, tenureYears: number): number {
+  const f = Number(flatRatePct) / 100, n = Number(tenureYears)
+  if (!Number.isFinite(f) || !Number.isFinite(n) || f <= 0 || n <= 0) return 0
+  const target = (1 + f * n) / (12 * n) // instalment per $1 of principal
+  let lo = 0, hi = 100
+  for (let i = 0; i < 80; i++) {
+    const mid = (lo + hi) / 2
+    if (monthlyPayment(1, mid, n) < target) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}

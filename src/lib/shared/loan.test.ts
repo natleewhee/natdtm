@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { monthlyPayment, balanceAfter, interestPaid, fvAnnuityFactor } from './loan.ts'
+import { monthlyPayment, balanceAfter, interestPaid, fvAnnuityFactor, effectiveRateFromFlat } from './loan.ts'
 
 // Characterisation oracles: verbatim copies of the formulas that lived in
 // house/calc.js, ledger/calc.js and retire/calc.js before they were
@@ -73,4 +73,13 @@ test('a fully repaid loan has zero balance and interest equal to total paid minu
 
 test('known value: S$500k at 3% over 25 years is S$2,371.06 a month', () => {
   assert.equal(monthlyPayment(500_000, 3, 25).toFixed(2), '2371.06')
+})
+
+test('effectiveRateFromFlat reproduces the flat-rate instalment and is about double the flat rate', () => {
+  const eff = effectiveRateFromFlat(2.5, 7)
+  const flatInstalment = 100_000 * (1 + 0.025 * 7) / (12 * 7)
+  assert.ok(Math.abs(monthlyPayment(100_000, eff, 7) - flatInstalment) < 0.01)
+  assert.ok(eff > 4.4 && eff < 5.2, `got ${eff}`)
+  assert.equal(effectiveRateFromFlat(0, 7), 0)
+  assert.equal(effectiveRateFromFlat(2.5, 0), 0)
 })
