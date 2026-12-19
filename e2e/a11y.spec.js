@@ -24,7 +24,7 @@ const STORE_KEY = 'ndtm_my_numbers_v1'
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 // Public pages that the sitemap leaves out.
-const EXTRA_ROUTES = ['/start', '/me', '/me/summary', '/import', '/drive/data-status']
+const EXTRA_ROUTES = ['/start', '/me', '/me/summary', '/me/history', '/import', '/drive/data-status']
 
 const now = Date.now()
 const SAVED_PROFILE = JSON.stringify({
