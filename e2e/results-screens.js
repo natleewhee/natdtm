@@ -142,6 +142,19 @@ export const RESULT_SCREENS = [
     },
   },
   {
+    name: 'MyLedger cashflow diagram',
+    route: '/ledger',
+    async reach(page) {
+      await page.goto('/ledger')
+      await page.getByRole('button', { name: /how much you can actually invest/ }).click()
+      await page.getByLabel('Age', { exact: true }).fill('34')
+      await page.getByLabel('Monthly gross salary', { exact: true }).fill('9000')
+      await page.getByRole('button', { name: 'Show me where it goes' }).click()
+      await expect(page.getByRole('img', { name: /Sankey diagram of one month/ })).toBeVisible()
+      await expect(page.getByText('Two pipes, and they cross')).toBeVisible()
+    },
+  },
+  {
     name: 'TaxWise results',
     route: '/tax',
     async reach(page) {
