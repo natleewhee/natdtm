@@ -6,27 +6,30 @@
 // own print dialog, so nothing is uploaded anywhere.
 
 import Link from 'next/link'
-import { useMemo, useSyncExternalStore } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import ShellHeader from '@/components/shared/ShellHeader'
 import ProfileScope from '@/components/shared/ProfileScope'
 import { loadMyNumbers, readStoreSnapshot, subscribeToNumbers, getActiveProfileName } from '@/lib/shared/profile'
 import { summarise, formatTile } from '@/lib/ledger/summary'
 import { buildInsights } from '@/lib/shared/insights'
 import { getTool } from '@/lib/shared/tools'
+import { changeSince, cleanHistory } from '@/lib/shared/history'
 
 const SERVER = '\u0000server'
 
 function SummaryPanel() {
   const snapshot = useSyncExternalStore(subscribeToNumbers, readStoreSnapshot, () => SERVER)
+  const [now] = useState(() => Date.now())
   const view = useMemo(() => {
     if (snapshot === SERVER) return null
     const data = loadMyNumbers()
     const summary = summarise(data)
-    return { summary, insights: summary.hasData ? buildInsights(data) : [], name: getActiveProfileName() }
-  }, [snapshot])
+    const history = cleanHistory(data.netWorthHistory)
+    return { summary, insights: summary.hasData ? buildInsights(data) : [], name: getActiveProfileName(), history, since: changeSince(history, 90, now) }
+  }, [snapshot, now])
 
   if (!view) return <div className="sum-wrap" aria-busy="true" />
-  const { summary, insights, name } = view
+  const { summary, insights, name, history, since } = view
 
   if (!summary.hasData) {
     return (
@@ -40,6 +43,8 @@ function SummaryPanel() {
 
   const today = new Date().toLocaleDateString('en-SG', { day: 'numeric', month: 'long', year: 'numeric' })
   const filled = summary.tiles.filter((t) => formatTile(t) != null)
+  const money = (n: number) => `S$${Math.abs(Math.round(n)).toLocaleString('en-SG')}`
+  const shortDate = (t: number) => new Date(t).toLocaleDateString('en-SG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Singapore' })
 
   return (
     <div className="sum-wrap">
@@ -63,6 +68,15 @@ function SummaryPanel() {
           ))}
         </tbody>
       </table>
+
+      {since && (
+        <section aria-labelledby="sum-history">
+          <h2 id="sum-history" className="sum-h2">Net worth over time</h2>
+          <p className="sum-lede" data-testid="sum-history">
+            {`Net worth went from ${money(since.from.nw)} on ${shortDate(since.from.t)} to ${money(history[history.length - 1].nw)} on ${shortDate(history[history.length - 1].t)} (${since.delta === 0 ? 'unchanged' : `${since.delta < 0 ? 'down' : 'up'} ${money(since.delta)}`}), from ${history.length} daily points kept in this browser.`}
+          </p>
+        </section>
+      )}
 
       {insights.length > 0 && (
         <section aria-labelledby="sum-insights">
