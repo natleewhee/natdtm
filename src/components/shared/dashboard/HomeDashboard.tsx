@@ -14,12 +14,13 @@
 // update live on a profile switch, a save in this tab or another tab.
 
 import Link from 'next/link'
-import { useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { loadMyNumbers, readStoreSnapshot, subscribeToNumbers, getActiveProfileName } from '@/lib/shared/profile'
 import { summarise, formatTile } from '@/lib/ledger/summary'
 import { buildInsights } from '@/lib/shared/insights'
 import { getTool } from '@/lib/shared/tools'
 import { needsBackup } from '@/lib/shared/transfer'
+import { changeSince, cleanHistory, snapshotNetWorth } from '@/lib/shared/history'
 import { sampleNumbers } from '@/lib/shared/sampleHousehold'
 import { maskFigures, readPrivacy, setPrivacy, subscribeToPrivacy } from '@/lib/shared/privacy'
 import ToolIcon from '@/components/shared/ToolIcon'
@@ -81,13 +82,28 @@ function EyeGlyph({ off }: { off?: any; }) {
 
 /** Which home page this visitor gets: null while the store is unknown (server render, hydration). */
 export function useHomeView() {
+  // The React Compiler would cache loadMyNumbers() (it has no arguments, so
+  // it looks constant) and the view would never see a save made in this tab,
+  // such as the history point recorded below. The manual useMemo keyed on the
+  // store snapshot is the real dependency, so opt this hook out.
+  'use no memo'
   const snapshot = useSyncExternalStore(subscribeToNumbers, readStoreSnapshot, getServerSnapshot)
   return useMemo(() => {
     if (snapshot === SERVER) return null
     const data = loadMyNumbers()
     const summary = summarise(data)
-    return { summary, insights: summary.hasData ? buildInsights(data) : [], profileName: getActiveProfileName(), backup: needsBackup(summary.hasData) }
+    return { summary, insights: summary.hasData ? buildInsights(data) : [], profileName: getActiveProfileName(), backup: needsBackup(summary.hasData), history: cleanHistory(data.netWorthHistory) }
   }, [snapshot])
+}
+
+const SIGN_MONEY = (n: number) => `${n < 0 ? '−' : '+'}S$${Math.abs(Math.round(n)).toLocaleString('en-SG')}`
+
+/** "+S$4,200 since 12 Nov" for the hero, or null until there are two days of history. */
+function netWorthDelta(history: { t: number, nw: number }[]) {
+  const c = changeSince(history, 30, Date.now())
+  if (!c) return null
+  const since = new Date(c.from.t).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })
+  return c.delta === 0 ? `Unchanged since ${since}` : `${SIGN_MONEY(c.delta)} since ${since}`
 }
 
 /** The first-visit hero: what the site does, one button, and a labelled sample of the result. */
@@ -140,11 +156,18 @@ export default function HomeDashboard() {
   // Privacy mode: off by default, remembered per device (lib/shared/privacy.ts).
   const hide = useSyncExternalStore(subscribeToPrivacy, readPrivacy, () => false)
 
+  const netWorthNow = view?.summary.tiles.find((t) => t.id === 'netWorth')?.value
+  useEffect(() => {
+    // One point a day for the history page; a no-op when nothing changed.
+    if (typeof netWorthNow === 'number') snapshotNetWorth(netWorthNow)
+  }, [netWorthNow])
+
   if (!view) {
     return <section className="dash dash--pending" aria-hidden="true" />
   }
 
-  const { summary, insights, profileName, backup } = view
+  const { summary, insights, profileName, backup, history } = view
+  const delta = netWorthDelta(history)
 
   if (!summary.hasData) return <NewVisitorHero />
 
@@ -182,6 +205,7 @@ export default function HomeDashboard() {
             {netValue != null
               ? <span className="dash-hero-value">{mask(netValue)}</span>
               : <span className="dash-tile-add">+ Add your balances</span>}
+            {delta && <span className="dash-hero-delta" data-testid="net-worth-delta">{mask(delta)}</span>}
             <span className="dash-hero-sub">{mask(netWorth.sub)}</span>
             {netWorth.checked && <span className="dash-tile-checked">Checked {netWorth.checked}</span>}
           </Link>
@@ -211,6 +235,11 @@ export default function HomeDashboard() {
         </span>
         <span className="dash-plan-cta">Plan it in MyLedger →</span>
       </Link>
+      {history.length >= 2 && (
+        <p className="dash-backup">
+          <Link href="/me/history">See how your net worth has moved →</Link>
+        </p>
+      )}
       {backup && (
         <p className="dash-backup">
           These numbers live only in this browser. <Link href="/me">Back up or send them to your phone →</Link>

@@ -68,6 +68,10 @@ const EMPTY: ProfileData = {
   // `insure`) so clearing InsureCheck's synced numbers keeps the history,
   // as it did when history lived under its own localStorage key.
   insureHistory: null,
+  // Net worth over time, oldest-first [{ t (ms), nw }], capped by
+  // src/lib/shared/history.ts. Additive and nullable, so it needs no schema
+  // bump: loadMyNumbers() fills it from EMPTY for profiles saved without it.
+  netWorthHistory: null,
 }
 
 function migrateV1(parsed: ProfileData) {
@@ -549,7 +553,7 @@ export function saveModule(tool: keyof typeof MODULE_SCHEMA, values: Record<stri
 
 /**
  * Empty a slot on the active profile (synced numbers and saved inputs).
- * @param {string} slot - a MODULE_SCHEMA tool, 'ledger' or 'insureHistory'
+ * @param {string} slot - a MODULE_SCHEMA tool, 'ledger', 'insureHistory' or 'netWorthHistory'
  */
 export function clearModule(slot: string) {
   if (!(slot in EMPTY) || slot === 'version') return false

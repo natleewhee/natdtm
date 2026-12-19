@@ -220,7 +220,7 @@ Three layers, because each catches what the others cannot:
   form-control outlines reach 3:1. Change a colour token and this tells you
   which pairing you broke.
 - `e2e/a11y.spec.js` (browser) visits every sitemap page plus `/start`,
-  `/me`, `/import`, `/drive/data-status` and a finished InsureCheck result,
+  `/me`, `/me/history`, `/import`, `/drive/data-status` and a finished InsureCheck result,
   in light and dark at desktop and phone width, **with a populated profile**
   (the dashboard and cross-tool banners only exist once numbers are saved).
   Each visit must have no uncaught browser error (a hydration mismatch is
@@ -288,3 +288,13 @@ is still `any`. Tightening those `any`s is incremental work, file by file.
 `npm run typecheck` runs in CI, and the unit tests run as `.ts` through
 Node's built-in type stripping.
 
+
+## React Compiler and zero-argument store reads
+
+The React Compiler is on. It treats a call with no arguments, such as
+`loadMyNumbers()`, as constant and may cache its first result even inside a
+`useMemo` keyed on the store snapshot, so a save made in the same tab never
+reaches the render (the net worth history point was the first thing to need
+that). Components and hooks that re-read the store this way carry a
+`'use no memo'` directive (`useHomeView`, the `/me/history` panel). Prefer
+passing the snapshot into the reader when adding new ones.

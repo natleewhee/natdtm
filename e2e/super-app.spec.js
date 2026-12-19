@@ -216,3 +216,46 @@ test('/house/afford: a link from the sale calculator carries the proceeds over',
   await page.goto('/house/afford?cash=abc&cpf=-5')
   await expect(page.getByLabel('Cash you can put in')).toHaveValue('')
 })
+
+test('net worth history: one point a day, a change line on the home page, and a history page', async ({ page }) => {
+  const KEY = 'ndtm_my_numbers_v1'
+  const profile = (oa) => JSON.stringify({
+    schemaVersion: 1, activeProfileId: 'h', profiles: [{
+      id: 'h', name: 'My Numbers', createdAt: 1, updatedAt: 1,
+      data: {
+        version: 8,
+        retire: { source: 'manual', savedAt: Date.now(), salary: 9000, oaBalance: oa, saBalance: 80000, maBalance: 60000, investmentBalance: 150000, monthlyContribution: 1500 },
+      },
+    }],
+  })
+  // Day 1: a net worth and a single point, so no change line and no history link yet.
+  await page.clock.setFixedTime(new Date('2026-11-01T04:00:00Z'))
+  await page.addInitScript(([k, p]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, p) }, [KEY, profile(120000)])
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: /^Your money/ })).toBeVisible()
+  await expect(page.getByTestId('net-worth-delta')).toHaveCount(0)
+  await page.goto('/me/history')
+  await expect(page.getByRole('heading', { name: 'Not enough days yet' })).toBeVisible()
+
+  // Two weeks later the OA balance is S$10,000 higher.
+  await page.evaluate((k) => {
+    const store = JSON.parse(localStorage.getItem(k))
+    store.profiles[0].data.retire.oaBalance = 130000
+    localStorage.setItem(k, JSON.stringify(store))
+  }, KEY)
+  await page.clock.setFixedTime(new Date('2026-11-15T04:00:00Z'))
+  await page.goto('/')
+  await expect(page.getByTestId('net-worth-delta')).toHaveText('+S$10,000 since 1 Nov')
+  await page.getByRole('link', { name: /See how your net worth has moved/ }).click()
+  await expect(page).toHaveURL(/\/me\/history$/)
+  await expect(page.getByRole('heading', { name: /S\$420,000 on 15 Nov 2026/ })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Net worth from S\$410,000 on 1 Nov 2026 to S\$420,000 on 15 Nov 2026, 2 points/ })).toBeVisible()
+  await expect(page.getByText('+S$10,000')).not.toHaveCount(0)
+  await page.getByText(/Show the data/).click()
+  await expect(page.getByRole('table', { name: /Net worth by day/ })).toContainText('1 Nov 2026')
+
+  // Clearing removes the points but not the numbers.
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Clear this history' }).click()
+  await expect(page.getByRole('heading', { name: 'Not enough days yet' })).toBeVisible()
+})

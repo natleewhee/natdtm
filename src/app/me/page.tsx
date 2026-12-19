@@ -88,6 +88,8 @@ function MePanel() {
         <Link href="/start" className="me-link">Update my numbers →</Link>
         {' '}
         <Link href="/me/summary" className="me-link">Print a one-page summary →</Link>
+        {' '}
+        <Link href="/me/history" className="me-link">Net worth over time →</Link>
       </section>
 
       <section className="me-card" aria-labelledby="me-phone">
