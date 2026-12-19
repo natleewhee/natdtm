@@ -71,6 +71,30 @@ export const RESULT_SCREENS = [
     },
   },
   {
+    name: 'DriveReady comparison',
+    route: '/drive?mode=compare',
+    clock: fx.clock,
+    async reach(page) {
+      const d = fx.drive
+      // Two catalogue cars so both slots resolve; the second is a pricier,
+      // different-banded sibling of the fixture car.
+      const second = { ...d.car, id: 'corolla-plus', name: 'Toyota Corolla Altis Plus', short: 'Corolla Plus', price: d.car.price + 20000, rank: 3 }
+      await page.route('**/drive/api/coe', (route) => route.fulfill({
+        json: { status: 'live', catA: { premium: d.coe.catA }, catB: { premium: d.coe.catB }, month: '2026-11', biddingNo: 2 },
+      }))
+      await page.route('**/drive/api/car-catalog', (route) => route.fulfill({
+        json: { cars: [d.car, second], updatedAt: '2026-11-30' },
+      }))
+      await page.goto(`/drive?mode=compare&carA=${d.car.id}&carB=${second.id}&tenure=${d.tenure}`)
+      await fillAll(page, d.inputs)
+      await page.getByRole('button', { name: /^Compare .* vs .*/ }).click()
+      await expect(page.getByText('Side-by-side comparison', { exact: true })).toBeVisible()
+      await expect(page.getByText('Monthly diff:', { exact: true })).toBeVisible()
+      // Stat boxes count up on both sides; wait for the first to settle.
+      await expect(page.getByText('Monthly instalment', { exact: true }).first().locator('..')).toContainText(d.expected['Monthly instalment'], { timeout: 10_000 })
+    },
+  },
+  {
     name: 'HouseMuch affordability',
     route: '/house/afford',
     async reach(page) {

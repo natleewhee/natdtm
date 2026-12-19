@@ -581,7 +581,7 @@ export default function DriveReadyPage() {
                     <div style={{marginTop:12,background:C.surface,border:`1.5px solid ${C.border}`,borderRadius:C.rL,padding:'20px 24px',boxShadow:C.shadowMd}}>
                       <div style={{fontFamily:C.fontDisplay,fontSize:20,color:C.primary,marginBottom:4}}>Total cost over {dTenure} years</div>
                       <p style={{fontSize:C.sm,color:C.muted,marginBottom:18}}>Downpayment + all monthly instalments combined</p>
-                      {[{r:rA,slot:'A',color:C.ndtm},{r:rB,slot:'B',color:C.blue}].map(({r,slot,color}) => {
+                      {[{r:rA,slot:'A',color:C.primary,badge:C.ndtm},{r:rB,slot:'B',color:C.blue,badge:C.blue}].map(({r,slot,color,badge}) => {
                         const maxTco = Math.max(rA.totalCoo, rB.totalCoo)
                         const pct = (r.totalCoo/maxTco)*100
                         const cheaper = r.totalCoo <= Math.min(rA.totalCoo,rB.totalCoo)
@@ -589,7 +589,7 @@ export default function DriveReadyPage() {
                           <div key={slot} style={{marginBottom:16}}>
                             <div style={{display:'flex',justifyContent:'space-between',marginBottom:7,alignItems:'center'}}>
                               <div style={{display:'flex',alignItems:'center',gap:10}}>
-                                <span style={{background:color,color:'#fff',fontSize:C.xs,fontWeight:700,borderRadius:4,padding:'2px 8px',fontFamily:C.fontMono}}>{slot}</span>
+                                <span style={{background:badge,color:'#fff',fontSize:C.xs,fontWeight:700,borderRadius:4,padding:'2px 8px',fontFamily:C.fontMono}}>{slot}</span>
                                 <span style={{fontSize:C.sm,fontWeight:600,color:C.text}}>{r.car.name}</span>
                                 {cheaper && <span style={{fontSize:C.xs,fontWeight:700,color:C.accentText,background:C.accentBg,border:`1px solid ${C.accent}44`,borderRadius:100,padding:'1px 8px'}}>CHEAPER</span>}
                               </div>
