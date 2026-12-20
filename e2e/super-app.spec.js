@@ -254,6 +254,11 @@ test('net worth history: one point a day, a change line on the home page, and a 
   await page.getByText(/Show the data/).click()
   await expect(page.getByRole('table', { name: /Net worth by day/ })).toContainText('1 Nov 2026')
 
+  // The printable summary quotes the same movement.
+  await page.goto('/me/summary')
+  await expect(page.getByTestId('sum-history')).toContainText('from S$410,000 on 1 November 2026 to S$420,000 on 15 November 2026 (up S$10,000)')
+  await page.goBack()
+
   // Clearing removes the points but not the numbers.
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Clear this history' }).click()
