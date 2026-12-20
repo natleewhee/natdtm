@@ -264,3 +264,36 @@ test('net worth history: one point a day, a change line on the home page, and a 
   await page.getByRole('button', { name: 'Clear this history' }).click()
   await expect(page.getByRole('heading', { name: 'Not enough days yet' })).toBeVisible()
 })
+
+test('the money summary can be saved as a picture, made on the device', async ({ page }) => {
+  const KEY = 'ndtm_my_numbers_v1'
+  const store = JSON.stringify({
+    schemaVersion: 1,
+    activeProfileId: 'h',
+    profiles: [{
+      id: 'h', name: 'My Numbers', createdAt: 1, updatedAt: 1,
+      data: { version: 8, retire: { source: 'manual', savedAt: Date.now(), salary: 9000, oaBalance: 120000, saBalance: 80000, maBalance: 60000, investmentBalance: 150000, monthlyContribution: 1500 } },
+    }],
+  })
+  await page.addInitScript(([k, p]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, p) }, [KEY, store])
+  const outbound = []
+  page.on('request', (r) => { if (r.method() !== 'GET' || r.postData()) outbound.push(r.url()) })
+
+  await page.goto('/me/summary')
+  for (const hide of [false, true]) {
+    const box = page.getByLabel('Leave out the amounts')
+    if (hide) await box.check()
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Save as image' }).click(),
+    ])
+    expect(download.suggestedFilename()).toMatch(/^natdtm-summary-\d{4}-\d{2}-\d{2}\.png$/)
+    const fs = await import('node:fs')
+    const buf = fs.readFileSync(await download.path())
+    expect([...buf.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47])
+    expect(buf.readUInt32BE(16)).toBe(1080)
+    expect(buf.readUInt32BE(20)).toBe(1350)
+    await expect(page.getByRole('status')).toContainText('nothing was uploaded')
+  }
+  expect(outbound).toEqual([])
+})
