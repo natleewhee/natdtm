@@ -6,7 +6,7 @@
 // own print dialog, so nothing is uploaded anywhere.
 
 import Link from 'next/link'
-import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import ShellHeader from '@/components/shared/ShellHeader'
 import ProfileScope from '@/components/shared/ProfileScope'
 import { loadMyNumbers, readStoreSnapshot, subscribeToNumbers, getActiveProfileName } from '@/lib/shared/profile'
@@ -14,8 +14,60 @@ import { summarise, formatTile } from '@/lib/ledger/summary'
 import { buildInsights } from '@/lib/shared/insights'
 import { getTool } from '@/lib/shared/tools'
 import { changeSince, cleanHistory } from '@/lib/shared/history'
+import { renderSummaryPng } from '@/lib/shared/shareImage'
 
 const SERVER = '\u0000server'
+
+
+/** "Save as image" / "Share": a picture of the key figures, drawn here in the browser. */
+function ShareImage({ tiles, nextStep }: { tiles: any[]; nextStep: { title: string, fact: string } | null }) {
+  const [hideAmounts, setHideAmounts] = useState(false)
+  const [status, setStatus] = useState<string | null>(null)
+  const [canShare, setCanShare] = useState(false)
+
+  useEffect(() => {
+    try {
+      const probe = new File([new Blob(['x'])], 'x.png', { type: 'image/png' })
+      setCanShare(typeof navigator.canShare === 'function' && navigator.canShare({ files: [probe] }))
+    } catch { setCanShare(false) }
+  }, [])
+
+  const make = async () => {
+    const dateLabel = new Date().toLocaleDateString('en-SG', { day: 'numeric', month: 'long', year: 'numeric' })
+    return renderSummaryPng({ tiles, nextStep, dateLabel, hideAmounts })
+  }
+  const save = async () => {
+    try {
+      const url = URL.createObjectURL(await make())
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `natdtm-summary-${new Date().toISOString().slice(0, 10)}.png`
+      document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setStatus('Image saved. It was made on this device; nothing was uploaded.')
+    } catch { setStatus('Could not make the image in this browser.') }
+  }
+  const share = async () => {
+    try {
+      const file = new File([await make()], 'natdtm-summary.png', { type: 'image/png' })
+      await navigator.share({ files: [file], title: 'My money summary' })
+    } catch (e: any) {
+      if (e?.name !== 'AbortError') setStatus('Sharing did not work here. Use Save as image instead.')
+    }
+  }
+
+  return (
+    <div className="sum-share">
+      <button type="button" className="me-btn me-btn--ghost" onClick={save}>Save as image</button>
+      {canShare && <button type="button" className="me-btn me-btn--ghost" onClick={share}>Share…</button>}
+      <label className="sum-share-opt">
+        <input type="checkbox" checked={hideAmounts} onChange={(e) => setHideAmounts(e.target.checked)} />
+        Leave out the amounts
+      </label>
+      {status && <p className="me-hint sum-share-status" role="status">{status}</p>}
+    </div>
+  )
+}
 
 function SummaryPanel() {
   const snapshot = useSyncExternalStore(subscribeToNumbers, readStoreSnapshot, () => SERVER)
@@ -52,6 +104,7 @@ function SummaryPanel() {
         <button type="button" className="me-btn" onClick={() => window.print()}>Print / save as PDF</button>
         <Link href="/me" className="me-link">Back to Me</Link>
       </div>
+      <ShareImage tiles={summary.tiles} nextStep={insights[0] ? { title: insights[0].title, fact: insights[0].fact } : null} />
       <h1 className="sum-title">My money summary{name ? ` · ${name}` : ''}</h1>
       <p className="sum-lede">As of {today}. Built from figures entered on this device in nat does the math.</p>
 

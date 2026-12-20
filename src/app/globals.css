@@ -841,7 +841,7 @@ main { min-height: 60vh; }
 .sum-src { color: var(--color-muted); }
 .sum-note { margin-top: 28px; font-size: 12px; color: var(--color-muted); }
 @media print {
-  .shell-header, .shell-footer, .tabbar, [class*='tab-bar'], .sum-actions { display: none !important; }
+  .shell-header, .shell-footer, .tabbar, [class*='tab-bar'], .sum-actions, .sum-share { display: none !important; }
   body { background: #fff !important; }
   .sum-wrap { color: #000; padding: 0; max-width: none; }
   .sum-lede, .sum-note, .sum-src, .sum-table thead th { color: #333; }
@@ -860,3 +860,8 @@ main { min-height: 60vh; }
 .hist-from { font-family: var(--font-body); font-weight: 400; font-size: 12px; color: var(--color-muted); }
 .hist-summary { cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; }
 .hist-scale { font-size: 12px; color: var(--color-muted); margin: 0 0 14px; }
+
+.sum-share { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: -6px 0 20px; }
+.sum-share-opt { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--color-text); cursor: pointer; }
+.sum-share-opt input { width: 20px; height: 20px; accent-color: var(--color-accent); }
+.sum-share-status { flex-basis: 100%; margin: 0; }
