@@ -6,6 +6,7 @@ import { SRS_RETIREMENT_AGE } from '@/lib/retire/srs'
 import ResultHero from '@/components/shared/ResultHero'
 import InsightPill from '@/components/shared/InsightPill'
 import ExploreSection from '@/components/shared/ExploreSection'
+import SaveResultImage from '@/components/shared/SaveResultImage'
 
 function Row({ label, value, tone, bold, indent }: { label?: any; value?: any; tone?: any; bold?: any; indent?: any; }) {
   const color = tone === 'red' ? C.redText : tone === 'green' ? C.greenText : tone === 'blue' ? C.blueText : C.text
@@ -61,6 +62,23 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         <InsightPill label="Required nest egg" value={SGD(requiredNestEgg)} />
         <InsightPill label="Projected portfolio" value={SGD(projectedPortfolio)} tone={onTrack ? 'accent' : 'red'} />
       </div>
+
+      <SaveResultImage card={{
+        tool: 'RetireWell',
+        title: `Retiring at ${retirementAge}`,
+        verdict: onTrack ? 'On track' : 'Gap',
+        tone: onTrack ? 'good' : 'bad',
+        headline: { label: onTrack ? 'Surplus at retirement' : 'Shortfall at retirement', value: `${onTrack ? '+' : '−'}${SGD(Math.abs(gap ?? 0))}` },
+        sentence: `Compared with the nest egg needed to draw ${SGD(desiredMonthlyWithdrawal)} a month (today's dollars) at a ${swr}% withdrawal rate.`,
+        rows: [
+          { label: 'Years to retirement', value: `${yearsToRetirement}` },
+          { label: 'Required nest egg', value: SGD(requiredNestEgg) },
+          { label: 'Projected portfolio', value: SGD(projectedPortfolio) },
+          { label: 'CPF at retirement', value: SGD(cpfTotalFinal) },
+          { label: 'Investments at retirement', value: SGD(investmentFinal) },
+          ...(!onTrack && extraMonthlyNeeded != null ? [{ label: 'Extra saving needed', value: `${SGD(extraMonthlyNeeded)}/mo` }] : []),
+        ],
+      }} />
 
       {!onTrack && extraMonthlyNeeded != null && (
         <div style={{ background: C.amberBg, border: `1px solid ${C.amber}44`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>

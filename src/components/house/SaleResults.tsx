@@ -6,6 +6,7 @@ import { SSD_AS_OF } from '@/lib/house/stampDuty'
 import ResultHero from '@/components/shared/ResultHero'
 import InsightPill from '@/components/shared/InsightPill'
 import ExploreSection from '@/components/shared/ExploreSection'
+import SaveResultImage from '@/components/shared/SaveResultImage'
 import { OverrideField } from '@/components/shared/inputs'
 
 function Row({ label, value, tone, bold, indent }: { label?: any; value?: any; tone?: any; bold?: any; indent?: any; }) {
@@ -80,6 +81,22 @@ export default function SaleResults({
           <InsightPill label="Return on your cash" value={`${cashOnCashReturn >= 0 ? '+' : ''}${(cashOnCashReturn * 100).toFixed(0)}%`} tone={cashOnCashReturn >= 0 ? 'accent' : 'red'} />
         )}
       </div>
+
+      <SaveResultImage card={{
+        tool: 'HouseMuch',
+        title: 'Sale of your property: what you really made',
+        verdict: isProfit ? 'Profit' : 'Loss',
+        tone: isProfit ? 'good' : 'bad',
+        headline: { label: 'True profit or loss', value: `${isProfit ? '+' : '−'}${SGD(Math.abs(trueProfitLoss))}` },
+        sentence: `Sale proceeds minus everything the property cost, including mortgage interest, after ${yearsHeld.toFixed(1)} years.`,
+        rows: [
+          { label: 'Purchase price', value: SGD(purchasePrice) },
+          { label: 'Selling costs', value: SGD(sellingCosts) },
+          { label: 'Cash proceeds', value: SGD(cashProceeds) },
+          { label: 'CPF refund', value: SGD(totalCPFRefund) },
+          ...(cashOnCashReturn != null ? [{ label: 'Return on your cash', value: `${cashOnCashReturn >= 0 ? '+' : ''}${(cashOnCashReturn * 100).toFixed(0)}%` }] : []),
+        ],
+      }} />
 
       {isJoint && (
         <div style={{ background: C.surface, border: `1.5px solid ${C.accent}66`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0', textAlign: 'center' }}>

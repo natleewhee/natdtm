@@ -209,6 +209,6 @@ Still open:
 - **Dashboard tile for affordability** needs cash savings in the profile,
   which no tool stores today.
 - ~~**Results coverage** for DriveReady's compare view and MyLedger's Sankey.~~ Added to `e2e/results-screens.js` (2026-12-19); the compare view's slot A total was invisible in dark mode and is fixed.
-- **Shareable image for individual calculators.** `/me/summary` has "Save as image"; the per-tool result screens do not yet.
+- ~~**Shareable image for individual calculators.**~~ `/me/summary`, TaxWise, RetireWell, HouseMuch (sale and affordability) and DriveReady now have "Save as image" (`SaveResultImage`, `src/lib/shared/resultImage.ts`). InsureCheck (own share modal) and MyLedger do not yet.
 - **Vercel dashboard:** delete old deployments; the code fix only stops new
   ones being heavy.

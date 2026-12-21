@@ -10,6 +10,7 @@ import { RunningCostCard } from './RunningCostCard'
 import { CoeSensitivity } from './CoeSensitivity'
 import { suggestAdjustments } from '@/lib/drive/solve'
 import VerdictBadge from '@/components/shared/VerdictBadge'
+import SaveResultImage from '@/components/shared/SaveResultImage'
 import { calc } from '@/lib/drive/calc'
 import { calcUsed } from '@/lib/drive/used-car'
 
@@ -113,6 +114,23 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
         </p>
       </div>
       <div style={{padding:slim?'14px 18px 22px':'18px 24px 26px'}}>
+        {!slim && (
+          <SaveResultImage card={{
+            tool: 'DriveReady',
+            title: `Can you afford the ${car.name}?`,
+            verdict,
+            tone: verdict === 'Affordable' ? 'good' : verdict === 'Stretch' ? 'neutral' : 'bad',
+            headline: { label: 'Monthly instalment', value: `${SGD(monthly)}/mo` },
+            sentence: `${(ratio * 100).toFixed(1)}% of take-home pay over ${rTenure} years${tdsrExceeded ? ', and above the bank TDSR limit' : ''}.`,
+            rows: [
+              { label: 'Car price', value: SGD(car.price) },
+              { label: 'Loan', value: SGD(loan) },
+              { label: 'Total interest', value: SGD(interest) },
+              { label: 'Burden on take-home', value: `${(ratio * 100).toFixed(1)}%` },
+              { label: 'Total cost of ownership', value: SGD(totalCoo) },
+            ],
+          }} />
+        )}
         {tdsrExceeded && (
           <div style={{background:C.redBg,border:`1px solid ${C.red}44`,borderRadius:C.r,padding:'14px 16px',marginBottom:16,opacity:metricsIn?1:0,transition:'opacity 0.5s'}}>
             <div style={{fontSize:C.xs,fontWeight:700,color:C.redText,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:5}}>⚠ Exceeds MAS TDSR limit</div>

@@ -865,3 +865,5 @@ main { min-height: 60vh; }
 .sum-share-opt { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--color-text); cursor: pointer; }
 .sum-share-opt input { width: 20px; height: 20px; accent-color: var(--color-accent); }
 .sum-share-status { flex-basis: 100%; margin: 0; }
+
+.result-image { justify-content: center; margin: 16px 0 8px; }

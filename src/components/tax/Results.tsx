@@ -6,6 +6,7 @@ import { PERSONAL_RELIEF_CAP } from '@/lib/tax/calc'
 import ResultHero from '@/components/shared/ResultHero'
 import InsightPill from '@/components/shared/InsightPill'
 import ExploreSection from '@/components/shared/ExploreSection'
+import SaveResultImage from '@/components/shared/SaveResultImage'
 
 function Row({ label, value, tone, bold, indent }: { label?: any; value?: any; tone?: any; bold?: any; indent?: any; }) {
   const color = tone === 'red' ? C.redText : tone === 'green' ? C.greenText : tone === 'blue' ? C.blueText : C.text
@@ -59,6 +60,25 @@ export default function TaxResults({ result }: { result?: any; }) {
         <InsightPill label="Marginal rate" value={`${(marginal * 100).toFixed(1)}%`} tone="accent" />
         <InsightPill label="Take-home / month" value={SGD(monthlyTakeHome)} />
       </div>
+
+      <SaveResultImage card={{
+        tool: 'TaxWise',
+        title: `Income tax for YA ${result.ya}`,
+        verdict: tax > 0 ? 'Tax payable' : 'No tax payable',
+        tone: tax > 0 ? 'neutral' : 'good',
+        headline: { label: 'Tax payable', value: SGD(tax) },
+        sentence: tax > 0
+          ? `That is ${(effectiveRate * 100).toFixed(1)}% of everything earned, while the next dollar is taxed at ${(marginal * 100).toFixed(1)}%.`
+          : 'Reliefs bring chargeable income below the threshold, so no tax is payable.',
+        rows: [
+          { label: 'Employment income', value: SGD(employmentIncome) },
+          { label: 'Reliefs claimed', value: SGD(reliefs.capped) },
+          { label: 'Chargeable income', value: SGD(chargeableIncome) },
+          { label: 'Marginal rate', value: `${(marginal * 100).toFixed(1)}%` },
+          { label: 'Effective rate', value: `${(effectiveRate * 100).toFixed(1)}%` },
+          { label: 'Take-home per month', value: SGD(monthlyTakeHome) },
+        ],
+      }} />
 
       {reliefs.cappedOut && (
         <div style={{ background: C.amberBg, border: `1px solid ${C.amber}44`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>
