@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "updated": "2026-12-14",
+    "updated": "2026-12-21",
     "count": 145,
     "note": "Edit prices here and commit. Vercel redeploys automatically. Prices are OTR indicative inclusive of prevailing COE. rateTier: green=EV/hybrid (2.08%), ice=petrol/diesel (2.60%), tesla=Tesla preferential (1.68%) ves: VES rebate (+) or surcharge (-) in S$ under the 2026 schedule (fallback only; the app derives VES from vesBand and the date via VES_SCHEDULE in src/lib/drive/calc.ts). vesBand: A/B/C1/C2/C3. Prices updated 30 Nov 2026 from LTA's Car Cost Update (M032, cars registered in Oct 2026, Oct 1st bidding COE) for the 42 models it quotes; the rest are still from the 23 Jul 2026 dealer pricelists or the Feb 2026 LTA update. Prices updated from LTA lta.gov.sg M032 (cars registered in Nov 2026) where available."
   },
