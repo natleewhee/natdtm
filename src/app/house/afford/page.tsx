@@ -18,6 +18,7 @@ import ShellHeader from '@/components/shared/ShellHeader'
 import ToolHero from '@/components/shared/ToolHero'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ExploreSection from '@/components/shared/ExploreSection'
+import SaveResultImage from '@/components/shared/SaveResultImage'
 
 const num = parseMoney
 const pct = (v: string, d: number) => { const n = Number(v); return v.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : d }
@@ -209,6 +210,20 @@ export default function AffordPage() {
               {u.absd > 0 && <div style={row}><span>Additional Buyer’s Stamp Duty</span><strong>{SGD(u.absd)}</strong></div>}
               <div style={row}><span>Legal and other fees</span><strong>{SGD(u.legalFees)}</strong></div>
               <div style={{ ...row, borderBottom: 'none' }}><span>Upfront total · of which cash</span><strong>{SGD(u.total)} · {SGD(u.cashNeeded)}</strong></div>
+              <SaveResultImage card={{
+                tool: 'HouseMuch',
+                title: 'The most you could buy',
+                headline: { label: 'Most you can buy', value: SGD(result.maxPrice) },
+                sentence: `Loan ${SGD(result.maxLoan)}, about ${SGD(result.monthlyPayment)} a month at ${pct(rate, 0)}% over ${pct(tenure, 0)} years. ${BINDING_COPY[result.binding]}`,
+                rows: [
+                  { label: 'Loan', value: SGD(result.maxLoan) },
+                  { label: 'Monthly repayment', value: SGD(result.monthlyPayment) },
+                  { label: 'Allowed repayment each month', value: SGD(result.incomeBudgetPerMonth) },
+                  { label: 'Downpayment', value: SGD(u.downpayment) },
+                  { label: 'Stamp duty', value: SGD(u.bsd + u.absd) },
+                  { label: 'Cash needed upfront', value: SGD(u.cashNeeded) },
+                ],
+              }} />
             </>
           )}
         </section>

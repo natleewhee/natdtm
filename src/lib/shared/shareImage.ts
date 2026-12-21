@@ -20,9 +20,9 @@ export type CardInput = {
   hideAmounts?: boolean
 }
 
-const DISPLAY = "'Space Grotesk', 'Inter', -apple-system, 'Segoe UI', sans-serif"
-const BODY = "'Inter', -apple-system, 'Segoe UI', sans-serif"
-const MONO = "'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace"
+export const DISPLAY = "'Space Grotesk', 'Inter', -apple-system, 'Segoe UI', sans-serif"
+export const BODY = "'Inter', -apple-system, 'Segoe UI', sans-serif"
+export const MONO = "'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace"
 
 /** The tile ids shown under the net worth, in order, when they have a value. */
 export const CARD_TILE_ORDER = ['capacity', 'tdsr', 'retire', 'tax', 'insure']
@@ -36,7 +36,7 @@ export function pickCardTiles(tiles: Tile[]): { hero: Tile | null, rest: Tile[] 
 }
 
 /** Greedy word wrap into at most `maxLines` lines (the last gets an ellipsis if cut). */
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
   const words = text.split(/\s+/).filter(Boolean)
   const lines: string[] = []
   let line = ''
@@ -57,7 +57,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, max
   return lines
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
   ctx.moveTo(x + r, y)
   ctx.arcTo(x + w, y, x + w, y + h, r)
