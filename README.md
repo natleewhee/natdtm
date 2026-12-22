@@ -30,7 +30,7 @@ and citing its sources.
 | Route | What it does |
 |---|---|
 | `/` | With numbers saved: a "Your money" dashboard (net worth, free to invest, TDSR, Insurance Score, tax, CPF), each tile linking to its tool with a "checked N days ago" stamp, plus up to three cross-tool insights. Without: a "Set up my numbers" card. The tool grid is always below. |
-| Results screens | TaxWise, RetireWell, HouseMuch (sale and affordability) and DriveReady each offer "Save as image" on the answer: a 1080×1350 PNG (`SaveResultImage`, `lib/shared/resultImage.ts`) drawn in the browser, nothing uploaded, with a "leave out the amounts" option. |
+| Results screens | TaxWise, RetireWell, HouseMuch (sale and affordability), DriveReady, MyLedger and InsureCheck (in its share sheet) each offer "Save as image" on the answer: a 1080×1350 PNG (`SaveResultImage`, `lib/shared/resultImage.ts`) drawn in the browser, nothing uploaded, with a "leave out the amounts" option. |
 | `/start` | Six skippable questions that fill every tool's slot at once (`lib/shared/onboarding.ts`). Never overwrites a value typed in a tool. |
 | `/me` | Profiles, backup download/restore, and **Send to my phone**: a QR code / link carrying the numbers in the URL fragment, which browsers never send to a server. |
 | `/me/summary`, `/me/history` | A printable one-page summary (also "Save as image": a 1080×1350 PNG drawn in the browser, optionally with the amounts left out; nothing is uploaded), and net worth over time: one point is kept per day the home page is opened with a net worth on it (in the profile's `netWorthHistory` slot, so backups and transfer links carry it). |
