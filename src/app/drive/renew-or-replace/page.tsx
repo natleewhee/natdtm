@@ -9,6 +9,7 @@ import ShellHeader from '@/components/shared/ShellHeader'
 import { SGD } from '@/lib/shared/money'
 import { MoneyInput, Slider, SelectInput } from '@/components/shared/inputs'
 import { C } from '@/lib/drive/theme'
+import SaveResultImage from '@/components/shared/SaveResultImage'
 
 // Magnitudes only: signs are carried by the surrounding copy.
 const absSGD = (n: number) => SGD(Math.abs(n))
@@ -460,6 +461,19 @@ export default function RenewOrReplacePage() {
                 </div>
               )}
             </div>
+
+            <SaveResultImage card={{
+              tool: 'DriveReady',
+              title: 'Renew or replace your car',
+              verdict: results.verdict.sorted[0].type === 'renew' ? `Renew ${results.verdict.sorted[0].renewYears} years` : results.verdict.sorted[0].type === 'new' ? 'Buy new' : 'Buy used',
+              tone: 'good',
+              headline: { label: 'Cheapest option, per year', value: absSGD(results.verdict.sorted[0].annual) },
+              sentence: results.verdict.headline,
+              rows: results.verdict.sorted.map((o: any) => ({
+                label: o.type === 'renew' ? `Renew ${o.renewYears} years` : o.type === 'new' ? 'Buy new' : 'Buy used',
+                value: `${absSGD(o.annual)}/yr`,
+              })),
+            }} />
 
             {/* Result cards grid */}
             <div style={{display:'grid',gridTemplateColumns:`repeat(${Math.min(results.opts.length,2)}, minmax(0,1fr))`,gap:16,marginBottom:16}}>

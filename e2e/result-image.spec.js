@@ -5,7 +5,7 @@ import { RESULT_SCREENS } from './results-screens.js'
 // Every calculator that offers "Save as image" on its results: the file is a
 // 1080x1350 PNG, made on the device (no request leaves the page for it), and
 // the "leave out the amounts" option still produces a valid image.
-const WITH_IMAGE = ['HouseMuch results', 'RetireWell results', 'DriveReady results', 'HouseMuch affordability', 'TaxWise results', 'MyLedger cashflow diagram']
+const WITH_IMAGE = ['HouseMuch results', 'RetireWell results', 'DriveReady results', 'HouseMuch affordability', 'TaxWise results', 'MyLedger cashflow diagram', 'DriveReady comparison', 'Renew or Replace results', 'MyLedger scenario comparison']
 
 for (const name of WITH_IMAGE) {
   test(`${name} can be saved as an image`, async ({ browser }) => {

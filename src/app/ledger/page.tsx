@@ -22,6 +22,7 @@ import CapacityModule from '@/components/ledger/CapacityModule'
 import ScenarioColumn from '@/components/ledger/ScenarioColumn'
 import BundleEditor from '@/components/ledger/BundleEditor'
 import ComparisonRow from '@/components/ledger/ComparisonRow'
+import SaveResultImage from '@/components/shared/SaveResultImage'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
@@ -420,6 +421,27 @@ export default function MyLedgerPage() {
             <SectionDivider label="Side by side" />
             <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: 20, boxShadow: C.shadow }}>
               <ComparisonRow columns={comparisonColumns} today={today} />
+              {comparisonColumns.length > 1 && (() => {
+                const best = comparisonColumns.reduce((m: any, c: any) => (c.result.band.base > m.result.band.base ? c : m), comparisonColumns[0])
+                const base = comparisonColumns[0]
+                const diff = best.result.band.base - base.result.band.base
+                return (
+                  <SaveResultImage card={{
+                    tool: 'MyLedger',
+                    title: 'What-if paths, side by side',
+                    verdict: best === base ? 'Your current path leads' : `${best.label} leads`,
+                    tone: 'good',
+                    headline: { label: `Best path: ${best.label}, per month`, value: SGD(best.result.band.base) },
+                    sentence: best === base
+                      ? 'The monthly withdrawal your liquid assets can sustain to your plan-until age, in today\'s dollars.'
+                      : `${SGD(diff)} a month more than ${base.label}, sustained to your plan-until age, in today's dollars.`,
+                    rows: comparisonColumns.slice(0, 3).flatMap((c: any) => [
+                      { label: `${c.label}: monthly withdrawal`, value: SGD(c.result.band.base) },
+                      { label: `${c.label}: net worth at retirement`, value: SGD(c.result.netWorthAtRetirement) },
+                    ]),
+                  }} />
+                )
+              })()}
               <p style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 16 }}>
                 The headline is the inflation-adjusted monthly withdrawal your liquid assets (CPF OA/SA + investments + residual cash) sustain to your plan-until age, solved against RetireWell&apos;s own depletion model. Property equity feeds net worth and the asset mix but never the withdrawal figure. See <a href="/ledger/the-math" style={{ color: C.accent }}>the math</a>.
               </p>
