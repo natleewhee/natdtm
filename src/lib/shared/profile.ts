@@ -532,7 +532,7 @@ export const MODULE_SCHEMA = {
   tax: { monthlyTakeHome: num, annualTax: num, marginalRate: num, age: num, ya: num },
   // FlowState's measured monthly figures, now produced by MyLedger's
   // Capacity module; the slot name is kept so stored data stays valid.
-  flow: { livingExpenses: num, monthlySurplus: numOrNull, trueSavingsRate: numOrNull, cashSavingsRate: numOrNull, runwayMonths: numOrNull },
+  flow: { livingExpenses: num, monthlySurplus: numOrNull, trueSavingsRate: numOrNull, cashSavingsRate: numOrNull, runwayMonths: numOrNull, liquidSavings: numOrNull },
 }
 
 /**

@@ -57,6 +57,7 @@ export default function AffordPage() {
     if (s.salary > 0) { setIncome(String(Math.round(s.salary))); filled = true }
     if (s.cpf.oa > 0) { setCpf(String(Math.round(s.cpf.oa))); filled = true }
     if (t.obligations > 0) { setDebt(String(Math.round(t.obligations))); filled = true }
+    if (Number(data.flow?.liquidSavings) > 0) { setCash(String(Math.round(Number(data.flow.liquidSavings)))); filled = true }
     // A link from the sale calculator carries the proceeds to reinvest; those win
     // over the saved profile. Values are digits only, so anything else is ignored.
     const q = new URLSearchParams(window.location.search)
