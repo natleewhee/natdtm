@@ -15,6 +15,7 @@ import { SectionDivider, MoneyInput, Segmented, PercentInput } from '@/component
 import { CarPicker } from '@/components/drive/CarPicker'
 import { UsedCarForm } from '@/components/drive/UsedCarForm'
 import { ResultPanel } from '@/components/drive/ResultPanel'
+import SaveResultImage from '@/components/shared/SaveResultImage'
 import { AffordabilityCeilingCard } from '@/components/drive/AffordabilityCeilingCard'
 import { GaragePanel } from '@/components/drive/GaragePanel'
 import ShellHeader from '@/components/shared/ShellHeader'
@@ -577,6 +578,24 @@ export default function DriveReadyPage() {
                     <ResultPanel r={rA} tenure={dTenure} visible={!!rA} slim/>
                     <ResultPanel r={rB} tenure={dTenure} visible={!!rB} slim/>
                   </div>
+                  {rA&&rB&&rA.canDown&&rB.canDown && (
+                    <SaveResultImage card={{
+                      tool: 'DriveReady',
+                      title: `${rA.car.short} or ${rB.car.short}?`,
+                      verdict: `${rA.totalCoo <= rB.totalCoo ? rA.car.short : rB.car.short} costs less`,
+                      tone: 'good',
+                      headline: { label: 'Difference in total cost', value: SGD(Math.abs(rA.totalCoo - rB.totalCoo)) },
+                      sentence: `Over ${dTenure} years, with the downpayment and every instalment counted. Monthly instalments differ by ${SGD(Math.abs(rA.monthly - rB.monthly))}.`,
+                      rows: [
+                        { label: `${rA.car.short}: monthly`, value: `${SGD(rA.monthly)}/mo` },
+                        { label: `${rB.car.short}: monthly`, value: `${SGD(rB.monthly)}/mo` },
+                        { label: `${rA.car.short}: total cost`, value: SGD(rA.totalCoo) },
+                        { label: `${rB.car.short}: total cost`, value: SGD(rB.totalCoo) },
+                        { label: `${rA.car.short}: burden on pay`, value: `${(rA.ratio * 100).toFixed(1)}%` },
+                        { label: `${rB.car.short}: burden on pay`, value: `${(rB.ratio * 100).toFixed(1)}%` },
+                      ],
+                    }} />
+                  )}
                   {rA&&rB&&rA.canDown&&rB.canDown && (
                     <div style={{marginTop:12,background:C.surface,border:`1.5px solid ${C.border}`,borderRadius:C.rL,padding:'20px 24px',boxShadow:C.shadowMd}}>
                       <div style={{fontFamily:C.fontDisplay,fontSize:20,color:C.primary,marginBottom:4}}>Total cost over {dTenure} years</div>
