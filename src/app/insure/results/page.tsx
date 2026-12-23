@@ -13,6 +13,7 @@ import { loadScoreHistory } from '@/lib/insure/scoreHistory'
 import { saveInsureNumbers } from '@/lib/shared/profile'
 import { downloadRecheckReminder } from '@/lib/insure/recheckReminder'
 import ShellHeader from '@/components/shared/ShellHeader'
+import SaveResultImage from '@/components/shared/SaveResultImage'
 
 const PILLAR_ROWS = (result: Record<string, any>) => {
   const { hosp, resilience, life, premium } = result.pillars
@@ -800,6 +801,16 @@ export default function ResultsPage() {
                 &quot;How covered are you? Check yours free at InsureCheck.&quot;
               </p>
             </div>
+
+            <SaveResultImage card={{
+              tool: 'InsureCheck',
+              title: 'My Insurance Score',
+              verdict: result.band.label,
+              tone: result.finalScore >= 80 ? 'good' : result.finalScore >= 50 ? 'neutral' : 'bad',
+              headline: { label: 'Score out of 100', value: `${result.finalScore}/100` },
+              sentence: 'How covered are you? A free check, with no sign-up.',
+              rows: PILLAR_ROWS(result).map((r: any) => ({ label: r.label, value: r.sublabel })),
+            }} />
 
             <button
               onClick={() => {

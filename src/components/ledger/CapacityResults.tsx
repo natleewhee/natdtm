@@ -6,6 +6,7 @@ import { findTightestMonth, monthsToCloseEmergencyFundGap, DEFAULT_EMERGENCY_FUN
 import { CPF_OW_CEILING, CPF_ANNUAL_CEILING } from '@/lib/retire/cpf'
 import Sankey from './Sankey'
 import TroughChart from './TroughChart'
+import SaveResultImage from '@/components/shared/SaveResultImage'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -92,6 +93,22 @@ export default function CapacityResults({ flow, metrics, primarySchedule, altSch
           )}
         </div>
       </div>
+
+      <SaveResultImage card={{
+        tool: 'MyLedger',
+        title: 'How much of my pay I really keep',
+        verdict: isTight ? `Watch ${MONTHS[primaryTrough.month].slice(0, 3)}` : 'Cash stays positive',
+        tone: isTight ? 'neutral' : 'good',
+        headline: { label: 'True savings rate', value: trueSavingsPct },
+        sentence: `Of total pay including employer CPF, against ${cashSavingsPct} that the bank balance alone suggests.`,
+        rows: [
+          { label: 'Cash savings rate', value: cashSavingsPct },
+          { label: 'Fixed costs, share of take-home', value: fixedCostPct },
+          { label: 'Runway', value: runwayText },
+          { label: 'Saved or invested each month', value: SGD(Math.max(0, flow.surplus)) },
+          ...(primaryTrough ? [{ label: 'Tightest month', value: `${MONTHS[primaryTrough.month]} · ${isTight ? `−${SGD(primaryTrough.shortfall)}` : SGD(primaryTrough.balance)}` }] : []),
+        ],
+      }} />
 
       {gap > 0 && (
         <Callout tone="watch" title={`${SGD(gap)}/month you can't account for`}>
