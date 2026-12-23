@@ -21,6 +21,7 @@ import { buildInsights } from '@/lib/shared/insights'
 import { getTool } from '@/lib/shared/tools'
 import { needsBackup } from '@/lib/shared/transfer'
 import { changeSince, cleanHistory, snapshotNetWorth } from '@/lib/shared/history'
+import { cleanGoal } from '@/lib/shared/goal'
 import { sampleNumbers } from '@/lib/shared/sampleHousehold'
 import { maskFigures, readPrivacy, setPrivacy, subscribeToPrivacy } from '@/lib/shared/privacy'
 import ToolIcon from '@/components/shared/ToolIcon'
@@ -92,7 +93,7 @@ export function useHomeView() {
     if (snapshot === SERVER) return null
     const data = loadMyNumbers()
     const summary = summarise(data)
-    return { summary, insights: summary.hasData ? buildInsights(data) : [], profileName: getActiveProfileName(), backup: needsBackup(summary.hasData), history: cleanHistory(data.netWorthHistory) }
+    return { summary, insights: summary.hasData ? buildInsights(data) : [], profileName: getActiveProfileName(), backup: needsBackup(summary.hasData), history: cleanHistory(data.netWorthHistory), goal: cleanGoal(data.netWorthGoal) }
   }, [snapshot])
 }
 
@@ -166,7 +167,7 @@ export default function HomeDashboard() {
     return <section className="dash dash--pending" aria-hidden="true" />
   }
 
-  const { summary, insights, profileName, backup, history } = view
+  const { summary, insights, profileName, backup, history, goal } = view
   const delta = netWorthDelta(history)
 
   if (!summary.hasData) return <NewVisitorHero />
@@ -174,6 +175,8 @@ export default function HomeDashboard() {
   const mask = hide ? maskFigures : (x: any) => x
   const netWorth = summary.tiles.find((t) => t.id === 'netWorth')
   const netValue = netWorth ? formatTile(netWorth) : null
+  const goalNow = goal != null && netWorth?.value != null ? Math.max(0, Math.round((netWorth.value / goal) * 100)) : null
+  const goalLine = goal != null && goalNow != null ? `${goalNow}% of your S$${goal.toLocaleString('en-SG')} goal` : null
   const rest = summary.tiles.filter((t) => t.id !== 'netWorth')
   const [nextStep, ...moreInsights] = insights
 
@@ -206,6 +209,7 @@ export default function HomeDashboard() {
               ? <span className="dash-hero-value">{mask(netValue)}</span>
               : <span className="dash-tile-add">+ Add your balances</span>}
             {delta && <span className="dash-hero-delta" data-testid="net-worth-delta">{mask(delta)}</span>}
+            {goalLine && <span className="dash-hero-delta" data-testid="net-worth-goal">{mask(goalLine)}</span>}
             <span className="dash-hero-sub">{mask(netWorth.sub)}</span>
             {netWorth.checked && <span className="dash-tile-checked">Checked {netWorth.checked}</span>}
           </Link>
