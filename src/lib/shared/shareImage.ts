@@ -18,6 +18,8 @@ export type CardInput = {
   /** Shown top right, e.g. "20 December 2026". */
   dateLabel: string
   hideAmounts?: boolean
+  /** Optional line under the net worth, e.g. "42% of your S$1,000,000 goal". */
+  goalLine?: string | null
 }
 
 export const DISPLAY = "'Space Grotesk', 'Inter', -apple-system, 'Segoe UI', sans-serif"
@@ -106,6 +108,11 @@ export function drawSummaryCard(canvas: HTMLCanvasElement, input: CardInput) {
     ctx.fillStyle = C.muted
     ctx.font = `400 28px ${BODY}`
     ctx.fillText(show(hero.sub), PAD, 232 + 40 + 140 + 56)
+    if (input.goalLine) {
+      ctx.fillStyle = C.accentText
+      ctx.font = `600 28px ${BODY}`
+      ctx.fillText(show(input.goalLine), PAD, 232 + 40 + 140 + 56 + 44)
+    }
   }
 
   // Tiles, two across.
