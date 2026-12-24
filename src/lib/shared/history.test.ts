@@ -59,3 +59,12 @@ test('cleanHistory drops junk, rounds and sorts', () => {
   assert.deepEqual(cleanHistory(null), [])
   assert.deepEqual(cleanHistory([{ t: 2, nw: 5.6 }, { t: 1, nw: 'x' }, null, { t: 1, nw: 3 }]), [{ t: 1, nw: 3 }, { t: 2, nw: 6 }])
 })
+
+test('history exports as dated CSV rows in Singapore time', async () => {
+  const { historyToCsv, sgtDate } = await import('./history.ts')
+  // 17:00 UTC on 1 Nov is already 2 Nov in Singapore.
+  assert.equal(sgtDate(Date.UTC(2026, 10, 1, 17, 0)), '2026-11-02')
+  const csv = historyToCsv([{ t: Date.UTC(2026, 10, 1, 4), nw: 410000.4 }, { t: Date.UTC(2026, 10, 15, 4), nw: -2500 }])
+  assert.equal(csv, 'date,net_worth_sgd\r\n2026-11-01,410000\r\n2026-11-15,-2500\r\n')
+  assert.equal(historyToCsv([]), 'date,net_worth_sgd\r\n')
+})

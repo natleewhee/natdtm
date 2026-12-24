@@ -79,3 +79,14 @@ export function loadNetWorthHistory(): NetWorthPoint[] {
 export function clearNetWorthHistory() {
   writeSlot('netWorthHistory', null)
 }
+
+/** The Singapore calendar date of an instant, as YYYY-MM-DD. */
+export const sgtDate = (t: number) => new Date(t + SGT_OFFSET).toISOString().slice(0, 10)
+
+/**
+ * The saved points as CSV, oldest first: one row per day, `date,net_worth_sgd`.
+ * Whole dollars, no thousands separators, so a spreadsheet reads the number.
+ */
+export function historyToCsv(points: NetWorthPoint[]): string {
+  return ['date,net_worth_sgd', ...points.map((p) => `${sgtDate(p.t)},${Math.round(p.nw)}`)].join('\r\n') + '\r\n'
+}

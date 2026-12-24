@@ -9,7 +9,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react'
 import ShellHeader from '@/components/shared/ShellHeader'
 import ProfileScope from '@/components/shared/ProfileScope'
 import { readStoreSnapshot, subscribeToNumbers } from '@/lib/shared/profile'
-import { changeSince, clearNetWorthHistory, loadNetWorthHistory, type NetWorthPoint } from '@/lib/shared/history'
+import { changeSince, clearNetWorthHistory, historyToCsv, loadNetWorthHistory, sgtDate, type NetWorthPoint } from '@/lib/shared/history'
 import { loadNetWorthGoal, projectGoal, saveNetWorthGoal, cleanGoal, type GoalProgress } from '@/lib/shared/goal'
 import { parseMoneyOrNull } from '@/lib/shared/money'
 import { maskFigures, readPrivacy, subscribeToPrivacy } from '@/lib/shared/privacy'
@@ -109,6 +109,15 @@ function HistoryPanel() {
     { label: 'Since the first point', c: changeSince(points, 100_000, now) },
   ].filter((r) => r.c)
 
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([historyToCsv(points)], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `natdtm-net-worth-${sgtDate(now)}.csv`
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
   const clear = () => {
     if (window.confirm('Clear the saved net worth history for this profile? Your numbers in each tool are not touched.')) clearNetWorthHistory()
   }
@@ -189,9 +198,10 @@ function HistoryPanel() {
 
       <section className="me-card" aria-labelledby="hist-manage">
         <h2 id="hist-manage" className="me-h2">Keep or clear</h2>
-        <p className="me-hint">The history is part of this profile, so a backup file or a transfer link carries it too.</p>
+        <p className="me-hint">The history is part of this profile, so a backup file or a transfer link carries it too. The CSV has one row per day for a spreadsheet, and always shows the real figures, even when amounts are hidden on screen.</p>
         <div className="me-row">
           <Link href="/me" className="me-link">Back to Me</Link>
+          {points.length > 0 && <button type="button" className="me-btn me-btn--ghost" onClick={download}>Download as CSV</button>}
           {points.length > 0 && <button type="button" className="me-btn me-btn--ghost" onClick={clear}>Clear this history</button>}
         </div>
       </section>
