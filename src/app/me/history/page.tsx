@@ -10,6 +10,8 @@ import ShellHeader from '@/components/shared/ShellHeader'
 import ProfileScope from '@/components/shared/ProfileScope'
 import { readStoreSnapshot, subscribeToNumbers } from '@/lib/shared/profile'
 import { changeSince, clearNetWorthHistory, loadNetWorthHistory, type NetWorthPoint } from '@/lib/shared/history'
+import { loadNetWorthGoal, projectGoal, saveNetWorthGoal, cleanGoal, type GoalProgress } from '@/lib/shared/goal'
+import { parseMoneyOrNull } from '@/lib/shared/money'
 import { maskFigures, readPrivacy, subscribeToPrivacy } from '@/lib/shared/privacy'
 
 const SERVER = '\u0000server'
@@ -17,6 +19,7 @@ const W = 640, H = 220, PAD_L = 8, PAD_R = 8, PAD_T = 14, PAD_B = 14
 
 const sgd = (n: number) => `${n < 0 ? '−' : ''}S$${Math.abs(Math.round(n)).toLocaleString('en-SG')}`
 const signed = (n: number) => (n === 0 ? 'No change' : `${n < 0 ? '−' : '+'}S$${Math.abs(Math.round(n)).toLocaleString('en-SG')}`)
+const month = (t: number) => new Date(t).toLocaleDateString('en-SG', { month: 'long', year: 'numeric', timeZone: 'Asia/Singapore' })
 const day = (t: number) => new Date(t).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' })
 
 /** The line, scaled to the chart box. Time runs left to right on a true time axis. */
@@ -31,6 +34,59 @@ function chartPaths(points: NetWorthPoint[]) {
   return { line, area, last: { x: x(t1), y: y(points[points.length - 1].nw) }, lo, hi }
 }
 
+
+function goalLine(g: GoalProgress, mask: (x: string) => string): string {
+  switch (g.status) {
+    case 'reached': return 'You are there. Raise the goal when you are ready for the next one.'
+    case 'on-pace': return mask(`At your recent pace of ${signed(g.perMonth!)} a month, you would reach it around ${month(g.etaMs!)}. That is a straight line through your own points, not a forecast.`)
+    case 'not-moving': return mask(`Your net worth has not been rising lately (${signed(g.perMonth!)} a month), so there is no date to give.`)
+    case 'far-off': return 'At your recent pace this is more than 50 years away, so there is no sensible date to give.'
+    default: return 'Come back after a couple of weeks of history and a pace appears here.'
+  }
+}
+
+function GoalCard({ goal, progress, mask }: { goal: number | null, progress: GoalProgress | null, mask: (x: string) => string }) {
+  const [draft, setDraft] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const n = parseMoneyOrNull(draft)
+    if (n == null || cleanGoal(n) == null) { setError('Enter an amount above zero, such as 1,000,000.'); return }
+    setError(null)
+    saveNetWorthGoal(n)
+    setDraft('')
+  }
+  const pct = progress ? Math.round(progress.fraction * 100) : 0
+  return (
+    <section className="me-card" aria-labelledby="goal-h">
+      <h2 id="goal-h" className="me-h2">Your goal</h2>
+      {goal != null && progress && (
+        <div data-testid="goal-progress">
+          <p className="goal-head">
+            <strong>{mask(sgd(progress.current))}</strong> of <strong>{mask(sgd(goal))}</strong> · {pct}%
+          </p>
+          <div className="goal-bar" role="progressbar" aria-label="Progress to your net worth goal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+            <div className="goal-fill" style={{ width: `${pct}%` }} />
+          </div>
+          <p className="me-hint">{goalLine(progress, mask)}</p>
+        </div>
+      )}
+      {goal != null && !progress && (
+        <p className="me-hint">Your goal is {mask(sgd(goal))}. There is no net worth saved yet to measure against it.</p>
+      )}
+      <form onSubmit={submit} className="goal-form">
+        <label htmlFor="goal-input" className="goal-label">{goal == null ? 'Net worth goal (S$)' : 'Change the goal (S$)'}</label>
+        <div className="me-row">
+          <input id="goal-input" className="goal-input" inputMode="numeric" autoComplete="off" placeholder="1,000,000" value={draft} onChange={(e) => setDraft(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? 'goal-err' : undefined} />
+          <button type="submit" className="me-btn">{goal == null ? 'Set goal' : 'Update'}</button>
+          {goal != null && <button type="button" className="me-btn me-btn--ghost" onClick={() => saveNetWorthGoal(null)}>Remove goal</button>}
+        </div>
+        {error && <p id="goal-err" className="goal-err" role="alert">{error}</p>}
+      </form>
+    </section>
+  )
+}
+
 function HistoryPanel() {
   // Reads the store inside a useMemo keyed on the store snapshot; the React
   // Compiler would treat the argument-less loader as constant and keep the
@@ -40,11 +96,13 @@ function HistoryPanel() {
   const hide = useSyncExternalStore(subscribeToPrivacy, readPrivacy, () => false)
   const [now] = useState(() => Date.now())
   const points = useMemo(() => (snapshot === SERVER ? [] : loadNetWorthHistory()), [snapshot])
+  const goal = useMemo(() => (snapshot === SERVER ? null : loadNetWorthGoal()), [snapshot])
 
   if (snapshot === SERVER) return <div className="me-wrap" aria-busy="true" />
 
   const mask = hide ? (x: string) => maskFigures(x) as string : (x: string) => x
   const latest = points[points.length - 1]
+  const progress = goal != null ? projectGoal(points, goal, now) : null
   const rows = [
     { label: 'Last 30 days', c: changeSince(points, 30, now) },
     { label: 'Last 90 days', c: changeSince(points, 90, now) },
@@ -62,6 +120,8 @@ function HistoryPanel() {
         A point is kept on each day you open the home page with a net worth on it, so this fills in as you come back.
         It stays in this browser, with the rest of your numbers.
       </p>
+
+      <GoalCard goal={goal} progress={progress} mask={mask} />
 
       {points.length < 2 && (
         <section className="me-card" aria-labelledby="hist-empty">

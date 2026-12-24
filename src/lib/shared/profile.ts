@@ -72,6 +72,9 @@ const EMPTY: ProfileData = {
   // src/lib/shared/history.ts. Additive and nullable, so it needs no schema
   // bump: loadMyNumbers() fills it from EMPTY for profiles saved without it.
   netWorthHistory: null,
+  // A net worth target, a positive whole-dollar number (src/lib/shared/goal.ts).
+  // Additive and nullable like netWorthHistory: no schema bump.
+  netWorthGoal: null,
 }
 
 function migrateV1(parsed: ProfileData) {
@@ -553,7 +556,7 @@ export function saveModule(tool: keyof typeof MODULE_SCHEMA, values: Record<stri
 
 /**
  * Empty a slot on the active profile (synced numbers and saved inputs).
- * @param {string} slot - a MODULE_SCHEMA tool, 'ledger', 'insureHistory' or 'netWorthHistory'
+ * @param {string} slot - a MODULE_SCHEMA tool, 'ledger', 'insureHistory', 'netWorthHistory' or 'netWorthGoal'
  */
 export function clearModule(slot: string) {
   if (!(slot in EMPTY) || slot === 'version') return false

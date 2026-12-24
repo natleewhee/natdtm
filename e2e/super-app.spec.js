@@ -297,3 +297,46 @@ test('the money summary can be saved as a picture, made on the device', async ({
   }
   expect(outbound).toEqual([])
 })
+
+test('a net worth goal shows progress and a straight-line date, and can be removed', async ({ page }) => {
+  const KEY = 'ndtm_my_numbers_v1'
+  const profile = (oa) => JSON.stringify({
+    schemaVersion: 1, activeProfileId: 'h', profiles: [{
+      id: 'h', name: 'My Numbers', createdAt: 1, updatedAt: 1,
+      data: { version: 8, retire: { source: 'manual', savedAt: Date.now(), salary: 9000, oaBalance: oa, saBalance: 80000, maBalance: 60000, investmentBalance: 150000, monthlyContribution: 1500 } },
+    }],
+  })
+  await page.clock.setFixedTime(new Date('2026-11-01T04:00:00Z'))
+  await page.addInitScript(([k, p]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, p) }, [KEY, profile(120000)])
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: /^Your money/ })).toBeVisible()
+  await expect(page.getByTestId('net-worth-goal')).toHaveCount(0)
+
+  await page.goto('/me/history')
+  // A blank or zero goal is refused with a message.
+  await page.getByRole('button', { name: 'Set goal' }).click()
+  await expect(page.locator('#goal-err')).toContainText('above zero')
+  await page.getByLabel('Net worth goal (S$)').fill('1,000,000')
+  await page.getByRole('button', { name: 'Set goal' }).click()
+  await expect(page.getByTestId('goal-progress')).toContainText('S$410,000 of S$1,000,000 · 41%')
+  await expect(page.getByTestId('goal-progress')).toContainText('Come back after a couple of weeks')
+
+  // Two weeks later, S$10,000 higher: 10,000 over 14 days, 590,000 to go, so about 826 days.
+  await page.evaluate((k) => {
+    const store = JSON.parse(localStorage.getItem(k))
+    store.profiles[0].data.retire.oaBalance = 130000
+    localStorage.setItem(k, JSON.stringify(store))
+  }, KEY)
+  await page.clock.setFixedTime(new Date('2026-11-15T04:00:00Z'))
+  await page.goto('/')
+  await expect(page.getByTestId('net-worth-goal')).toHaveText('42% of your S$1,000,000 goal')
+  await page.goto('/me/history')
+  await expect(page.getByTestId('goal-progress')).toContainText('S$420,000 of S$1,000,000 · 42%')
+  await expect(page.getByTestId('goal-progress')).toContainText(/reach it around \w+ 2029/)
+  await expect(page.getByRole('progressbar', { name: /Progress to your net worth goal/ })).toHaveAttribute('aria-valuenow', '42')
+
+  await page.getByRole('button', { name: 'Remove goal' }).click()
+  await expect(page.getByTestId('goal-progress')).toHaveCount(0)
+  await page.goto('/')
+  await expect(page.getByTestId('net-worth-goal')).toHaveCount(0)
+})
