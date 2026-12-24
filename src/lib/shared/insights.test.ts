@@ -242,3 +242,19 @@ test('home equity insight needs both a value and a balance owed below it', () =>
   assert.equal(find({ ...base.house, propertyValue: 300_000, outstandingBalance: 400_000 }), undefined)
   assert.equal(find({ ...base.house, outstandingBalance: null }), undefined)
 })
+
+test('home ceiling insight needs salary, CPF OA and cash savings, and states its assumptions', () => {
+  const data = (liquid: any, oa: any = 150_000) => ({
+    retire: { salary: 10_000, oaBalance: oa, savedAt: NOW },
+    flow: { livingExpenses: 3_000, monthlySurplus: 1_000, trueSavingsRate: 0.3, cashSavingsRate: 0.2, runwayMonths: 8, liquidSavings: liquid },
+  })
+  const find = (d: any) => buildInsights(d, { now: NOW, limit: 20 }).find((i) => i.id === 'home-ceiling')
+  const hit = find(data(120_000))!
+  assert.ok(hit, 'applies with income, CPF OA and cash')
+  assert.match(hit.title, /^Roughly S\$[\d,]+0,000 is the most home these numbers could buy$/)
+  assert.match(hit.fact, /3\.5% over 25 years/)
+  assert.equal(hit.href, '/house/afford')
+  assert.equal(find(data(null)), undefined)
+  assert.equal(find(data(0)), undefined)
+  assert.equal(find(data(120_000, 0)), undefined)
+})

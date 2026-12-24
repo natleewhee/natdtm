@@ -340,3 +340,24 @@ test('a net worth goal shows progress and a straight-line date, and can be remov
   await page.goto('/')
   await expect(page.getByTestId('net-worth-goal')).toHaveCount(0)
 })
+
+test('cash savings from MyLedger carry into the home ceiling insight and the affordability form', async ({ page }) => {
+  const KEY = 'ndtm_my_numbers_v1'
+  const profile = JSON.stringify({
+    schemaVersion: 1, activeProfileId: 'h', profiles: [{
+      id: 'h', name: 'My Numbers', createdAt: 1, updatedAt: 1,
+      data: {
+        version: 8,
+        retire: { source: 'manual', savedAt: Date.now(), salary: 10000, oaBalance: 150000, saBalance: 80000, maBalance: 60000, investmentBalance: 150000, monthlyContribution: 1500 },
+        flow: { source: 'auto', savedAt: Date.now(), livingExpenses: 3000, monthlySurplus: 1000, trueSavingsRate: 0.3, cashSavingsRate: 0.2, runwayMonths: 8, liquidSavings: 120000 },
+      },
+    }],
+  })
+  await page.addInitScript(([k, p]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, p) }, [KEY, profile])
+  await page.goto('/')
+  await expect(page.getByText(/is the most home these numbers could buy/)).toBeVisible()
+  await page.getByRole('link', { name: /See the working in HouseMuch/ }).click()
+  await expect(page).toHaveURL(/\/house\/afford$/)
+  await expect(page.getByLabel('Cash you can put in')).toHaveValue(/120,?000/)
+  await expect(page.getByLabel('CPF Ordinary Account you can use')).toHaveValue(/150,?000/)
+})

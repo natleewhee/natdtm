@@ -13,6 +13,7 @@ import { optimiseReliefs, leverCapacity } from '../tax/optimise.ts'
 import { taxInputsFromForm } from '../tax/fromForm.ts'
 import { ratePercent } from './money.ts'
 import { effectiveRateFromFlat } from './loan.ts'
+import { calcAffordability } from '../house/afford.ts'
 
 const DAY = 86_400_000
 const SGT_OFFSET = 8 * 3_600_000 // Singapore is UTC+8 all year
@@ -69,6 +70,16 @@ export type Insight = {
   href: string
   linkLabel: string
   [key: string]: any
+}
+
+
+/** The most a private bank-financed home could cost on these numbers, or 0. */
+function homeCeiling(d: any, s: Record<string, any>): number {
+  const r = calcAffordability({
+    grossMonthlyIncome: s.salary, existingMonthlyDebt: calcTDSR(s).obligations, cash: Number(d.flow?.liquidSavings) || 0, cpfOA: s.cpf?.oa || 0,
+    propertyKind: 'private', loanSource: 'bank', ratePct: 3.5, tenureYears: 25, absdPct: 0,
+  } as any)
+  return Number.isFinite(r.maxPrice) ? r.maxPrice : 0
 }
 
 export const RULES = [
@@ -185,6 +196,21 @@ export const RULES = [
       }
     },
     toolId: 'house', href: '/house', linkLabel: 'Work out a sale in HouseMuch',
+  },
+  {
+    id: 'home-ceiling',
+    // Needs income, the CPF OA balance and MyLedger's cash savings: all three are
+    // inputs to the ceiling, so without them the figure would be a guess.
+    applies: (d: any, s: Record<string, any>) => s.salary > 0 && s.cpf?.oa > 0 && Number(d.flow?.liquidSavings) > 0 && homeCeiling(d, s) > 0,
+    build: (d: any, s: Record<string, any>) => {
+      const ceiling = homeCeiling(d, s)
+      return {
+        priority: 30,
+        title: `Roughly ${money(Math.round(ceiling / 10_000) * 10_000)} is the most home these numbers could buy`,
+        fact: `That uses your salary, your cash savings, your CPF Ordinary Account and your existing loans, with a private bank loan at 3.5% over 25 years and no extra stamp duty. The tests are standard ones (the debt-servicing ratio and the cash and CPF you can put in), but the rate, tenure, property type and every assumption are yours to change.`,
+      }
+    },
+    toolId: 'house', href: '/house/afford', linkLabel: 'See the working in HouseMuch',
   },
   {
     id: 'living-costs-missing',

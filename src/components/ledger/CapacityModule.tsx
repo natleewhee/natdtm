@@ -363,6 +363,8 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       cashSavingsRate: metrics?.cashSavings ?? null,
       // Months the cash savings would cover; null until savings are entered.
       runwayMonths: num(liquidSavings) > 0 && Number.isFinite(metrics?.runway) ? metrics!.runway : null,
+      // The cash itself, so HouseMuch's affordability can start from it.
+      liquidSavings: num(liquidSavings) > 0 ? num(liquidSavings) : null,
     })
     onCapacityChange?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed off primitives via flow.nodes.living.value/flow.surplus, not the flow object identity (rebuilt every render)
