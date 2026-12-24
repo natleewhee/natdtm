@@ -15,12 +15,13 @@ import { buildInsights } from '@/lib/shared/insights'
 import { getTool } from '@/lib/shared/tools'
 import { changeSince, cleanHistory } from '@/lib/shared/history'
 import { renderSummaryPng } from '@/lib/shared/shareImage'
+import { cleanGoal, projectGoal } from '@/lib/shared/goal'
 
 const SERVER = '\u0000server'
 
 
 /** "Save as image" / "Share": a picture of the key figures, drawn here in the browser. */
-function ShareImage({ tiles, nextStep }: { tiles: any[]; nextStep: { title: string, fact: string } | null }) {
+function ShareImage({ tiles, nextStep, goalLine }: { tiles: any[]; nextStep: { title: string, fact: string } | null; goalLine?: string | null }) {
   const [hideAmounts, setHideAmounts] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const [canShare, setCanShare] = useState(false)
@@ -34,7 +35,7 @@ function ShareImage({ tiles, nextStep }: { tiles: any[]; nextStep: { title: stri
 
   const make = async () => {
     const dateLabel = new Date().toLocaleDateString('en-SG', { day: 'numeric', month: 'long', year: 'numeric' })
-    return renderSummaryPng({ tiles, nextStep, dateLabel, hideAmounts })
+    return renderSummaryPng({ tiles, nextStep, dateLabel, hideAmounts, goalLine })
   }
   const save = async () => {
     try {
@@ -77,11 +78,11 @@ function SummaryPanel() {
     const data = loadMyNumbers()
     const summary = summarise(data)
     const history = cleanHistory(data.netWorthHistory)
-    return { summary, insights: summary.hasData ? buildInsights(data) : [], name: getActiveProfileName(), history, since: changeSince(history, 90, now) }
+    return { summary, insights: summary.hasData ? buildInsights(data) : [], name: getActiveProfileName(), history, since: changeSince(history, 90, now), goal: (() => { const g = cleanGoal(data.netWorthGoal); return g != null && history.length ? projectGoal(history, g, now) : null })() }
   }, [snapshot, now])
 
   if (!view) return <div className="sum-wrap" aria-busy="true" />
-  const { summary, insights, name, history, since } = view
+  const { summary, insights, name, history, since, goal } = view
 
   if (!summary.hasData) {
     return (
@@ -96,6 +97,7 @@ function SummaryPanel() {
   const today = new Date().toLocaleDateString('en-SG', { day: 'numeric', month: 'long', year: 'numeric' })
   const filled = summary.tiles.filter((t) => formatTile(t) != null)
   const money = (n: number) => `S$${Math.abs(Math.round(n)).toLocaleString('en-SG')}`
+  const goalLine = goal ? `${Math.round(goal.fraction * 100)}% of your ${money(goal.target)} goal` : null
   const shortDate = (t: number) => new Date(t).toLocaleDateString('en-SG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Singapore' })
 
   return (
@@ -104,7 +106,7 @@ function SummaryPanel() {
         <button type="button" className="me-btn" onClick={() => window.print()}>Print / save as PDF</button>
         <Link href="/me" className="me-link">Back to Me</Link>
       </div>
-      <ShareImage tiles={summary.tiles} nextStep={insights[0] ? { title: insights[0].title, fact: insights[0].fact } : null} />
+      <ShareImage tiles={summary.tiles} nextStep={insights[0] ? { title: insights[0].title, fact: insights[0].fact } : null} goalLine={goalLine} />
       <h1 className="sum-title">My money summary{name ? ` · ${name}` : ''}</h1>
       <p className="sum-lede">As of {today}. Built from figures entered on this device in nat does the math.</p>
 
@@ -127,6 +129,15 @@ function SummaryPanel() {
           <h2 id="sum-history" className="sum-h2">Net worth over time</h2>
           <p className="sum-lede" data-testid="sum-history">
             {`Net worth went from ${money(since.from.nw)} on ${shortDate(since.from.t)} to ${money(history[history.length - 1].nw)} on ${shortDate(history[history.length - 1].t)} (${since.delta === 0 ? 'unchanged' : `${since.delta < 0 ? 'down' : 'up'} ${money(since.delta)}`}), from ${history.length} daily points kept in this browser.`}
+          </p>
+        </section>
+      )}
+
+      {goal && goalLine && (
+        <section aria-labelledby="sum-goal">
+          <h2 id="sum-goal" className="sum-h2">Net worth goal</h2>
+          <p className="sum-lede" data-testid="sum-goal">
+            {`${goalLine}: ${money(goal.current)} so far, ${money(goal.remaining)} to go.`}
           </p>
         </section>
       )}

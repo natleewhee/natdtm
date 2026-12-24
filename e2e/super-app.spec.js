@@ -335,6 +335,11 @@ test('a net worth goal shows progress and a straight-line date, and can be remov
   await expect(page.getByTestId('goal-progress')).toContainText(/reach it around \w+ 2029/)
   await expect(page.getByRole('progressbar', { name: /Progress to your net worth goal/ })).toHaveAttribute('aria-valuenow', '42')
 
+  // The printable summary carries the goal too.
+  await page.goto('/me/summary')
+  await expect(page.getByTestId('sum-goal')).toHaveText('42% of your S$1,000,000 goal: S$420,000 so far, S$580,000 to go.')
+  await page.goBack()
+
   await page.getByRole('button', { name: 'Remove goal' }).click()
   await expect(page.getByTestId('goal-progress')).toHaveCount(0)
   await page.goto('/')
