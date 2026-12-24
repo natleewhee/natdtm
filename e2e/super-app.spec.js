@@ -254,6 +254,15 @@ test('net worth history: one point a day, a change line on the home page, and a 
   await page.getByText(/Show the data/).click()
   await expect(page.getByRole('table', { name: /Net worth by day/ })).toContainText('1 Nov 2026')
 
+  // The points download as a spreadsheet-ready CSV, real figures, Singapore dates.
+  const [csvDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download as CSV' }).click(),
+  ])
+  expect(csvDownload.suggestedFilename()).toBe('natdtm-net-worth-2026-11-15.csv')
+  const { readFileSync } = await import('node:fs')
+  expect(readFileSync(await csvDownload.path(), 'utf8')).toBe('date,net_worth_sgd\r\n2026-11-01,410000\r\n2026-11-15,420000\r\n')
+
   // The printable summary quotes the same movement.
   await page.goto('/me/summary')
   await expect(page.getByTestId('sum-history')).toContainText('from S$410,000 on 1 November 2026 to S$420,000 on 15 November 2026 (up S$10,000)')
