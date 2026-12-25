@@ -23,7 +23,7 @@ const month = (t: number) => new Date(t).toLocaleDateString('en-SG', { month: 'l
 const day = (t: number) => new Date(t).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' })
 
 /** The line, scaled to the chart box. Time runs left to right on a true time axis. */
-function chartPaths(points: NetWorthPoint[]) {
+function chartPaths(points: NetWorthPoint[], goal: number | null) {
   const t0 = points[0].t, t1 = points[points.length - 1].t
   const lo = Math.min(...points.map((p) => p.nw)), hi = Math.max(...points.map((p) => p.nw))
   const span = hi - lo || 1
@@ -31,7 +31,10 @@ function chartPaths(points: NetWorthPoint[]) {
   const y = (v: number) => PAD_T + (1 - (v - lo) / span) * (H - PAD_T - PAD_B)
   const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.nw).toFixed(1)}`).join(' ')
   const area = `${line} L${x(t1).toFixed(1)} ${H - PAD_B} L${x(t0).toFixed(1)} ${H - PAD_B} Z`
-  return { line, area, last: { x: x(t1), y: y(points[points.length - 1].nw) }, lo, hi }
+  // The goal is drawn only when it falls inside the range the line already covers,
+  // so adding a far-off goal never flattens the line.
+  const goalY = goal != null && goal >= lo && goal <= hi ? y(goal) : null
+  return { line, area, last: { x: x(t1), y: y(points[points.length - 1].nw) }, lo, hi, goalY }
 }
 
 
@@ -144,7 +147,7 @@ function HistoryPanel() {
       )}
 
       {points.length >= 2 && (() => {
-        const { line, area, last, lo, hi } = chartPaths(points)
+        const { line, area, last, lo, hi, goalY } = chartPaths(points, goal)
         const first = points[0]
         return (
           <>
@@ -155,11 +158,18 @@ function HistoryPanel() {
                 aria-label={mask(`Net worth from ${sgd(first.nw)} on ${day(first.t)} to ${sgd(latest.nw)} on ${day(latest.t)}, ${points.length} points. Lowest ${sgd(lo)}, highest ${sgd(hi)}.`)}
               >
                 <path d={area} className="hist-area" />
+                {goalY != null && <line x1={PAD_L} x2={W - PAD_R} y1={goalY} y2={goalY} className="hist-goal" data-testid="hist-goal-line" />}
                 <path d={line} className="hist-line" />
                 <circle cx={last.x} cy={last.y} r="4.5" className="hist-dot" />
               </svg>
               <p className="hist-axis"><span>{day(first.t)}</span><span>{day(latest.t)}</span></p>
               <p className="hist-scale">{mask(`Vertical scale: ${sgd(lo)} at the bottom to ${sgd(hi)} at the top, so small moves look bigger than they are.`)}</p>
+              {goal != null && goalY == null && (
+                <p className="hist-scale" data-testid="hist-goal-note">
+                  {mask(`Your ${sgd(goal)} goal is ${goal > hi ? 'above' : 'below'} this chart, so it is not drawn. The goal card above has the progress.`)}
+                </p>
+              )}
+              {goalY != null && <p className="hist-scale">{mask(`The dashed line is your ${sgd(goal!)} goal.`)}</p>}
               <dl className="hist-changes">
                 {rows.map((r) => (
                   <div key={r.label}>

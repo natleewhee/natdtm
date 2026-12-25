@@ -344,6 +344,16 @@ test('a net worth goal shows progress and a straight-line date, and can be remov
   await expect(page.getByTestId('goal-progress')).toContainText(/reach it around \w+ 2029/)
   await expect(page.getByRole('progressbar', { name: /Progress to your net worth goal/ })).toHaveAttribute('aria-valuenow', '42')
 
+  // The chart draws the goal only when it sits inside the plotted range; here S$1M is far above it.
+  await expect(page.getByTestId('hist-goal-line')).toHaveCount(0)
+  await expect(page.getByTestId('hist-goal-note')).toContainText('S$1,000,000 goal is above this chart')
+  await page.getByLabel('Change the goal (S$)').fill('415,000')
+  await page.getByRole('button', { name: 'Update' }).click()
+  await expect(page.getByTestId('hist-goal-line')).toHaveCount(1)
+  await expect(page.getByTestId('hist-goal-note')).toHaveCount(0)
+  await page.getByLabel('Change the goal (S$)').fill('1,000,000')
+  await page.getByRole('button', { name: 'Update' }).click()
+
   // The printable summary carries the goal too.
   await page.goto('/me/summary')
   await expect(page.getByTestId('sum-goal')).toHaveText('42% of your S$1,000,000 goal: S$420,000 so far, S$580,000 to go.')
