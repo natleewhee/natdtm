@@ -165,7 +165,7 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
     }
 
     const myNumbers = loadMyNumbers()
-    const { house, drive, retire, insure, tax } = myNumbers
+    const { house, drive, retire, insure, tax, flow } = myNumbers
 
     const knownSalary = retire?.salary || drive?.salary || 0
     if (knownSalary > 0) { setSalary(String(Math.round(knownSalary))); setSalaryPrefilled(true) }
@@ -193,6 +193,9 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       setTaxSource('auto')
       setAnnualTax(String(Math.round(tax.annualTax)))
     }
+    // From /start. Without these, the first Calculate here would save them as blank.
+    if (flow?.livingExpenses > 0) setQuickAmount(String(Math.round(flow.livingExpenses)))
+    if (flow?.liquidSavings > 0) setLiquidSavings(String(Math.round(flow.liquidSavings)))
     setHasRestored(true)
   }, [])
 
@@ -365,10 +368,12 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       runwayMonths: num(liquidSavings) > 0 && Number.isFinite(metrics?.runway) ? metrics!.runway : null,
       // The cash itself, so HouseMuch's affordability can start from it.
       liquidSavings: num(liquidSavings) > 0 ? num(liquidSavings) : null,
+      // So the home page counts only the cash part of the instalment, as this module does.
+      housingCpf: house ? Math.min(house.monthlyInstalment, house.cpfServicing) : null,
     })
     onCapacityChange?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed off primitives via flow.nodes.living.value/flow.surplus, not the flow object identity (rebuilt every render)
-  }, [calculated, flow?.nodes.living.value, flow?.surplus, metrics?.trueSavings, metrics?.cashSavings, metrics?.runway, liquidSavings])
+  }, [calculated, flow?.nodes.living.value, flow?.surplus, metrics?.trueSavings, metrics?.cashSavings, metrics?.runway, liquidSavings, house?.monthlyInstalment, house?.cpfServicing])
 
   const addLumpyItem = () => setLumpyItems(items => [...items, { id: nextLumpyId(), label: '', amount: '', month: '0', type: 'expense' }])
   const updateLumpyItem = (id: any, patch: Record<string, any>) => setLumpyItems(items => items.map(i => i.id === id ? { ...i, ...patch } : i))

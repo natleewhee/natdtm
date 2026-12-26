@@ -6,7 +6,7 @@
 // disagree about the same numbers.
 
 import {
-  buildBaselineState, calcNetWorth, calcTDSR, calcInvestmentCapacity, calcTakeHome, TDSR_LIMIT,
+  buildBaselineState, calcNetWorth, calcTDSR, calcMonthlySurplus, calcTakeHome, TDSR_LIMIT,
 } from './calc.ts'
 import { ratePercent } from '../shared/money.ts'
 
@@ -95,6 +95,7 @@ export function summarise(myNumbers: Record<string, any>, now: number = Date.now
 
   // Net worth — anything with a balance contributes.
   const worthSources = ['house', 'drive', 'retire'].filter((k) => filled[k])
+  if (state.cashSavings > 0) worthSources.push('flow')
   if (worthSources.length) {
     const nw = calcNetWorth(state)
     const parts = [
@@ -102,6 +103,7 @@ export function summarise(myNumbers: Record<string, any>, now: number = Date.now
       nw.carEquity ? 'car' : null,
       nw.cpfTotal ? 'CPF' : null,
       nw.investmentBalance ? 'investments' : null,
+      nw.cashSavings ? 'cash' : null,
     ].filter(Boolean)
     tile({
       id: 'netWorth', label: 'Net worth', value: nw.netWorth, format: 'sgd',
@@ -109,14 +111,16 @@ export function summarise(myNumbers: Record<string, any>, now: number = Date.now
       toolId: 'ledger', savedAt: latest(...worthSources.map((k) => d[k].savedAt)),
     })
   } else {
-    tile({ id: 'netWorth', label: 'Net worth', value: null, format: 'sgd', sub: 'Your home, car, CPF and investments in one number', toolId: 'retire', savedAt: null })
+    tile({ id: 'netWorth', label: 'Net worth', value: null, format: 'sgd', sub: 'Your home, car, CPF, investments and cash in one number', toolId: 'retire', savedAt: null })
   }
 
   // Monthly capacity to invest — needs an income.
   if (state.salary > 0) {
     const { exact } = calcTakeHome(state)
+    const surplus = calcMonthlySurplus(state)
     tile({
-      id: 'capacity', label: 'Free to invest', value: calcInvestmentCapacity(state), format: 'sgdMonthly',
+      id: 'capacity', label: surplus < 0 ? 'Short each month' : 'Free to invest', value: Math.abs(surplus), format: 'sgdMonthly',
+      tone: surplus < 0 ? 'warn' : null,
       sub: `${exact ? 'Take-home' : 'Est. take-home'} after ${state.livingExpenses ? 'loans, premiums and living costs' : 'loans and premiums'}`,
       toolId: 'ledger',
       savedAt: latest(d.retire?.savedAt, d.drive?.savedAt, d.tax?.savedAt, d.flow?.savedAt, d.insure?.savedAt),

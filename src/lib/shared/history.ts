@@ -11,7 +11,8 @@
 
 import { loadSlot, writeSlot } from './profile.ts'
 
-export type NetWorthPoint = { t: number, nw: number }
+/** `cash` is how much of `nw` was cash savings; absent on points from before cash was counted. */
+export type NetWorthPoint = { t: number, nw: number, cash?: number }
 
 export const MAX_POINTS = 400
 const DAY = 86_400_000
@@ -27,23 +28,24 @@ const isPoint = (p: any): p is NetWorthPoint => !!p && Number.isFinite(p.t) && N
 /** Clean a stored list: valid points only, oldest first. */
 export function cleanHistory(raw: unknown): NetWorthPoint[] {
   if (!Array.isArray(raw)) return []
-  return raw.filter(isPoint).map((p) => ({ t: p.t, nw: Math.round(p.nw) })).sort((a, b) => a.t - b.t)
+  return raw.filter(isPoint).map((p) => ({ t: p.t, nw: Math.round(p.nw), ...(Number.isFinite(p.cash) ? { cash: Math.round(p.cash!) } : {}) })).sort((a, b) => a.t - b.t)
 }
 
 /**
  * The list after recording `nw` at `now`. Returns the same array reference
  * when nothing needs to change.
  */
-export function recordPoint(list: NetWorthPoint[], nw: number, now: number): NetWorthPoint[] {
+export function recordPoint(list: NetWorthPoint[], nw: number, now: number, cash = 0): NetWorthPoint[] {
   if (!Number.isFinite(nw)) return list
   const value = Math.round(nw)
+  const point: NetWorthPoint = { t: now, nw: value, ...(cash > 0 ? { cash: Math.round(cash) } : {}) }
   const last = list[list.length - 1]
   if (last && sgtDay(last.t) === sgtDay(now)) {
     if (last.nw === value) return list
-    return [...list.slice(0, -1), { t: now, nw: value }].slice(-MAX_POINTS)
+    return [...list.slice(0, -1), point].slice(-MAX_POINTS)
   }
   if (last && last.nw === value && now - last.t < KEEPALIVE_DAYS * DAY) return list
-  return [...list, { t: now, nw: value }].slice(-MAX_POINTS)
+  return [...list, point].slice(-MAX_POINTS)
 }
 
 /**
@@ -62,11 +64,19 @@ export function changeSince(list: NetWorthPoint[], days: number, now: number): {
   return { from, delta: latest.nw - from.nw }
 }
 
+/**
+ * Whether a change is (partly) cash savings being counted for the first time,
+ * so it can be labelled instead of reading as money made.
+ */
+export function cashNewlyCounted(from: NetWorthPoint, latest: NetWorthPoint): boolean {
+  return (latest.cash ?? 0) > 0 && from.cash == null
+}
+
 /** Record today's net worth for the active profile. Returns the stored list. */
-export function snapshotNetWorth(nw: number | null | undefined, now: number = Date.now()): NetWorthPoint[] {
+export function snapshotNetWorth(nw: number | null | undefined, now: number = Date.now(), cash = 0): NetWorthPoint[] {
   const list = loadNetWorthHistory()
   if (nw == null || !Number.isFinite(nw)) return list
-  const next = recordPoint(list, nw, now)
+  const next = recordPoint(list, nw, now, cash)
   if (next !== list) writeSlot('netWorthHistory', next)
   return next
 }

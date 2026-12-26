@@ -14,7 +14,7 @@ import { calcNetWorth, calcTDSR, calcInvestmentCapacity, buildBaselineState } fr
 import { calcMonthlyInstalment } from '@/lib/house/calc'
 import { loadMyNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { runScenario, labelRead } from '@/lib/ledger/scenario/index'
-import { buildScenarioBaseState, buildRetireAssumptions, resolveReference, staleSyncedSlots, toEngineMove, yearError, EMPTY_POSITION, positionFromStore } from '@/lib/ledger/scenario/adapt'
+import { buildScenarioBaseState, buildRetireAssumptions, resolveReference, staleSyncedSlots, toEngineMove, yearError, EMPTY_POSITION, positionFromStore, positionFromSaved, positionToSave, followSynced } from '@/lib/ledger/scenario/adapt'
 import { CAR_CATALOG_ENDPOINT } from '@/lib/drive/endpoints'
 import { MoneyInput, PercentInput, NumberInput, SectionDivider } from '@/components/shared/inputs'
 import PositionEditor from '@/components/ledger/PositionEditor'
@@ -69,6 +69,8 @@ export default function MyLedgerPage() {
   // must never override the user's own manual toggle.
   const capacityInitialized = useRef(false)
   const debounce = useRef<any>(null)
+  // The synced figures the position was last seeded from, to tell an edit from a prefill.
+  const syncedRef = useRef<Record<string, any>>(EMPTY_POSITION)
   // The restore below sets state, which fires the autosave effect once
   // before the user has done anything. Skip that first write so merely
   // visiting a profile does not stamp a default payload into its slot.
@@ -81,11 +83,11 @@ export default function MyLedgerPage() {
     try { setStale(staleSyncedSlots(mn)) } catch { setStale([]) }
     // Seed the current position from whatever the other tools synced; a
     // saved position (below) overrides it field by field.
-    try { setPosition(positionFromStore(mn)) } catch { /* keep EMPTY_POSITION */ }
+    try { syncedRef.current = positionFromStore(mn); setPosition(syncedRef.current) } catch { /* keep EMPTY_POSITION */ }
     const saved = loadToolInputs('ledger')
     if (saved && saved.assumptions) {
       setAssumptions({ ...DEFAULT_ASSUMPTIONS, ...saved.assumptions })
-      if (saved.position) setPosition((cur) => ({ ...cur, ...saved.position }))
+      if (saved.position) setPosition((cur) => positionFromSaved(cur, saved.position))
       if (saved.bundles && saved.bundles.conservative && saved.bundles.base && saved.bundles.optimistic) {
         setBundles({
           conservative: { ...DEFAULT_BUNDLES.conservative, ...saved.bundles.conservative },
@@ -129,7 +131,12 @@ export default function MyLedgerPage() {
   // saveFlowNumbers call FlowState always made); this re-reads it so the
   // read-only capacity figure below updates live as it's filled in (F3),
   // without lifting the whole flow calculation up into this page.
-  const refreshMyNumbers = useCallback(() => setMyNumbers(loadMyNumbers()), [])
+  const refreshMyNumbers = useCallback(() => {
+    const next = loadMyNumbers()
+    setPosition((p) => followSynced(p, syncedRef.current, positionFromStore(next)))
+    syncedRef.current = positionFromStore(next)
+    setMyNumbers(next)
+  }, [])
 
   useEffect(() => {
     // Via the catalog route (Supabase, with the bundled snapshot as its
@@ -148,7 +155,7 @@ export default function MyLedgerPage() {
     if (skipNextAutosave.current) { skipNextAutosave.current = false; return }
     const ok = saveToolInputs('ledger', {
       assumptions,
-      position,
+      position: positionToSave(position, syncedRef.current),
       bundles,
       scenarios: scenarios.filter((s) => s.id !== 'baseline').map((s) => ({ label: s.label, moves: s.moves })),
     })
@@ -370,7 +377,7 @@ export default function MyLedgerPage() {
             <PercentInput id="a-swr" label="Safe withdrawal rate" value={assumptions.swr} onChange={setField('swr')} />
             <MoneyInput
               id="a-ref" label="Monthly spend in retirement" value={assumptions.reference} onChange={setField('reference')}
-              hint={referenceInfo.source === 'flow' ? `FlowState measured S$${Math.round(referenceInfo.reference).toLocaleString('en-SG')}` : referenceInfo.source === 'none' ? 'Needed for the enough / tight / short verdict' : undefined}
+              hint={referenceInfo.source === 'flow' ? `You spend S$${Math.round(referenceInfo.reference).toLocaleString('en-SG')} a month now` : referenceInfo.source === 'none' ? 'Needed for the enough / tight / short verdict' : undefined}
             />
           </div>
         </div>

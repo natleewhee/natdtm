@@ -46,15 +46,12 @@ export const TAKE_HOME_RATE = 0.80
 // cashProceeds/totalCPFRefund are carried through even though the
 // resolved shape below doesn't use them directly — they're there so an
 // "upgrading" scenario can default its sale figures from the last
-// HouseMuch sale calculation instead of asking for them again. Cash
-// savings has no source tool to sync from, so it always starts at zero
-// and is manual-entry only.
+// HouseMuch sale calculation instead of asking for them again.
 /**
  * Builds a baseline ledger state from the shared "My Numbers" store
  * (src/lib/shared/profile.ts) — whatever HouseMuch/DriveReady/RetireWell
  * last saved, filled to zero/null where a module is empty. Cash savings
- * has no source tool to sync from, so it always starts at zero and is
- * manual-entry only.
+ * come from the `flow` slot (MyLedger's Capacity module, or /start).
  * @param {object} myNumbers - The shared "My Numbers" store, keyed by tool (house, drive, retire, insure, tax, flow).
  * @returns {object} A resolved ledger state: salary, monthlyTakeHome, insurancePremium,
  *   livingExpenses, house, car, cpf, investmentBalance, cashSavings.
@@ -74,6 +71,9 @@ export function buildBaselineState(myNumbers: Record<string, any>): Record<strin
     house: house ? {
       outstandingBalance: house.outstandingBalance || 0,
       monthlyInstalment: house.monthlyInstalment || 0,
+      // The part of the instalment that comes out of CPF OA, not the bank
+      // account: HouseMuch or /start's figure, else the Capacity module's.
+      cpfServicing: Math.min(house.monthlyInstalment || 0, Math.max(0, house.cpfServicing ?? flow?.housingCpf ?? 0)),
       propertyValue: house.propertyValue || 0,
       tenureRemaining: house.tenureRemaining ?? null,
       propertyType: house.propertyType || 'private',
@@ -95,7 +95,7 @@ export function buildBaselineState(myNumbers: Record<string, any>): Record<strin
     },
     // RetireWell's "current portfolio value".
     investmentBalance: retire?.investmentBalance || 0,
-    cashSavings: 0,
+    cashSavings: Math.max(0, flow?.liquidSavings || 0),
   }
 }
 
@@ -371,17 +371,26 @@ export function calcTakeHome(state: Record<string, any>): {takeHome: number, exa
 // actually spends on food, transport, utilities and everything else
 // that isn't a loan or insurance premium.
 /**
- * Monthly capacity to invest, right now. Subtracts FlowState's measured
- * living expenses when available, rather than implicitly assuming
- * living costs are zero.
+ * What is left of take-home pay each month after loans, premiums and living
+ * costs. Negative when more goes out than comes in. Only the cash part of a
+ * mortgage counts: instalments paid from CPF OA never touch take-home pay
+ * (they still count in full towards TDSR and MSR).
+ * @param {object} state - A resolved ledger state.
+ * @returns {number} Monthly surplus in dollars, possibly negative.
+ */
+export function calcMonthlySurplus(state: Record<string, any>): number {
+  const { takeHome } = calcTakeHome(state)
+  const cashOut = calcMonthlyObligations(state).total - (state.house?.cpfServicing || 0)
+  return takeHome - cashOut - (state.livingExpenses || 0)
+}
+
+/**
+ * Monthly capacity to invest, right now: the monthly surplus, floored at 0.
  * @param {object} state - A resolved ledger state.
  * @returns {number} Monthly investable capacity in dollars, floored at 0.
  */
 export function calcInvestmentCapacity(state: Record<string, any>): number {
-  const { takeHome } = calcTakeHome(state)
-  const obligations = calcMonthlyObligations(state).total
-  const living = state.livingExpenses || 0
-  return Math.max(0, takeHome - obligations - living)
+  return Math.max(0, calcMonthlySurplus(state))
 }
 
 // Capacity month by month over the accumulation period. Loans END —
@@ -408,7 +417,7 @@ export function buildCapacitySchedule(state: Record<string, any>, months: number
     ? Math.round(state.house.tenureRemaining * 12) : Infinity
   const carMonths = state.car?.tenureRemaining != null
     ? Math.round(state.car.tenureRemaining * 12) : Infinity
-  const mortgage = state.house?.monthlyInstalment || 0
+  const mortgage = (state.house?.monthlyInstalment || 0) - (state.house?.cpfServicing || 0)
   const car = state.car?.monthlyInstalment || 0
 
   const schedule = []

@@ -20,7 +20,7 @@ import { summarise, formatTile } from '@/lib/ledger/summary'
 import { buildInsights } from '@/lib/shared/insights'
 import { getTool } from '@/lib/shared/tools'
 import { needsBackup } from '@/lib/shared/transfer'
-import { changeSince, cleanHistory, snapshotNetWorth } from '@/lib/shared/history'
+import { cashNewlyCounted, changeSince, cleanHistory, snapshotNetWorth } from '@/lib/shared/history'
 import { cleanGoal } from '@/lib/shared/goal'
 import { sampleNumbers } from '@/lib/shared/sampleHousehold'
 import { maskFigures, readPrivacy, setPrivacy, subscribeToPrivacy } from '@/lib/shared/privacy'
@@ -95,18 +95,20 @@ export function useHomeView() {
     if (snapshot === SERVER) return null
     const data = loadMyNumbers()
     const summary = summarise(data)
-    return { summary, insights: summary.hasData ? buildInsights(data) : [], profileName: getActiveProfileName(), backup: needsBackup(summary.hasData), history: cleanHistory(data.netWorthHistory), goal: cleanGoal(data.netWorthGoal), carToCheck: needsOwnerCheck(data.drive) ? { label: data.drive.carLabel ?? null } : null }
+    return { summary, cash: Number(data.flow?.liquidSavings) || 0, insights: summary.hasData ? buildInsights(data) : [], profileName: getActiveProfileName(), backup: needsBackup(summary.hasData), history: cleanHistory(data.netWorthHistory), goal: cleanGoal(data.netWorthGoal), carToCheck: needsOwnerCheck(data.drive) ? { label: data.drive.carLabel ?? null } : null }
   }, [snapshot])
 }
 
 const SIGN_MONEY = (n: number) => `${n < 0 ? '−' : '+'}S$${Math.abs(Math.round(n)).toLocaleString('en-SG')}`
 
 /** "+S$4,200 since 12 Nov" for the hero, or null until there are two days of history. */
-function netWorthDelta(history: { t: number, nw: number }[]) {
+function netWorthDelta(history: { t: number, nw: number, cash?: number }[]) {
   const c = changeSince(history, 30, Date.now())
   if (!c) return null
   const since = new Date(c.from.t).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })
-  return c.delta === 0 ? `Unchanged since ${since}` : `${SIGN_MONEY(c.delta)} since ${since}`
+  if (c.delta === 0) return `Unchanged since ${since}`
+  const note = cashNewlyCounted(c.from, history[history.length - 1]) ? ', now counting your cash' : ''
+  return `${SIGN_MONEY(c.delta)} since ${since}${note}`
 }
 
 /** The first-visit hero: what the site does, one button, and a labelled sample of the result. */
@@ -160,10 +162,11 @@ export default function HomeDashboard() {
   const hide = useSyncExternalStore(subscribeToPrivacy, readPrivacy, () => false)
 
   const netWorthNow = view?.summary.tiles.find((t) => t.id === 'netWorth')?.value
+  const cashNow = view?.cash ?? 0
   useEffect(() => {
     // One point a day for the history page; a no-op when nothing changed.
-    if (typeof netWorthNow === 'number') snapshotNetWorth(netWorthNow)
-  }, [netWorthNow])
+    if (typeof netWorthNow === 'number') snapshotNetWorth(netWorthNow, Date.now(), cashNow)
+  }, [netWorthNow, cashNow])
 
   if (!view) {
     return <section className="dash dash--pending" aria-hidden="true" />

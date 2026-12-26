@@ -13,7 +13,7 @@ import { loadMyNumbers, readStoreSnapshot, subscribeToNumbers, getActiveProfileN
 import { summarise, formatTile } from '@/lib/ledger/summary'
 import { buildInsights } from '@/lib/shared/insights'
 import { getTool } from '@/lib/shared/tools'
-import { changeSince, cleanHistory } from '@/lib/shared/history'
+import { cashNewlyCounted, changeSince, cleanHistory } from '@/lib/shared/history'
 import { renderSummaryPng } from '@/lib/shared/shareImage'
 import { cleanGoal, projectGoal } from '@/lib/shared/goal'
 
@@ -128,7 +128,7 @@ function SummaryPanel() {
         <section aria-labelledby="sum-history">
           <h2 id="sum-history" className="sum-h2">Net worth over time</h2>
           <p className="sum-lede" data-testid="sum-history">
-            {`Net worth went from ${money(since.from.nw)} on ${shortDate(since.from.t)} to ${money(history[history.length - 1].nw)} on ${shortDate(history[history.length - 1].t)} (${since.delta === 0 ? 'unchanged' : `${since.delta < 0 ? 'down' : 'up'} ${money(since.delta)}`}), from ${history.length} daily points kept in this browser.`}
+            {`Net worth went from ${money(since.from.nw)} on ${shortDate(since.from.t)} to ${money(history[history.length - 1].nw)} on ${shortDate(history[history.length - 1].t)} (${since.delta === 0 ? 'unchanged' : `${since.delta < 0 ? 'down' : 'up'} ${money(since.delta)}`}), from ${history.length} daily points kept in this browser.${cashNewlyCounted(since.from, history[history.length - 1]) ? ' Part of the change is cash savings, which were not counted before.' : ''}`}
           </p>
         </section>
       )}

@@ -51,7 +51,7 @@ export function positionFromStore(myNumbers: any) {
   return {
     cpfOa: s(b.cpf?.oa), cpfSa: s(b.cpf?.sa), cpfMa: s(b.cpf?.ma),
     investments: s(b.investmentBalance),
-    cash: '',
+    cash: s(b.cashSavings),
     propertyValue: s(b.house?.propertyValue),
     mortgageBalance: s(b.house?.outstandingBalance),
     mortgageRate: myNumbers?.house?.rate ? String(myNumbers.house.rate) : '',
@@ -60,6 +60,25 @@ export function positionFromStore(myNumbers: any) {
     loansMonthly: s(b.car?.monthlyInstalment),
     loansYearsLeft: b.car?.tenureRemaining != null ? String(b.car.tenureRemaining) : '',
   }
+}
+
+/**
+ * What to save of an edited position: only what differs from the synced
+ * figures. A field that still shows a synced value is saved blank, so it keeps
+ * following the other tools instead of freezing at the day it was saved.
+ */
+export function positionToSave(position: Record<string, any>, synced: Record<string, any>) {
+  return Object.fromEntries(Object.entries(position || {}).map(([k, v]) => [k, v !== '' && String(v) === String(synced?.[k] ?? '') ? '' : v]))
+}
+
+/** Lay saved edits over the synced figures; blank means "follow the synced figure". */
+export function positionFromSaved(synced: Record<string, any>, saved: Record<string, any> = {}) {
+  return { ...synced, ...Object.fromEntries(Object.entries(saved || {}).filter(([, v]) => v !== '' && v != null)) }
+}
+
+/** After the store changes, move fields that still show the old synced value to the new one. */
+export function followSynced(position: Record<string, any>, before: Record<string, any>, after: Record<string, any>) {
+  return positionFromSaved(after, positionToSave(position, before))
 }
 
 // myNumbers: the object loadMyNumbers() returns.
@@ -83,7 +102,7 @@ export function buildScenarioBaseState(myNumbers: any, position: Record<string, 
     startingSA: pick(p.cpfSa, b.cpf?.sa),
     startingMA: pick(p.cpfMa, b.cpf?.ma),
     investmentStart: pick(p.investments, b.investmentBalance),
-    startingCash: Math.max(0, pick(cashRaw, 0)),
+    startingCash: Math.max(0, pick(cashRaw, b.cashSavings)),
     property: hasProperty
       ? {
           value: propertyValue,
@@ -109,6 +128,11 @@ export function buildScenarioBaseState(myNumbers: any, position: Record<string, 
 // assumption fields (already coerced to numbers by the caller).
 export function buildRetireAssumptions(myNumbers: Record<string,any>, fields: Record<string, any> = {}) {
   const r = myNumbers?.retire || {}
+  // An instalment paid from OA isn't subtracted from capacity, so it has to
+  // come out of the OA balance here, until the loan ends.
+  const base = buildBaselineState(myNumbers)
+  const cpfServicing = base.house?.cpfServicing || 0
+  const loanYearsLeft = base.house?.tenureRemaining || DEFAULT_MORTGAGE_TENURE
   return {
     currentAge: fields.currentAge || 0,
     retirementAge: fields.retirementAge || 0,
@@ -121,11 +145,11 @@ export function buildRetireAssumptions(myNumbers: Record<string,any>, fields: Re
     // expenses, the same number the Capacity module shows. RetireWell's own
     // synced monthlyContribution is no longer a fallback here; it's surfaced
     // separately as a comparison (see calcInvestmentCapacity/buildBaselineState).
-    investmentMonthly: calcInvestmentCapacity(buildBaselineState(myNumbers)),
+    investmentMonthly: calcInvestmentCapacity(base),
     rstuAmount: fields.rstuAmount || 0,
     rstuFrequency: fields.rstuFrequency || 'monthly',
-    housingOaMonthly: fields.housingOaMonthly || 0,
-    housingOaUntilAge: fields.housingOaUntilAge ?? null,
+    housingOaMonthly: fields.housingOaMonthly || cpfServicing,
+    housingOaUntilAge: fields.housingOaUntilAge ?? (cpfServicing > 0 ? (fields.currentAge || 0) + loanYearsLeft : null),
     swr: fields.swr || 0,
   }
 }

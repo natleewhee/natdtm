@@ -7,7 +7,7 @@
 // history to tell.
 
 import { loadSlot, writeSlot } from './profile.ts'
-import type { NetWorthPoint } from './history.ts'
+import { cashNewlyCounted, type NetWorthPoint } from './history.ts'
 
 const DAY = 86_400_000
 /** Points older than this are ignored when working out the pace. */
@@ -50,7 +50,8 @@ export function projectGoal(points: NetWorthPoint[], target: number, now: number
 
   // The oldest point inside the window is the other end of the line.
   const cutoff = now - PACE_WINDOW_DAYS * DAY
-  const from = points.find((p) => p.t >= cutoff && p !== latest)
+  // Points from before cash was counted are skipped: the jump isn't progress.
+  const from = points.find((p) => p.t >= cutoff && p !== latest && !cashNewlyCounted(p, latest))
   const days = from ? (latest.t - from.t) / DAY : 0
   if (!from || days < MIN_PACE_DAYS) return { ...base, status: 'need-more-data', perMonth: null, etaMs: null }
 
