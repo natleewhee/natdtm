@@ -9,7 +9,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react'
 import ShellHeader from '@/components/shared/ShellHeader'
 import ProfileScope from '@/components/shared/ProfileScope'
 import { readStoreSnapshot, subscribeToNumbers } from '@/lib/shared/profile'
-import { changeSince, clearNetWorthHistory, historyToCsv, loadNetWorthHistory, sgtDate, type NetWorthPoint } from '@/lib/shared/history'
+import { cashNewlyCounted, changeSince, clearNetWorthHistory, historyToCsv, loadNetWorthHistory, sgtDate, type NetWorthPoint } from '@/lib/shared/history'
 import { loadNetWorthGoal, projectGoal, saveNetWorthGoal, cleanGoal, type GoalProgress } from '@/lib/shared/goal'
 import { parseMoneyOrNull } from '@/lib/shared/money'
 import { maskFigures, readPrivacy, subscribeToPrivacy } from '@/lib/shared/privacy'
@@ -174,7 +174,7 @@ function HistoryPanel() {
                 {rows.map((r) => (
                   <div key={r.label}>
                     <dt>{r.label}</dt>
-                    <dd>{mask(signed(r.c!.delta))}<span className="hist-from"> since {day(r.c!.from.t)}</span></dd>
+                    <dd>{mask(signed(r.c!.delta))}<span className="hist-from"> since {day(r.c!.from.t)}{cashNewlyCounted(r.c!.from, points[points.length - 1]) ? ', now counting your cash' : ''}</span></dd>
                   </div>
                 ))}
               </dl>

@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { vesForBand, VES_SCHEDULE, eeaiCapFor, calcEEAI, calcGovtCosts } from './calc.ts'
+import { vesForBand, VES_SCHEDULE, eeaiCapFor, calcEEAI, calcGovtCosts, calcDepr } from './calc.ts'
 
 test('VES 2026: EV rebate S$22,500; surcharges S$7,500 / S$22,500 / S$35,000', () => {
   const d = '2026-06-01'
@@ -39,4 +39,13 @@ test('government costs use the band, so a C2 car carries the S$22,500 surcharge'
   const car = { omv: 60_000, ves: -15_000, vesBand: 'C2', coe: 'Cat B', rateTier: 'ice', type: 'SUV · Petrol' }
   const g = calcGovtCosts(car, 100_000)
   assert.ok(g.vesAmount === -22_500 || g.vesAmount === -30_000, `vesAmount ${g.vesAmount}`)
+})
+
+test('depreciation and government costs agree on every new car\'s net ARF, before and after the 2027 VES change', (t) => {
+  const { cars } = JSON.parse(readFileSync(new URL('../../../public/data/cars.json', import.meta.url), 'utf8'))
+  for (const day of ['2026-12-20', '2027-01-05']) {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(`${day}T04:00:00Z`) })
+    for (const c of cars) assert.equal(calcDepr(c, 5).netArf, calcGovtCosts(c).netArf, `${c.id} on ${day}`)
+    t.mock.timers.reset()
+  }
 })

@@ -29,8 +29,8 @@ export default function PositionEditor({ position, onChange, synced }: { positio
   return (
     <div>
       <Group title="Cash & investments">
-        <MoneyInput id="pos-cash" label="Cash / savings" value={position.cash} onChange={set('cash')} />
-        <MoneyInput id="pos-inv" label="Investments / stocks" value={position.investments} onChange={set('investments')} hint={hint('investments', 'RetireWell + WhatETF')} />
+        <MoneyInput id="pos-cash" label="Cash / savings" value={position.cash} onChange={set('cash')} hint={hint('cash', 'your cash savings')} />
+        <MoneyInput id="pos-inv" label="Investments / stocks" value={position.investments} onChange={set('investments')} hint={hint('investments', 'RetireWell')} />
       </Group>
 
       <Group title="CPF balances">

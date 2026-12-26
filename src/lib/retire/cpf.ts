@@ -298,22 +298,28 @@ export function prevailingFRS(year: number): number {
 // would push MA above the prevailing BHS are redirected to SA instead
 // (or RA, from 55 — standing in as SA here, same simplification as
 // elsewhere in this file). BHS is revised most years on an announced
-// schedule — historical figures (2017 $52,000 → 2026 $79,000) fit a
-// steady ~4.75% p.a. growth curve within ~0.7% at every point, used here
-// rather than a frozen figure.
+// schedule. Announced years are listed in CPF_BHS_PUBLISHED; later years
+// grow from the last announced figure at ~4.75% p.a., the curve the
+// historical figures (2017 $52,000 → 2026 $79,000) fit within ~0.7%.
 //
 // Crucially, BHS only keeps rising for members under 65 — once you turn
 // 65, YOUR Basic Healthcare Sum is fixed for life at whatever the
 // prevailing figure was that year (a "cohort" figure), even as the
 // prevailing figure keeps climbing for everyone younger. See
 // calc.js's simulateAccumulation for where that freeze is applied.
-export const CPF_BHS_BASE = 79_000
-export const CPF_BHS_BASE_YEAR = 2026
+export const CPF_BHS_PUBLISHED: { year: number, amount: number }[] = [
+  { year: 2026, amount: 79_000 },
+  { year: 2027, amount: 83_000 },
+]
+/** The latest announced BHS: projections for later years grow from here. */
+export const { amount: CPF_BHS_BASE, year: CPF_BHS_BASE_YEAR } = CPF_BHS_PUBLISHED[CPF_BHS_PUBLISHED.length - 1]
 export const CPF_BHS_GROWTH_RATE = 0.0475
 
 /**
- * The Basic Healthcare Sum (MediSave cap) for a given year, grown from
- * the labeled base year at CPF_BHS_GROWTH_RATE p.a. Note: a member's own
+ * The Basic Healthcare Sum (MediSave cap) for a given year: the announced
+ * figure where there is one, else the last announced figure grown at
+ * CPF_BHS_GROWTH_RATE p.a. Years before the first entry use the first
+ * entry. Note: a member's own
  * BHS freezes at whatever the prevailing figure was the year they turned
  * 65 (see creditWithMaOverflow / calc.js's simulateAccumulation) even as
  * this prevailing figure keeps rising for everyone younger.
@@ -321,8 +327,10 @@ export const CPF_BHS_GROWTH_RATE = 0.0475
  * @returns {number} The prevailing BHS in dollars.
  */
 export function prevailingBHS(year: number): number {
-  const yearsFromBase = Math.max(0, year - CPF_BHS_BASE_YEAR)
-  return CPF_BHS_BASE * Math.pow(1 + CPF_BHS_GROWTH_RATE, yearsFromBase)
+  if (year > CPF_BHS_BASE_YEAR) return CPF_BHS_BASE * Math.pow(1 + CPF_BHS_GROWTH_RATE, year - CPF_BHS_BASE_YEAR)
+  let amount = CPF_BHS_PUBLISHED[0].amount
+  for (const e of CPF_BHS_PUBLISHED) if (e.year <= year) amount = e.amount
+  return amount
 }
 
 // Credits a contribution split {oa, sa, ma} onto running balances,

@@ -6,6 +6,7 @@ import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcRetirement } from '@/lib/retire/calc'
 import { monthlyCpfContribution, CPF_OW_CEILING } from '@/lib/retire/cpf'
 import { projectSrsBalance, compareSrsWithdrawalPlans, SRS_RETIREMENT_AGE } from '@/lib/retire/srs'
+import { needsOwnerCheck } from '@/lib/drive/owned'
 import { loadMyNumbers, saveRetireNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { MoneyInput, PercentInput, NumberInput, SectionDivider, Segmented } from '@/components/shared/inputs'
 import RetireResults from '@/components/retire/Results'
@@ -22,6 +23,7 @@ export default function RetireWellPage() {
   const [retirementAge, setRetirementAge] = useState('65')
   const [lifeExpectancy, setLifeExpectancy] = useState('95')
 
+  const [residency, setResidency] = useState('citizen')
   const [salary, setSalary] = useState('')
   const [salaryGrowthRate, setSalaryGrowthRate] = useState('3.0')
   const [annualBonus, setAnnualBonus] = useState('')
@@ -61,8 +63,10 @@ export default function RetireWellPage() {
   // point instead of asking for the same numbers twice.
   useEffect(() => {
     const { house, drive } = loadMyNumbers()
-    setHouseNumbers(house)
-    setDriveNumbers(drive)
+    // Only a real sale has something to hand over. A home added in setup has
+    // no proceeds, and "using" it would wipe the balances below with zeros.
+    setHouseNumbers(house && (house.cashProceeds > 0 || house.totalCPFRefund > 0) ? house : null)
+    setDriveNumbers(drive?.monthlyInstalment > 0 && !needsOwnerCheck(drive) ? drive : null)
   }, [])
 
   const applyHouseNumbers = () => {
@@ -82,6 +86,7 @@ export default function RetireWellPage() {
 
   useEffect(() => {
     const saved = loadToolInputs('retire')
+    setResidency(saved?.residency ?? loadToolInputs('tax')?.residency ?? 'citizen')
     if (saved) {
       setCurrentAge(saved.currentAge ?? '')
       setRetirementAge(saved.retirementAge ?? '65')
@@ -117,7 +122,7 @@ export default function RetireWellPage() {
   useEffect(() => {
     if (!hasRestored) return
     const ok = saveToolInputs('retire', {
-      currentAge, retirementAge, lifeExpectancy,
+      currentAge, retirementAge, lifeExpectancy, residency,
       salary, salaryGrowthRate, annualBonus, startingOA, startingSA, startingMA,
       hasHousingDraw, housingOaMonthly, housingOaUntilAge,
       hasRstu, rstuAmount, rstuFrequency,
@@ -130,7 +135,7 @@ export default function RetireWellPage() {
       setSavedTick(t => t + 1)
     }
   }, [
-    hasRestored, currentAge, retirementAge, lifeExpectancy,
+    hasRestored, currentAge, retirementAge, lifeExpectancy, residency,
     salary, salaryGrowthRate, annualBonus, startingOA, startingSA, startingMA,
     hasHousingDraw, housingOaMonthly, housingOaUntilAge,
     hasRstu, rstuAmount, rstuFrequency,
@@ -150,11 +155,12 @@ export default function RetireWellPage() {
 
   // Live preview of this month's CPF split, shown as soon as age + salary
   // are entered — no need to hit Calculate first.
-  const cpfPreview = num(currentAge) > 0 && num(salary) > 0 ? monthlyCpfContribution(num(salary), num(currentAge)) : null
+  const isForeigner = residency === 'foreigner'
+  const cpfPreview = !isForeigner && num(currentAge) > 0 && num(salary) > 0 ? monthlyCpfContribution(num(salary), num(currentAge)) : null
   const salaryIsCapped = num(salary) > CPF_OW_CEILING
 
   const result = calculated && isReady ? calcRetirement({
-    currentAge: num(currentAge), retirementAge: num(retirementAge), lifeExpectancy: num(lifeExpectancy) || 95,
+    currentAge: num(currentAge), retirementAge: num(retirementAge), lifeExpectancy: num(lifeExpectancy) || 95, isForeigner,
     salary: num(salary), salaryGrowthRate: num(salaryGrowthRate), annualBonus: num(annualBonus),
     startingOA: num(startingOA), startingSA: num(startingSA), startingMA: num(startingMA),
     housingOaMonthly: hasHousingDraw ? num(housingOaMonthly) : 0,
@@ -257,6 +263,19 @@ export default function RetireWellPage() {
             <NumberInput id="life-expectancy" label="Plan until age" hint="For the depletion stress-test. Life expectancy is a median, not a ceiling, so this defaults conservatively higher" value={lifeExpectancy} onChange={(e: any) => setLifeExpectancy(e.target.value)} />
           </div>
 
+          <div style={{ marginTop: 16 }}>
+            <span id="retire-residency-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Residency</span>
+            <Segmented
+              labelledBy="retire-residency-label" value={residency} onChange={setResidency}
+              options={[{ value: 'citizen', label: 'Citizen / PR' }, { value: 'foreigner', label: 'Foreigner' }]}
+            />
+            {isForeigner && (
+              <p style={{ marginTop: 8, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
+                CPF contributions are only made for citizens and PRs, so none are added to this projection.
+              </p>
+            )}
+          </div>
+
           <SectionDivider label="Income & CPF" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <MoneyInput id="salary" label="Monthly salary" value={salary} onChange={(e: any) => setSalary(e.target.value)} />
@@ -343,7 +362,7 @@ export default function RetireWellPage() {
 
           {driveNumbers && (
             <p style={{ marginTop: 10, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
-              From DriveReady{driveNumbers.carLabel ? `, your ${driveNumbers.carLabel}` : ''}: you&apos;re committing {SGD(driveNumbers.monthlyInstalment)}/month to a car loan.
+              From your car{driveNumbers.carLabel ? `, the ${driveNumbers.carLabel}` : ''}: you&apos;re committing {SGD(driveNumbers.monthlyInstalment)}/month to a car loan.
               {num(investmentMonthly) > 0 && ` That's ${(driveNumbers.monthlyInstalment / (num(investmentMonthly) || 1)).toFixed(1)}× your planned monthly investment, which is worth weighing against each other.`}
             </p>
           )}

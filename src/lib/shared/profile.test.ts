@@ -22,7 +22,7 @@ const {
   clearHouseNumbers, clearDriveNumbers, clearRetireNumbers, clearFlowNumbers,
   listProfiles, createProfile, renameProfile, deleteProfile, setActiveProfile, getActiveProfileId,
   exportProfiles, importProfiles,
-  MAX_PROFILES,
+  MAX_PROFILES, clearSynced,
 } = await import('./profile.ts')
 
 test('loadMyNumbers returns empty v8 defaults when nothing stored', () => {
@@ -783,4 +783,18 @@ test('v8: importing a backup made before the removal migrates it and drops the e
   assert.equal(data.version, 8)
   assert.equal(data.tax.annualTax, 4100)
   assert.equal('etf' in data, false)
+})
+
+test('clearSynced drops the synced figures and keeps the saved form', () => {
+  window.localStorage.removeItem('ndtm_my_numbers_v1')
+  saveDriveNumbers({ carValue: 90_000, monthlyInstalment: 1_200 })
+  saveToolInputs('drive', { salaryRaw: '9000' })
+  assert.equal(clearSynced('drive'), true)
+  const { drive } = loadMyNumbers()
+  assert.deepEqual(drive.inputs, { salaryRaw: '9000' })
+  assert.equal(drive.carValue, undefined)
+  assert.equal(drive.savedAt, undefined)
+  saveHouseNumbers({ propertyValue: 1 })
+  clearSynced('house')
+  assert.equal(loadMyNumbers().house, null)
 })

@@ -353,6 +353,16 @@ export function getCOEPremium(car: Record<string, any>, liveCOEPremium: number |
 }
 
 /**
+ * VES amount for a NEW car: from its band and today's schedule, so a
+ * scheduled change (2027's amounts) applies automatically; the stored `ves`
+ * is the fallback. Every new-car figure must use this one lookup, or two
+ * numbers on the same screen can disagree about the car's ARF.
+ */
+export function newCarVes(car: Record<string, any>): number {
+  return (car.vesBand ? vesForBand(car.vesBand) : null) ?? car.ves ?? 0
+}
+
+/**
  * All government-mandated costs for a car: net ARF, excise duty, COE,
  * and registration fee.
  * @param {object} car - The car record (omv, ves, coe, rateTier, type).
@@ -362,9 +372,7 @@ export function getCOEPremium(car: Record<string, any>, liveCOEPremium: number |
  */
 export function calcGovtCosts(car: Record<string, any>, liveCOEPremium: number | null = null): {grossArf: number, vesAmount: number, eeai: number, netArf: number, duty: number, regFee: number, coe: number, total: number} {
   const pureEV = isPureEV(car)
-  // New cars: VES from the car's band and today's schedule, so the 2027
-  // amounts apply automatically; the stored `ves` is the fallback.
-  const ves = (car.vesBand ? vesForBand(car.vesBand) : null) ?? car.ves ?? 0
+  const ves = newCarVes(car)
   const { grossArf, vesAmount, eeai, netArf } = calcNetARF(car.omv, ves, pureEV)
   const duty = car.omv * 0.308
   const regFee = 350
@@ -440,7 +448,7 @@ export function calcPriceGap(car: Record<string, any>, liveCOEPremium: number | 
  */
 export function calcDepr(car: Record<string, any>, y: number, liveCOEPremium: number | null = null): {grossArf: number, netArf: number, eeai: number, coePaid: number, parf: number, coeRebate: number, paperValue: number, totalDepr: number, annualDepr: number, monthlyDepr: number} {
   const pureEV = isPureEV(car)
-  const ves = car.ves ?? 0
+  const ves = newCarVes(car)
   const { grossArf, netArf, eeai } = calcNetARF(car.omv, ves, pureEV)
   const coe = getCOEPremium(car, liveCOEPremium)
   // A car bought today is registered today, so it gets the current schedule

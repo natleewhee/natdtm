@@ -20,7 +20,7 @@ function Row({ label, value, tone, bold, indent }: { label?: any; value?: any; t
 
 export default function RetireResults({ result, srs }: { result?: any; srs?: any; }) {
   if (!result) return null
-  const { retirementAge, lifeExpectancy, accumulation, target, depletion } = result
+  const { retirementAge, lifeExpectancy, accumulation, target, depletion, access } = result
   const {
     oaFinal, saFinal, maFinal, cpfTotalFinal, investmentFinal,
     rstuCappedAtAge, maCappedAtAge, bhsApplicableAtEnd, oaHousingShortfallAge,
@@ -29,7 +29,12 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
     desiredMonthlyWithdrawal, yearsToRetirement, inflatedMonthlyWithdrawal,
     requiredNestEgg, projectedPortfolio, gap, onTrack, extraMonthlyNeeded, swr,
   } = target
-  const { depletedAtAge, lastsToLifeExpectancy } = depletion
+  const { depletedAtAge } = depletion
+  const { shortfallAge, extraAtRetirement, spendableAtRetirement, lockedAtRetirement } = access
+  // Enough on paper, but the CPF part can't be spent in time.
+  const locked = shortfallAge != null && (gap ?? 0) <= 0
+  const verdict = onTrack ? 'On track' : locked ? 'CPF locked' : 'Gap'
+  const headline = `${onTrack ? '+' : '−'}${SGD(locked ? extraAtRetirement : Math.abs(gap ?? 0))}`
 
   return (
     <div style={{ marginTop: 32 }}>
@@ -46,13 +51,15 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
       )}
 
       <ResultHero
-        verdictLabel={onTrack ? 'On track' : 'Gap'}
+        verdictLabel={verdict}
         verdictBg={onTrack ? C.greenBg : C.redBg}
         verdictColor={onTrack ? C.greenText : C.redText}
-        value={`${onTrack ? '+' : '−'}${SGD(Math.abs(gap ?? 0))}`}
+        value={headline}
         sentence={
           onTrack
             ? `Your projected investments + CPF (OA/SA) at retirement cover your desired withdrawal at a ${swr}% safe withdrawal rate, with room to spare.`
+            : locked
+            ? `Your total is big enough, but too much of it is CPF you can't withdraw yet. You'd need this much more in investments at ${retirementAge} to reach 65.`
             : `Your projected investments + CPF (OA/SA) at retirement fall short of what a ${swr}% safe withdrawal rate needs to cover your desired monthly withdrawal.`
         }
       />
@@ -63,12 +70,23 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         <InsightPill label="Projected portfolio" value={SGD(projectedPortfolio)} tone={onTrack ? 'accent' : 'red'} />
       </div>
 
+      {shortfallAge != null && (
+        <div data-testid="cpf-locked" style={{ background: C.redBg, border: `1px solid ${C.red}55`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>
+          <div style={{ fontSize: C.sm, fontWeight: 700, color: C.redText, marginBottom: 4 }}>
+            The money you can spend runs out at age {shortfallAge}
+          </div>
+          <div style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
+            When you stop work at {retirementAge}, you can spend {SGD(spendableAtRetirement)}. The other {SGD(lockedAtRetirement)} is in your CPF. Nothing can be withdrawn before 55. From 55 to 65 you can take out what is left after setting aside your Full Retirement Sum (or S$5,000, if that is more), and the rest starts paying out from 65.
+          </div>
+        </div>
+      )}
+
       <SaveResultImage card={{
         tool: 'RetireWell',
         title: `Retiring at ${retirementAge}`,
-        verdict: onTrack ? 'On track' : 'Gap',
+        verdict,
         tone: onTrack ? 'good' : 'bad',
-        headline: { label: onTrack ? 'Surplus at retirement' : 'Shortfall at retirement', value: `${onTrack ? '+' : '−'}${SGD(Math.abs(gap ?? 0))}` },
+        headline: { label: onTrack ? 'Surplus at retirement' : locked ? 'More investments needed to reach 65' : 'Shortfall at retirement', value: headline },
         sentence: `Compared with the nest egg needed to draw ${SGD(desiredMonthlyWithdrawal)} a month (today's dollars) at a ${swr}% withdrawal rate.`,
         rows: [
           { label: 'Years to retirement', value: `${yearsToRetirement}` },
@@ -76,6 +94,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
           { label: 'Projected portfolio', value: SGD(projectedPortfolio) },
           { label: 'CPF at retirement', value: SGD(cpfTotalFinal) },
           { label: 'Investments at retirement', value: SGD(investmentFinal) },
+          ...(shortfallAge != null ? [{ label: 'Spendable money runs out', value: `Age ${shortfallAge}` }] : []),
           ...(!onTrack && extraMonthlyNeeded != null ? [{ label: 'Extra saving needed', value: `${SGD(extraMonthlyNeeded)}/mo` }] : []),
         ],
       }} />
@@ -99,6 +118,8 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         </div>
         <div style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
           This simulates actually drawing down your investments + CPF (OA/SA) year by year: withdrawing, growing the rest at your assumed money-market return, and escalating the withdrawal with inflation, rather than assuming the 3% rule holds forever. Applying your investment return to the CPF portion too is conservative: CPF&apos;s guaranteed rates typically run higher. The two checks can disagree, especially for a low-return asset like money market funds.
+          {retirementAge < 65 && ' It also treats all of your OA and SA as spendable from the day you retire.'}
+          {' '}CPF LIFE, which pays you for life from 65, isn’t modelled, so what you receive late in life may be higher than this suggests.
         </div>
       </div>
 
@@ -147,7 +168,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
             SRS withdrawal: spreading it out beats a lump sum
           </div>
           <p style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6, marginBottom: 10 }}>
-            Projected SRS balance at age {SRS_RETIREMENT_AGE}: <strong style={{ color: C.text }}>{SGD(srs.balanceAtRetirement)}</strong>. Only half of whatever you withdraw each year counts as taxable income. Spread over more years, each year&apos;s taxable slice is smaller, which matters because Singapore&apos;s tax bands are progressive.
+            Projected SRS balance at age {SRS_RETIREMENT_AGE}: <strong style={{ color: C.text }}>{SGD(srs.balanceAtRetirement)}</strong>. It isn&apos;t counted in the verdict above. Only half of whatever you withdraw each year counts as taxable income. Spread over more years, each year&apos;s taxable slice is smaller, which matters because Singapore&apos;s tax bands are progressive.
           </p>
           {srs.plans.map((plan: any) => (
             <Row
@@ -174,7 +195,8 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
           <Row label="+ CPF Special Account" value={`+${SGD(saFinal)}`} indent />
           <Row label="Projected combined portfolio" value={SGD(projectedPortfolio)} bold />
           <div style={{ height: 10 }} />
-          <Row label={onTrack ? 'Surplus' : 'Gap'} value={SGD(Math.abs(gap ?? 0))} bold tone={onTrack ? 'green' : 'red'} />
+          <Row label={(gap ?? 0) <= 0 ? 'Surplus' : 'Gap'} value={SGD(Math.abs(gap ?? 0))} bold tone={(gap ?? 0) <= 0 ? 'green' : 'red'} />
+          {shortfallAge != null && <Row label="More investments needed to reach 65" value={SGD(extraAtRetirement)} bold tone="red" />}
         </div>
         <p style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 14 }}>
           See <a href="/retire/the-math" style={{ color: C.accent }}>the math</a> for the full formulas and CPF rate tables behind every number on this page.

@@ -217,13 +217,13 @@ test('a hybrid gets no EEAI discount on its ARF', () => {
 
 test('calcNetARF applies EEAI at 45% of ARF for pure EVs', () => {
   // ARF on a $20k OMV is $20k; 45% = $9,000, above the $7,500 cap.
-  const ev = calcNetARF(20_000, 0, true)
+  const ev = calcNetARF(20_000, 0, true, '2026-06-01')
   approx(ev.eeai, 7_500)
   approx(ev.netArf, 12_500)
 })
 
 test('calcNetARF caps EEAI at $7,500', () => {
-  const ev = calcNetARF(80_000, 0, true)
+  const ev = calcNetARF(80_000, 0, true, '2026-06-01')
   approx(ev.eeai, 7_500, 0.01)
 })
 

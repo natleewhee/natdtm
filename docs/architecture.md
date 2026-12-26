@@ -121,8 +121,18 @@ sent to a server.
   `{ applies, build, priority }`; at most three shown. Copy is
   arithmetic, never advice (enforced by `insights.test.js`).
 - **Onboarding** (`lib/shared/onboarding.ts`): `planOnboarding(answers,
-  existing)` is pure and returns `MODULE_SCHEMA` writes plus tool form
-  inputs to fill only where still empty; `/start` applies it.
+  existing)` is pure and returns `MODULE_SCHEMA` writes, slots to clear and
+  tool form inputs; `/start` applies it. A form field is updated only when
+  it is empty or still shows the previous answer, so a different value typed
+  in a tool survives. "No" to a home or car, or an emptied field, removes it.
+- **Owned cars** (`lib/drive/owned.ts`): a DriveReady result reaches the
+  `drive` slot only when the user presses "Add to my numbers" (`source:
+  'mine'`). `source: 'auto'` marks cars saved by the old automatic hand-off;
+  the dashboard asks about those once.
+- **Cash and CPF**: `flow.liquidSavings` counts towards net worth. The part of
+  a mortgage paid from OA (`house.cpfServicing`, else `flow.housingCpf`) is
+  left out of "Free to invest" and drawn from OA in MyLedger's projection;
+  TDSR and MSR use the full instalment.
 - **Transfer** (`lib/shared/transfer.ts`): store → compact JSON →
   `deflate-raw` (`CompressionStream`) → base64url in `/import#v1.…`.
   Falls back to the active profile alone past `QR_MAX_URL_CHARS`. Import

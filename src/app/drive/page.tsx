@@ -10,13 +10,14 @@ import { calcUsed } from '@/lib/drive/used-car'
 import { useDebounce } from '@/lib/drive/hooks'
 import { STORAGE_KEY, serializeToParams, deserializeFromParams, sanitizeState, deserializeFromJSON, mergeRestoredState } from '@/lib/drive/persist'
 import { loadGarage, saveGarage, makeGarageEntry, addEntry, removeEntry, renameEntry, defaultEntryName } from '@/lib/drive/garage'
-import { saveDriveNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
+import { saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { SectionDivider, MoneyInput, Segmented, PercentInput } from '@/components/shared/inputs'
 import { CarPicker } from '@/components/drive/CarPicker'
 import { UsedCarForm } from '@/components/drive/UsedCarForm'
 import { ResultPanel } from '@/components/drive/ResultPanel'
 import SaveResultImage from '@/components/shared/SaveResultImage'
 import { AffordabilityCeilingCard } from '@/components/drive/AffordabilityCeilingCard'
+import OwnCarCard from '@/components/drive/OwnCarCard'
 import { GaragePanel } from '@/components/drive/GaragePanel'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
@@ -223,35 +224,6 @@ export default function DriveReadyPage() {
   const calcForSlot = (condition: string, ...args: any[]) => condition === 'used' ? (calcUsed as any)(...args) : (calc as any)(...args)
   const rA = (calculated && effCarA)                      ? calcForSlot(conditionA, dSalary, dDown, dTenure, effCarA, liveCOE, dExistingDebt, carSharePct) : null
   const rB = (calculated && effCarB && mode==='compare')   ? calcForSlot(conditionB, dSalary, dDown, dTenure, effCarB, liveCOE, dExistingDebt, carSharePct) : null
-
-  // Hand off this car's numbers so RetireWell can nudge against the
-  // monthly cost and MyLedger can use it as a baseline module — stored
-  // locally only. See src/lib/shared/profile.ts.
-  useEffect(() => {
-    if (!rA) return
-    saveDriveNumbers({
-      // Your share only, when this is a joint loan (rA.myMonthlyShare ==
-      // rA.monthly when it isn't) — matches HouseMuch's convention of
-      // persisting an already-scaled instalment, so MyLedger's TDSR-
-      // across-every-loan view counts only what's actually yours.
-      monthlyInstalment: rA.myMonthlyShare,
-      carLabel: rA.car?.short || rA.car?.name || null,
-      salary: rA.salary,
-      loanOutstanding: rA.loan,
-      // rA.tier.rate is a FLAT rate (how car loans in Singapore are
-      // actually quoted) — NOT a reducing-balance annual rate like
-      // house.rate. A flat rate applied to reducing-balance amortization
-      // math would understate the effective rate by roughly half; no
-      // current consumer does that (MyLedger only reads
-      // monthlyInstalment for the car module, never this rate), but
-      // don't wire this into amortization logic without converting it
-      // first.
-      rate: (rA.tier?.rate || 0) * 100,
-      tenureRemaining: rA.tenure,
-      carValue: rA.car?.price,
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed off rA's own primitive fields, not `rA` itself (a new object every render, which would re-save on every keystroke instead of only when these actually change)
-  }, [rA?.myMonthlyShare, rA?.car?.short, rA?.car?.name, rA?.salary, rA?.loan, rA?.tier?.rate, rA?.tenure, rA?.car?.price])
 
   // Accepts "80k"/"1.2m" shorthand alongside plain digits. The displayed
   // field (salary/down/existingDebt) is left as literal typed text while
@@ -559,7 +531,10 @@ export default function DriveReadyPage() {
           {/* RESULTS */}
           <div ref={resultsRef}>
             {mode==='single'
-              ? <ResultPanel r={rA} tenure={dTenure} visible={!!rA}/>
+              ? <>
+                  <ResultPanel r={rA} tenure={dTenure} visible={!!rA}/>
+                  {rA && <OwnCarCard r={rA}/>}
+                </>
               : (
                 <div>
                   {(rA||rB) && (
