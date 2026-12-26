@@ -26,6 +26,8 @@ import { sampleNumbers } from '@/lib/shared/sampleHousehold'
 import { maskFigures, readPrivacy, setPrivacy, subscribeToPrivacy } from '@/lib/shared/privacy'
 import ToolIcon from '@/components/shared/ToolIcon'
 import RetiredNotice from './RetiredNotice'
+import CarCheck from './CarCheck'
+import { needsOwnerCheck } from '@/lib/drive/owned'
 
 const SERVER = '\u0000server'
 const getServerSnapshot = () => SERVER
@@ -93,7 +95,7 @@ export function useHomeView() {
     if (snapshot === SERVER) return null
     const data = loadMyNumbers()
     const summary = summarise(data)
-    return { summary, insights: summary.hasData ? buildInsights(data) : [], profileName: getActiveProfileName(), backup: needsBackup(summary.hasData), history: cleanHistory(data.netWorthHistory), goal: cleanGoal(data.netWorthGoal) }
+    return { summary, insights: summary.hasData ? buildInsights(data) : [], profileName: getActiveProfileName(), backup: needsBackup(summary.hasData), history: cleanHistory(data.netWorthHistory), goal: cleanGoal(data.netWorthGoal), carToCheck: needsOwnerCheck(data.drive) ? { label: data.drive.carLabel ?? null } : null }
   }, [snapshot])
 }
 
@@ -167,7 +169,7 @@ export default function HomeDashboard() {
     return <section className="dash dash--pending" aria-hidden="true" />
   }
 
-  const { summary, insights, profileName, backup, history, goal } = view
+  const { summary, insights, profileName, backup, history, goal, carToCheck } = view
   const delta = netWorthDelta(history)
 
   if (!summary.hasData) return <NewVisitorHero />
@@ -201,6 +203,7 @@ export default function HomeDashboard() {
       </div>
 
       <RetiredNotice />
+      {carToCheck && <CarCheck label={carToCheck.label} />}
       <div className="dash-hero">
         {netWorth && (
           <Link href={getTool(netWorth.toolId)!.route} className="dash-hero-worth">

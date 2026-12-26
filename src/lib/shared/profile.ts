@@ -565,6 +565,17 @@ export function clearModule(slot: string) {
   return save(data)
 }
 
+/**
+ * Forget a tool's synced numbers but keep what was typed in its form, so
+ * "I sold the car" clears the dashboard without emptying DriveReady.
+ */
+export function clearSynced(tool: keyof typeof MODULE_SCHEMA) {
+  const data = loadMyNumbers()
+  const { inputs, inputsSavedAt } = data[tool] || {}
+  data[tool] = inputs ? { inputs, inputsSavedAt } : null
+  return save(data)
+}
+
 /** Raw read of one slot on the active profile (null when empty). */
 export function loadSlot(slot: string) {
   if (!(slot in EMPTY) || slot === 'version') return null

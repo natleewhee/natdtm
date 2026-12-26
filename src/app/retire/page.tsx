@@ -6,6 +6,7 @@ import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcRetirement } from '@/lib/retire/calc'
 import { monthlyCpfContribution, CPF_OW_CEILING } from '@/lib/retire/cpf'
 import { projectSrsBalance, compareSrsWithdrawalPlans, SRS_RETIREMENT_AGE } from '@/lib/retire/srs'
+import { needsOwnerCheck } from '@/lib/drive/owned'
 import { loadMyNumbers, saveRetireNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { MoneyInput, PercentInput, NumberInput, SectionDivider, Segmented } from '@/components/shared/inputs'
 import RetireResults from '@/components/retire/Results'
@@ -65,7 +66,7 @@ export default function RetireWellPage() {
     // Only a real sale has something to hand over. A home added in setup has
     // no proceeds, and "using" it would wipe the balances below with zeros.
     setHouseNumbers(house && (house.cashProceeds > 0 || house.totalCPFRefund > 0) ? house : null)
-    setDriveNumbers(drive?.monthlyInstalment > 0 ? drive : null)
+    setDriveNumbers(drive?.monthlyInstalment > 0 && !needsOwnerCheck(drive) ? drive : null)
   }, [])
 
   const applyHouseNumbers = () => {
@@ -361,7 +362,7 @@ export default function RetireWellPage() {
 
           {driveNumbers && (
             <p style={{ marginTop: 10, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
-              From DriveReady{driveNumbers.carLabel ? `, your ${driveNumbers.carLabel}` : ''}: you&apos;re committing {SGD(driveNumbers.monthlyInstalment)}/month to a car loan.
+              From your car{driveNumbers.carLabel ? `, the ${driveNumbers.carLabel}` : ''}: you&apos;re committing {SGD(driveNumbers.monthlyInstalment)}/month to a car loan.
               {num(investmentMonthly) > 0 && ` That's ${(driveNumbers.monthlyInstalment / (num(investmentMonthly) || 1)).toFixed(1)}× your planned monthly investment, which is worth weighing against each other.`}
             </p>
           )}
