@@ -5,7 +5,7 @@ import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcSale, calcBSD } from '@/lib/house/calc'
 import { resolveJointSharePct } from '@/lib/shared/jointShare'
-import { saveHouseNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
+import { loadSlot, saveHouseNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { FeeInput } from '@/components/house/ui'
 import { MoneyInput, PercentInput, NumberInput, DateInput, Segmented, SectionDivider } from '@/components/shared/inputs'
 import SaleResults from '@/components/house/SaleResults'
@@ -65,12 +65,11 @@ export default function HouseMuchPage() {
   const [agentFeeAtPurchaseMode, setAgentFeeAtPurchaseMode] = useState('manual')
   const [agentFeeAtPurchaseRaw, setAgentFeeAtPurchaseRaw] = useState('')
   const [sunkCost, setSunkCost] = useState('')
-  // Of your CURRENT monthly instalment (not at purchase), how much is
-  // paid via CPF OA rather than cash — optional, and only meaningful for
-  // a mortgage you're still paying off. Not used in any profit/loss math
-  // here; it exists purely to hand off to FlowState's cash-vs-CPF split
-  // (see saveHouseNumbers below), which otherwise has no way to know.
+  // How much of the instalment is paid from CPF OA each month. It has to be
+  // refunded on sale with interest, so it cuts the cash proceeds (never the
+  // profit). Also handed to the dashboard's cash-vs-CPF split.
   const [monthlyCpfServicing, setMonthlyCpfServicing] = useState('')
+  const [personBMonthlyCpfServicing, setPersonBMonthlyCpfServicing] = useState('')
 
   // Sale
   const [salePrice, setSalePrice] = useState('')
@@ -127,6 +126,7 @@ export default function HouseMuchPage() {
       setAgentFeeAtPurchaseRaw(saved.agentFeeAtPurchaseRaw ?? '')
       setSunkCost(saved.sunkCost ?? '')
       setMonthlyCpfServicing(saved.monthlyCpfServicing ?? '')
+      setPersonBMonthlyCpfServicing(saved.personBMonthlyCpfServicing ?? '')
       setSalePrice(saved.salePrice ?? '')
       setSaleDate(saved.saleDate ?? '')
       setAgentFeeAtSaleMode(saved.agentFeeAtSaleMode ?? '1pct')
@@ -139,6 +139,9 @@ export default function HouseMuchPage() {
       setSsdOverride(saved.ssdOverride ?? '')
       setRestoredFromSave(true)
     }
+    // Entered in /start instead: start from it, or calculating would erase it.
+    const known = loadSlot('house')?.cpfServicing
+    if (!saved?.monthlyCpfServicing && known > 0) setMonthlyCpfServicing(String(Math.round(known)))
     setHasRestored(true)
   }, [])
 
@@ -150,7 +153,7 @@ export default function HouseMuchPage() {
     if (!hasRestored) return
     const ok = saveToolInputs('house', {
       propertyType, isJointLoan, yourSharePct, shareMode, myIncome, coBorrowerIncome,
-      personBCpfOutlay, personBCpfPrincipalOverride, personBCpfInterestOverride, cashProceedsSplitMode,
+      personBCpfOutlay, personBCpfPrincipalOverride, personBCpfInterestOverride, personBMonthlyCpfServicing, cashProceedsSplitMode,
       purchasePrice, purchaseDate, cpfOutlay, loanTaken, mortgageRate, loanTenure,
       legalFeesAtPurchase, agentFeeAtPurchaseMode, agentFeeAtPurchaseRaw, sunkCost, monthlyCpfServicing,
       salePrice, saleDate, agentFeeAtSaleMode, agentFeeAtSaleRaw, legalFeesAtSale,
@@ -162,7 +165,7 @@ export default function HouseMuchPage() {
     }
   }, [
     hasRestored, propertyType, isJointLoan, yourSharePct, shareMode, myIncome, coBorrowerIncome,
-    personBCpfOutlay, personBCpfPrincipalOverride, personBCpfInterestOverride, cashProceedsSplitMode,
+    personBCpfOutlay, personBCpfPrincipalOverride, personBCpfInterestOverride, personBMonthlyCpfServicing, cashProceedsSplitMode,
     purchasePrice, purchaseDate, cpfOutlay, loanTaken, mortgageRate, loanTenure,
     legalFeesAtPurchase, agentFeeAtPurchaseMode, agentFeeAtPurchaseRaw, sunkCost, monthlyCpfServicing,
     salePrice, saleDate, agentFeeAtSaleMode, agentFeeAtSaleRaw, legalFeesAtSale,
@@ -200,7 +203,8 @@ export default function HouseMuchPage() {
     propertyType,
     purchasePrice: num(purchasePrice), purchaseDate,
     legalFeesAtPurchase: num(legalFeesAtPurchase), agentFeesAtPurchase,
-    cpfOutlay: num(cpfOutlay),
+    cpfOutlay: num(cpfOutlay), monthlyCpfServicing: num(monthlyCpfServicing),
+    personBMonthlyCpfServicing: isJointLoan ? num(personBMonthlyCpfServicing) : 0,
     loanTaken: num(loanTaken), mortgageRate: num(mortgageRate), loanTenure: num(loanTenure),
     sunkCost: num(sunkCost),
     salePrice: num(salePrice), saleDate,
@@ -232,16 +236,19 @@ export default function HouseMuchPage() {
     // comes out as YOUR share of equity, not your share of the debt
     // against the full household asset. salePrice stays the real,
     // full transaction price — it's describing the sale itself, not
-    // your net worth. CPF refund is never scaled (see calcSale). Reuses
+    // your net worth. The CPF refund is your own, not scaled: a co-owner's
+    // goes back to their CPF, not yours. Reuses
     // result.yourSharePct (already clamped to [0,100] inside calcSale)
     // rather than re-deriving it from the raw input here — recomputing
     // it separately would disagree with the already-clamped
     // yourOutstandingBalance/yourMonthlyInstalment above whenever the
     // typed share is out of range (e.g. "150").
     const share = result.yourSharePct / 100
+    // Short of the full refund, less goes back to CPF; no cash comes out.
+    const short = Math.min(0, result.yourCashProceeds)
     saveHouseNumbers({
-      cashProceeds: result.yourCashProceeds,
-      totalCPFRefund: result.totalCPFRefund,
+      cashProceeds: Math.max(0, result.yourCashProceeds),
+      totalCPFRefund: Math.max(0, result.personATotalCPFRefund + short),
       salePrice: result.salePrice,
       saleDate,
       outstandingBalance: result.yourOutstandingBalance,
@@ -254,7 +261,7 @@ export default function HouseMuchPage() {
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed off result's own primitive fields, not `result` itself (a new object every render, which would re-save on every keystroke instead of only when these actually change)
   }, [
-    result?.yourSharePct, result?.yourCashProceeds, result?.totalCPFRefund, result?.salePrice,
+    result?.yourSharePct, result?.yourCashProceeds, result?.personATotalCPFRefund, result?.salePrice,
     result?.yourOutstandingBalance, result?.yearsHeld, result?.yourMonthlyInstalment,
     saleDate, mortgageRate, loanTenure, propertyType, monthlyCpfServicing,
   ])
@@ -305,7 +312,7 @@ export default function HouseMuchPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <MoneyInput id="purchase-price" label="Purchase price" value={purchasePrice} onChange={(e: any) => setPurchasePrice(e.target.value)} />
             <DateInput id="purchase-date" label="Purchase date" value={purchaseDate} onChange={(e: any) => setPurchaseDate(e.target.value)} />
-            <MoneyInput id="cpf-outlay" label={isJointLoan ? "Person A's CPF used at purchase" : 'CPF used at purchase'} hint="The full amount withdrawn at the time of purchase: down payment plus any fees paid via CPF (stamp duty, legal, valuation). Not your current CPF principal, which is entered separately below if you're servicing your mortgage via CPF" value={cpfOutlay} onChange={(e: any) => setCpfOutlay(e.target.value)} />
+            <MoneyInput id="cpf-outlay" label={isJointLoan ? "Person A's CPF used at purchase" : 'CPF used at purchase'} hint="The full amount withdrawn at the time of purchase: down payment plus any fees paid via CPF (stamp duty, legal, valuation). CPF that pays your monthly instalments goes in its own field below" value={cpfOutlay} onChange={(e: any) => setCpfOutlay(e.target.value)} />
             <MoneyInput
               id="cpf-interest-known" label={isJointLoan ? "Person A's CPF accrued interest today" : 'CPF accrued interest today'} hint="Optional. Your CPF portal's Property panel shows this live, right now, regardless of when you bought. Leave blank to estimate."
               value={cpfInterestOverride} onChange={(e: any) => setCpfInterestOverride(e.target.value)}
@@ -321,7 +328,7 @@ export default function HouseMuchPage() {
             />
             <MoneyInput id="sunk-cost" label="Renovation / sunk costs" hint="Optional" value={sunkCost} onChange={(e: any) => setSunkCost(e.target.value)} />
             <MoneyInput
-              id="monthly-cpf-servicing" label="...of your instalment, paid from CPF-OA" hint="Optional, only if you're still paying this mortgage off. Your own share only, same as above. Not used in the profit/loss above; only handed off to FlowState's cash-vs-CPF split."
+              id="monthly-cpf-servicing" label={isJointLoan ? "Person A's instalments paid from CPF, per month" : 'Instalments paid from CPF, per month'} hint="The average since you bought. It goes back to your CPF when you sell, with interest, so it lowers the cash you get. Leave blank if you pay in cash."
               value={monthlyCpfServicing} onChange={(e: any) => setMonthlyCpfServicing(e.target.value)}
             />
           </div>
@@ -386,6 +393,7 @@ export default function HouseMuchPage() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
                     <MoneyInput id="person-b-cpf-outlay" label="Person B's CPF used at purchase" hint="Their own CPF withdrawn at purchase: down payment plus any fees paid via their CPF. Leave blank if only you used CPF." value={personBCpfOutlay} onChange={(e: any) => setPersonBCpfOutlay(e.target.value)} />
                     <MoneyInput id="person-b-cpf-interest-known" label="Person B's CPF accrued interest today" hint="Optional, from their CPF portal's Property panel. Leave blank to estimate." value={personBCpfInterestOverride} onChange={(e: any) => setPersonBCpfInterestOverride(e.target.value)} />
+                    <MoneyInput id="person-b-monthly-cpf" label="Person B's instalments paid from CPF, per month" hint="The average since you bought." value={personBMonthlyCpfServicing} onChange={(e: any) => setPersonBMonthlyCpfServicing(e.target.value)} />
                   </div>
                 </div>
                 <div style={{ marginTop: 18, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>

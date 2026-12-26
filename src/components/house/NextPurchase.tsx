@@ -72,7 +72,7 @@ export default function NextPurchase({ saleResult }: { saleResult?: any; }) {
         <Button variant="dark" onClick={() => setCalculated(true)}>Check if I can afford it →</Button>
         {/* Not sure which price to try? Carry the sale proceeds over and let the lending rules say. */}
         <Link
-          href={`/house/afford?cash=${Math.max(0, Math.round((saleResult?.cashProceeds || 0) + num(extraCash)))}&cpf=${Math.max(0, Math.round((saleResult?.totalCPFRefund || 0) + num(extraCPF)))}`}
+          href={`/house/afford?cash=${Math.max(0, Math.round((saleResult?.cashProceeds || 0) + num(extraCash)))}&cpf=${Math.max(0, Math.round((saleResult?.totalCPFRefund || 0) + Math.min(0, saleResult?.cashProceeds || 0) + num(extraCPF)))}`}
           style={{ fontSize: C.sm, fontWeight: 600, color: C.accentText }}
         >
           Or see the most you could buy →

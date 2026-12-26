@@ -96,9 +96,11 @@ Purchase fees = BSD (auto-computed) + Legal fees + Agent fees`}</Formula>
 
         <Section title="CPF accrued interest">
           <P>By law, CPF used for a property (principal used for the downpayment and/or monthly instalments) must be refunded to your CPF Ordinary Account when you sell, plus the interest that money would have earned had it never left CPF. I approximate that as:</P>
-          <Formula>{`CPF accrued interest = CPF principal used × [(1 + ${CPF_OA_RATE * 100}%)^(years held) − 1]`}</Formula>
+          <Formula>{`CPF used at purchase:  amount × [(1 + ${CPF_OA_RATE * 100}%)^(years held) − 1]
+CPF used each month:   the same, from that month's own date, added up over every instalment`}</Formula>
+          <P>The monthly figure you enter is treated as the average since you bought, up to the instalment itself, and it stops when the loan ends. If you enter today&apos;s CPF principal from the portal instead, whatever it holds beyond the CPF used at purchase is spread evenly over the months since.</P>
           <P>If you received a CPF Housing Grant (HDB only), fold it into &quot;CPF used at purchase&quot;. Grants are refunded to CPF with accrued interest the same way as any other CPF principal, so there&apos;s no separate field for it.</P>
-          <Caveat>This is a flat-rate approximation. CPF Board actually compounds each individual withdrawal from its own withdrawal date (not from your purchase date as a lump sum), and the Ordinary Account rate has occasionally differed from {CPF_OA_RATE * 100}% historically. Log into your CPF account for the exact figure and use the override field once you have it.</Caveat>
+          <Caveat>This is a flat-rate approximation. A steady monthly average stands in for your real withdrawals, and the Ordinary Account rate has occasionally differed from {CPF_OA_RATE * 100}% historically. Log into your CPF account for the exact figure and use the override field once you have it.</Caveat>
         </Section>
 
         <Section title="Projecting a future sale">
@@ -116,13 +118,14 @@ Stage 2 (today → sale): the same formulas continue forward from
     P = today's balance, n = remaining tenure, t = months from today to sale
 
   CPF accrued interest at sale = today's accrued interest
-    + (today's CPF principal × [(1 + ${CPF_OA_RATE * 100}%)^(years from today to sale) − 1])
+    + (today's principal + interest) × [(1 + ${CPF_OA_RATE * 100}%)^(years from today to sale) − 1]
+    + interest on the instalments CPF pays between today and the sale
 
   Interest paid at sale = today's interest paid + interest paid
     during stage 2, using the same instalment-minus-principal-repaid
     logic as the amortization section above, scoped to stage 2 only`}</Formula>
           <P>If your sale date is today or already in the past, stage 2 simply doesn&apos;t run. Today&apos;s figures already <em>are</em> your at-sale figures, and nothing is projected.</P>
-          <Caveat>Stage 2 assumes you keep paying the same instalment on the same schedule, and that your CPF principal doesn&apos;t grow further between today and your sale date (i.e. no new CPF top-ups). If your circumstances change (a repricing, a prepayment, more CPF servicing) the further out your sale date is, the more this projection will drift. Check back closer to your actual sale for a tighter number.</Caveat>
+          <Caveat>Stage 2 assumes you keep paying the same instalment on the same schedule, and that CPF keeps paying the same amount each month until the sale. If your circumstances change (a repricing, a prepayment, more CPF servicing) the further out your sale date is, the more this projection will drift. Check back closer to your actual sale for a tighter number.</Caveat>
         </Section>
 
         <Section title="True profit/loss">
