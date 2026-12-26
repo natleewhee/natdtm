@@ -297,7 +297,7 @@ export default function HouseMuchPage() {
             <p style={{ marginTop: 8, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
               {propertyType === 'hdb'
                 ? 'HDB flats have a 5-year Minimum Occupation Period before you can sell. No Seller\'s Stamp Duty applies. If you received a CPF Housing Grant, fold it into "CPF used at purchase" below. It\'s refunded the same way as any other CPF principal.'
-                : 'Private property may owe Seller\'s Stamp Duty if sold within 3 years of purchase.'}
+                : 'Private property may owe Seller\'s Stamp Duty if sold within 4 years of purchase (3 years if you bought before 4 Jul 2025).'}
             </p>
           </div>
 

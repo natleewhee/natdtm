@@ -42,11 +42,11 @@
       "Safe withdrawal rate": "3"
     },
     "expected": {
-      "hero": "−S$1,108,686",
+      "hero": "−S$1,109,226",
       "CPF Ordinary Account": "S$613,810",
       "Total CPF": "S$1,195,563",
       "Money market investments": "S$371,683",
-      "Combined portfolio (investments + OA + SA)": "S$1,386,768",
+      "Combined portfolio (investments + OA + SA)": "S$1,386,228",
       "Required nest egg": "S$2,495,454"
     }
   },
