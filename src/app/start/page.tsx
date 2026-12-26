@@ -10,28 +10,8 @@ import Link from 'next/link'
 import ShellHeader from '@/components/shared/ShellHeader'
 import ProfileScope from '@/components/shared/ProfileScope'
 import { MoneyInput, NumberInput, Segmented } from '@/components/shared/inputs'
-import { loadMyNumbers, saveModule, saveToolInputs, type ProfileData } from '@/lib/shared/profile'
-import { planOnboarding, applyOnboarding } from '@/lib/shared/onboarding'
-
-const str = (v: number|null) => (v == null || v === 0 ? '' : String(Math.round(v)))
-
-// Seed the form from whatever the profile already holds, so re-running
-// setup shows the current figures instead of blanks.
-function seed(d: ProfileData) {
-  return {
-    age: d.tax?.age ? String(d.tax.age) : (d.retire?.inputs?.currentAge ?? ''),
-    residency: d.tax?.inputs?.residency === 'foreigner' ? 'foreigner' : 'citizen',
-    monthlySalary: str(d.retire?.salary || d.drive?.salary),
-    annualBonus: d.tax?.inputs?.annualBonus ?? '',
-    cpfOA: str(d.retire?.oaBalance), cpfSA: str(d.retire?.saBalance), cpfMA: str(d.retire?.maBalance),
-    home: d.house ? (d.house.propertyType === 'hdb' ? 'hdb' : 'private') : 'none',
-    homeValue: str(d.house?.propertyValue), homeLoan: str(d.house?.outstandingBalance), homeInstalment: str(d.house?.monthlyInstalment),
-    car: d.drive?.monthlyInstalment || d.drive?.carValue ? 'own' : 'none',
-    carValue: str(d.drive?.carValue), carLoan: str(d.drive?.loanOutstanding), carInstalment: str(d.drive?.monthlyInstalment),
-    investments: str(d.retire?.investmentBalance), monthlyInvesting: str(d.retire?.monthlyContribution),
-    monthlySpend: str(d.flow?.livingExpenses),
-  }
-}
+import { loadMyNumbers, saveModule, saveToolInputs, clearSynced } from '@/lib/shared/profile'
+import { answersFrom, planOnboarding, applyOnboarding } from '@/lib/shared/onboarding'
 
 const STEPS = [
   { id: 'you', title: 'About you', why: 'Age sets your CPF rates and tax reliefs.' },
@@ -39,12 +19,13 @@ const STEPS = [
   { id: 'cpf', title: 'Your CPF', why: 'Find these in the CPF app under "My balances". Skip if you don\'t have them handy.' },
   { id: 'home', title: 'Your home', why: 'For net worth and how much of your pay goes to loans.' },
   { id: 'car', title: 'Your car', why: 'Car loans count towards the bank\'s 55% debt limit.' },
-  { id: 'money', title: 'Savings and spending', why: 'What you have invested, and what a normal month costs, excluding loans.' },
+  { id: 'money', title: 'Savings and spending', why: 'What you have in the bank and invested, and what a normal month costs, excluding loans.' },
 ]
 
 function StartForm() {
   const router = useRouter()
-  const [a, setA] = useState(() => seed(loadMyNumbers()))
+  const [before] = useState(() => answersFrom(loadMyNumbers()))
+  const [a, setA] = useState(before)
   const [step, setStep] = useState(0)
   const [error, setError] = useState<any>(null)
   const set = (k: string) => (e: Record<string, any>) => setA((s) => ({ ...s, [k]: e.target.value }))
@@ -54,7 +35,7 @@ function StartForm() {
 
   const finish = () => {
     const plan = planOnboarding(a as any, loadMyNumbers())
-    const ok = applyOnboarding(plan, { saveModule, saveToolInputs })
+    const ok = applyOnboarding(plan, { saveModule, saveToolInputs, clearSynced })
     if (!ok) { setError('Your browser would not save these numbers (storage may be full or blocked). Nothing was changed.'); return }
     router.push('/')
   }
@@ -94,7 +75,11 @@ function StartForm() {
             <MoneyInput id="ob-home-value" label="What it would sell for today" value={a.homeValue} onChange={set('homeValue')} />
             <MoneyInput id="ob-home-loan" label="Loan still outstanding" value={a.homeLoan} onChange={set('homeLoan')} />
             <MoneyInput id="ob-home-instalment" label="Monthly instalment (optional)" value={a.homeInstalment} onChange={set('homeInstalment')} hint="Leave blank and I'll estimate it at 3% over 25 years." />
+            <MoneyInput id="ob-home-cpf" label="Of that, paid from CPF each month (optional)" value={a.homeCpf} onChange={set('homeCpf')} hint="From your Ordinary Account. This part doesn't come out of your take-home pay." />
           </>)}
+          {a.home === 'none' && before.home !== 'none' && (
+            <p className="start-assumed" role="status">Saving will remove the home and home loan from your numbers.</p>
+          )}
         </>)}
         {s.id === 'car' && (<>
           <div>
@@ -106,8 +91,12 @@ function StartForm() {
             <MoneyInput id="ob-car-loan" label="Car loan outstanding" value={a.carLoan} onChange={set('carLoan')} />
             <MoneyInput id="ob-car-instalment" label="Monthly car instalment" value={a.carInstalment} onChange={set('carInstalment')} />
           </>)}
+          {a.car === 'none' && before.car !== 'none' && (
+            <p className="start-assumed" role="status">Saving will remove the car and car loan from your numbers.</p>
+          )}
         </>)}
         {s.id === 'money' && (<>
+          <MoneyInput id="ob-cash" label="Cash in the bank" value={a.cash} onChange={set('cash')} hint="Savings, fixed deposits, emergency fund." />
           <MoneyInput id="ob-investments" label="Invested today (stocks, ETFs, funds)" value={a.investments} onChange={set('investments')} />
           <MoneyInput id="ob-investing" label="Invested each month" value={a.monthlyInvesting} onChange={set('monthlyInvesting')} />
           <MoneyInput id="ob-spend" label="A normal month's spending, excluding loans" value={a.monthlySpend} onChange={set('monthlySpend')} hint="Food, transport, bills, everything else." />
