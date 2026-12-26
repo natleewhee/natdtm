@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { C } from '@/lib/shared/theme'
 import ShellHeader from '@/components/shared/ShellHeader'
 import MathTOC from '@/components/shared/MathTOC'
+import { CPF_WITHDRAWAL_AGE, CPF_PAYOUT_AGE, CPF_MIN_WITHDRAWAL } from '@/lib/retire/access'
 import { CPF_RATES_AS_OF, CPF_OW_CEILING, CPF_ANNUAL_CEILING, CPF_CONTRIBUTION_TABLE, CPF_OA_RATE, CPF_SA_RATE, CPF_EXTRA_BELOW_55_RATE, CPF_EXTRA_BELOW_55_CAP, CPF_EXTRA_OA_CAP, CPF_EXTRA_55_TIER1_RATE, CPF_EXTRA_55_TIER1_CAP, CPF_EXTRA_55_TIER2_RATE, CPF_EXTRA_55_TIER2_CAP, CPF_FRS_BASE, CPF_FRS_BASE_YEAR, CPF_FRS_GROWTH_RATE, CPF_BHS_BASE, CPF_BHS_BASE_YEAR, CPF_BHS_GROWTH_RATE } from '@/lib/retire/cpf'
 import { SRS_RETIREMENT_AGE, SRS_WITHDRAWAL_TAXABLE_FRACTION, SRS_MAX_WITHDRAWAL_YEARS, SRS_EARLY_WITHDRAWAL_PENALTY_PCT } from '@/lib/retire/srs'
 
@@ -132,7 +133,7 @@ MA(t+1) = MA(t) + CPF contribution to MA (capped at applicable BHS), then + inte
 
 Investment(t+1) = Investment(t) × (1 + monthly return) + monthly contribution`}</Formula>
           <P>If your OA balance is ever too low to cover the full monthly housing draw you entered, this calculator deducts whatever OA has (down to zero) and flags the age it happened, rather than letting the balance go negative or silently pretending the shortfall didn&apos;t occur. A real mortgage doesn&apos;t partially stop getting paid, so treat that flag as a sign either your housing figures, your CPF starting balances, or your salary assumptions need a second look.</P>
-          <Caveat>CPF&apos;s actual Retirement Account sweep at age 55 (moving OA+SA into an RA up to the prevailing Retirement Sum) isn&apos;t modeled. OA and SA simply keep compounding at their own rates straight through and past retirement age.</Caveat>
+          <Caveat>CPF&apos;s actual Retirement Account sweep at age 55 (moving OA+SA into an RA up to the prevailing Retirement Sum) isn&apos;t modeled in the balances. OA and SA simply keep compounding at their own rates straight through and past retirement age. When you can spend them is checked separately, below.</Caveat>
         </Section>
 
         <Section title="The retirement target">
@@ -144,6 +145,15 @@ Required nest egg = (Year-1 monthly withdrawal × 12) ÷ Safe withdrawal rate`}<
           <Formula>{`Projected combined portfolio = Investment balance + OA balance + SA balance  (at retirement age)`}</Formula>
           <P>A surplus means you&apos;re on track; a gap shows the extra monthly contribution (invested at your same assumed return, starting today) needed to close it, computed from the standard future-value-of-an-annuity formula solved for the payment.</P>
           <Caveat>This deliberately skips modeling CPF LIFE, the actual government-administered lifetime annuity your CPF Retirement Account converts into from age 65. Its real payout formula depends on your RA balance, chosen plan, and cohort interest rate, none of which is published as a simple formula. Treating OA+SA as a self-managed pot you draw down yourself (below) is simpler to reason about, but isn&apos;t how CPF actually pays out in retirement, so think of this as an approximation of your total retirement wealth, not a literal simulation of your CPF LIFE income.</Caveat>
+        </Section>
+
+        <Section title="Can you spend it yet?">
+          <P>A big enough total isn&apos;t enough if you stop work before {CPF_PAYOUT_AGE}, because most of your CPF can&apos;t be spent yet. So a second check walks each year from retirement to {CPF_PAYOUT_AGE} using only money you can reach:</P>
+          <Formula>{`Before ${CPF_WITHDRAWAL_AGE}:     investments only
+${CPF_WITHDRAWAL_AGE} to ${CPF_PAYOUT_AGE}:      + the larger of S$${CPF_MIN_WITHDRAWAL.toLocaleString('en-SG')} and (OA + SA − Full Retirement Sum)
+From ${CPF_PAYOUT_AGE}:       everything (Retirement Account payouts begin)`}</Formula>
+          <P>If that money runs out before {CPF_PAYOUT_AGE}, the verdict is not &quot;On track&quot;, however large the total. The extra investment shown is the smallest amount that, added on the day you retire, would carry you to {CPF_PAYOUT_AGE}. The Full Retirement Sum is the one for the year you turn {CPF_WITHDRAWAL_AGE}.</P>
+          <Caveat>Not modeled: the property pledge, which lets some owners set aside less than the Full Retirement Sum in cash, and the part of a Retirement Account that can be withdrawn as a lump sum at {CPF_PAYOUT_AGE}.</Caveat>
         </Section>
 
         <Section title="Depletion simulation">

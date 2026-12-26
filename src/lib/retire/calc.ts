@@ -6,6 +6,7 @@
 // fetch. Covered by calc.test.js.
 
 import { fvAnnuityFactor } from '../shared/loan.ts'
+import { calcCpfAccess, type CpfAccess } from './access.ts'
 import {
   monthlyCpfContribution, monthlyCpfInterest, splitContribution, creditWithMaOverflow,
   CPF_OW_CEILING, CPF_ANNUAL_CEILING, prevailingFRS, prevailingBHS,
@@ -171,6 +172,18 @@ export function simulateAccumulation(inputs: Record<string, any>): Record<string
   }
 }
 
+// Extra monthly contribution needed, from today, to have `amount` more by
+// retirement — future-value-of-an-ordinary-annuity, inverted for the
+// payment: C = FV × r / [(1+r)^n − 1]. Solved against your investment
+// return specifically, since topping up investments is the lever you
+// control most directly (CPF contributions are largely mandatory or
+// RSTU-capped). null when there is nothing to close or no time to do it.
+function monthlyToReach(amount: number, investmentReturn: number, months: number): number | null {
+  if (!(amount > 0) || !(months > 0)) return null
+  const r = (Number(investmentReturn) || 0) / 100 / 12
+  return r > 0 ? amount / fvAnnuityFactor(r, months) : amount / months
+}
+
 // ─── Retirement target: how big a nest egg do you need? ─────────────────
 // The classic safe-withdrawal-rate approach: withdraw a fixed % of the
 // nest egg in year 1, then escalate that DOLLAR amount by inflation each
@@ -213,23 +226,7 @@ export function calcRetirementTarget(inputs: Record<string, any>, accumulation: 
   const gap = requiredNestEgg != null ? requiredNestEgg - projectedPortfolio : null
   const onTrack = gap != null ? gap <= 0 : null
 
-  // Extra monthly contribution needed, from today, to close a gap by
-  // retirement — future-value-of-an-ordinary-annuity, inverted for the
-  // payment: C = FV × r / [(1+r)^n − 1]. Solved against your investment
-  // return specifically, since topping up investments is the lever you
-  // control most directly (CPF contributions are largely mandatory or
-  // RSTU-capped).
-  const monthlyInvReturn = (Number(investmentReturn) || 0) / 100 / 12
-  const months = accumulation.months
-  let extraMonthlyNeeded = null
-  if (gap != null && gap > 0 && months > 0) {
-    if (monthlyInvReturn > 0) {
-      const fvFactor = fvAnnuityFactor(monthlyInvReturn, months)
-      extraMonthlyNeeded = gap / fvFactor
-    } else {
-      extraMonthlyNeeded = gap / months
-    }
-  }
+  const extraMonthlyNeeded = gap != null ? monthlyToReach(gap, investmentReturn, accumulation.months) : null
 
   return {
     desiredMonthlyWithdrawal: Number(desiredMonthlyWithdrawal) || 0,
@@ -292,15 +289,18 @@ export function simulateDepletion(inputs: Record<string, any>, startingBalance: 
 // ─── Orchestrator ─────────────────────────────────────────────────────────
 /**
  * Orchestrates the full retirement projection: accumulation to
- * retirement age, the nest-egg target check, and the post-retirement
- * depletion simulation.
+ * retirement age, the nest-egg target check, the post-retirement
+ * depletion simulation, and whether the money can be spent when it is
+ * needed (CPF is locked until 55, mostly until 65). "On track" needs both
+ * a big enough nest egg and no gap before 65.
  * @param {object} inputs - Retirement inputs, including currentAge, retirementAge,
  *   lifeExpectancy, housingOaUntilAge, and every field accepted by
- *   {@link simulateAccumulation} and {@link calcRetirementTarget}.
- * @returns {{currentAge: number, retirementAge: number, lifeExpectancy: number, accumulation: object, target: object, depletion: object}}
- *   The combined accumulation, target, and depletion results.
+ *   {@link simulateAccumulation} and {@link calcRetirementTarget}. `isForeigner` stops CPF
+ *   contributions: they are only made for citizens and PRs.
+ * @returns {{currentAge: number, retirementAge: number, lifeExpectancy: number, accumulation: object, target: object, depletion: object, access: object}}
+ *   The combined accumulation, target, depletion and CPF-access results.
  */
-export function calcRetirement(inputs: Record<string, any>): {currentAge: number, retirementAge: number, lifeExpectancy: number, accumulation: Record<string, any>, target: Record<string, any>, depletion: Record<string, any>} {
+export function calcRetirement(inputs: Record<string, any>): {currentAge: number, retirementAge: number, lifeExpectancy: number, accumulation: Record<string, any>, target: Record<string, any>, depletion: Record<string, any>, access: CpfAccess} {
   const {
     currentAge = 0, retirementAge = 0, lifeExpectancy = 90,
     housingOaUntilAge = null,
@@ -310,7 +310,8 @@ export function calcRetirement(inputs: Record<string, any>): {currentAge: number
     ? Math.max(0, Math.round((housingOaUntilAge - currentAge) * 12))
     : Infinity
 
-  const accumulation = simulateAccumulation({ ...inputs, housingOaMonths })
+  const contributions = inputs.isForeigner ? { salary: 0, annualBonus: 0, rstuAmount: 0 } : {}
+  const accumulation = simulateAccumulation({ ...inputs, ...contributions, housingOaMonths })
   const target = calcRetirementTarget(inputs, accumulation)
   const depletion = simulateDepletion(
     { retirementAge, lifeExpectancy, inflationRate: inputs.inflationRate, investmentReturn: inputs.investmentReturn },
@@ -318,8 +319,20 @@ export function calcRetirement(inputs: Record<string, any>): {currentAge: number
     target.inflatedMonthlyWithdrawal,
   )
 
+  const access = calcCpfAccess(
+    {
+      retirementAge, lifeExpectancy, inflationRate: inputs.inflationRate, investmentReturn: inputs.investmentReturn,
+      retirementYear: (inputs.currentYear ?? new Date().getFullYear()) + Math.floor(target.yearsToRetirement),
+    },
+    accumulation, target.inflatedMonthlyWithdrawal,
+  )
+  if (access.shortfallAge != null && target.onTrack != null) {
+    target.onTrack = false
+    target.extraMonthlyNeeded = monthlyToReach(Math.max(target.gap ?? 0, access.extraAtRetirement), inputs.investmentReturn, accumulation.months)
+  }
+
   return {
     currentAge, retirementAge, lifeExpectancy,
-    accumulation, target, depletion,
+    accumulation, target, depletion, access,
   }
 }
