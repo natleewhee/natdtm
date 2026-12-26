@@ -76,6 +76,22 @@ export function calcCPFAccruedInterest(cpfPrincipal: number, yearsHeld: number, 
   return P * (Math.pow(1 + rate, yearsHeld) - 1)
 }
 
+/**
+ * Accrued interest on CPF paid towards a mortgage month by month: each
+ * instalment earns interest from its own month, not from the purchase date.
+ * @param {number} monthly - CPF paid each month, in dollars.
+ * @param {number} monthsPaid - How many instalments were paid (one at the end of each month).
+ * @param {number} monthsToDate - Months from the first day to the date interest runs to; longer than monthsPaid once the loan has ended.
+ * @param {number} [rate=CPF_OA_RATE] - Annual interest rate (decimal).
+ * @returns {number} Accrued interest in dollars.
+ */
+export function calcServicingAccruedInterest(monthly: number, monthsPaid: number, monthsToDate: number, rate: number = CPF_OA_RATE): number {
+  let interest = 0
+  if (!(monthly > 0)) return 0
+  for (let k = 1; k <= monthsPaid; k++) interest += calcCPFAccruedInterest(monthly, (monthsToDate - k) / 12, rate)
+  return interest
+}
+
 // Resolves a joint-loan share input to a percentage in [0, 100],
 // defaulting to 100 (sole ownership) only when nothing usable was
 // passed in. `Number(0) || 100` — the naive version of this — is a
@@ -159,6 +175,10 @@ export function calcSale(inputs: Record<string, any>): Record<string, any> {
     personBCpfOutlay = 0,
     personBCpfPrincipalOverride = null,
     personBCpfAccruedInterestOverride = null,
+    // CPF each owner paid towards the instalments, per month on average
+    // since purchase. It is refunded on sale like the CPF used at purchase.
+    monthlyCpfServicing = 0,
+    personBMonthlyCpfServicing = 0,
     // How to split the CASH proceeds (below, after CPF has already been
     // refunded to each owner's own CPF account off the top) between the
     // two owners. 'share' (default) splits by ownership share, same as
@@ -217,22 +237,33 @@ export function calcSale(inputs: Record<string, any>): Record<string, any> {
   // CPF used at purchase (down payment) and CPF principal owed back on
   // sale are only the same number if all your CPF went in as a single
   // lump sum at purchase. If you service your monthly mortgage instalment
-  // via CPF OA — the common case — the refundable principal keeps growing
-  // every month after purchase, so it needs its own override anchored at
-  // today, same reasoning as the loan balance above. Forward from today
-  // to a future sale date, the principal is assumed to stay flat (no
-  // further CPF top-ups modeled) — only its accrued interest keeps
-  // compounding — so check back closer to your actual sale for a tighter
-  // number if you're still servicing via CPF.
+  // via CPF OA — the common case — the refundable principal grows every
+  // month until the loan ends, and each month's payment accrues interest
+  // from its own date. The same monthly amount carries on to a future sale.
+  //
+  // An override of today's principal still wins. Whatever it holds beyond
+  // the CPF used at purchase must have gone in over the months since, so its
+  // interest is spread over them rather than charged from day one.
   //
   // Computed once per person (identical math, different principal/
   // overrides) and summed for the household — a second owner's own CPF
   // must count toward the true total refund, not be silently dropped the
   // way a single household-wide field would drop it.
-  function personCpf(principalAtPurchase: number, principalOverride: any, interestOverride: number) {
-    const principalAsOfComputed = principalAtPurchase
+  const tenureMonths = Math.max(0, Math.round((Number(loanTenure) || 0) * 12))
+  // Years are measured in 365.25-day units, so a whole number of months can come out a hair short.
+  const wholeMonths = (m: number) => Math.floor(m + 0.1)
+  const instalmentsToAsOf = Math.min(wholeMonths(monthsPurchaseToAsOf), tenureMonths)
+  const instalmentsAfterAsOf = outstandingBalanceAsOf > 0
+    ? Math.min(wholeMonths(monthsAsOfToSale), Math.round(remainingTenureYears * 12)) : 0
+
+  function personCpf(principalAtPurchase: number, monthly: number, principalOverride: any, interestOverride: number) {
+    const principalAsOfComputed = principalAtPurchase + monthly * instalmentsToAsOf
     const principalAsOf = principalOverride ?? principalAsOfComputed
-    const accruedAsOfComputed = calcCPFAccruedInterest(principalAsOf, monthsPurchaseToAsOf / 12)
+    const lump = Math.min(principalAtPurchase, principalAsOf)
+    const accruedAsOfComputed = instalmentsToAsOf > 0
+      ? calcCPFAccruedInterest(lump, monthsPurchaseToAsOf / 12)
+        + calcServicingAccruedInterest((principalAsOf - lump) / instalmentsToAsOf, instalmentsToAsOf, monthsPurchaseToAsOf)
+      : calcCPFAccruedInterest(principalAsOf, monthsPurchaseToAsOf / 12)
     const accruedAsOf = interestOverride ?? accruedAsOfComputed
     // The remaining leg compounds on top of principal + interest ALREADY
     // accrued as of today, not on bare principal again — otherwise the
@@ -241,15 +272,23 @@ export function calcSale(inputs: Record<string, any>): Record<string, any> {
     // at 2.5%: summing the legs separately understates accrued interest
     // by ~4% versus compounding one continuous period.
     const accruedRemaining = calcCPFAccruedInterest(principalAsOf + accruedAsOf, monthsAsOfToSale / 12)
+      + calcServicingAccruedInterest(monthly, instalmentsAfterAsOf, monthsAsOfToSale)
     const accrued = accruedAsOf + accruedRemaining
+    const principal = principalAsOf + monthly * instalmentsAfterAsOf
     return {
-      principalAtPurchase, principalComputed: principalAsOfComputed, principal: principalAsOf,
-      accruedComputed: accruedAsOfComputed, accrued, totalRefund: principalAsOf + accrued,
+      principalAtPurchase, principalComputed: principalAsOfComputed, principal,
+      accruedComputed: accruedAsOfComputed, accrued, totalRefund: principal + accrued,
     }
   }
 
-  const personACpf = personCpf(Number(cpfOutlay) || 0, cpfPrincipalOverride, cpfAccruedInterestOverride)
-  const personBCpf = personCpf(Number(personBCpfOutlay) || 0, personBCpfPrincipalOverride, personBCpfAccruedInterestOverride)
+  // Together the owners can't pay more than the instalment itself.
+  const servicingAsked = Math.max(0, Number(monthlyCpfServicing) || 0) + Math.max(0, Number(personBMonthlyCpfServicing) || 0)
+  const servicingA = Math.min(Math.max(0, Number(monthlyCpfServicing) || 0), monthlyInstalment)
+  const servicingB = Math.min(Math.max(0, Number(personBMonthlyCpfServicing) || 0), monthlyInstalment - servicingA)
+  const cpfServicingCapped = servicingAsked > monthlyInstalment + 1
+
+  const personACpf = personCpf(Number(cpfOutlay) || 0, servicingA, cpfPrincipalOverride, cpfAccruedInterestOverride)
+  const personBCpf = personCpf(Number(personBCpfOutlay) || 0, servicingB, personBCpfPrincipalOverride, personBCpfAccruedInterestOverride)
 
   const cpfPrincipalAtPurchase = personACpf.principalAtPurchase + personBCpf.principalAtPurchase
   const cpfPrincipalComputed = personACpf.principalComputed + personBCpf.principalComputed
@@ -368,6 +407,7 @@ export function calcSale(inputs: Record<string, any>): Record<string, any> {
     totalInterestPaidComputed, totalInterestPaid,
     cpfPrincipalAtPurchase, cpfPrincipalComputed, cpfPrincipalTotal,
     cpfAccruedInterestComputed, cpfAccruedInterest, totalCPFRefund,
+    cpfServicingMonthly: servicingA + servicingB, cpfServicingCapped,
     ssdComputed, ssd, sellingCosts,
     cashProceeds,
     trueCostBasis, netSale, trueProfitLoss, isProfit: trueProfitLoss >= 0,
