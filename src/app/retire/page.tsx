@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type SetStateAction } from 'react'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcRetirement } from '@/lib/retire/calc'
@@ -14,6 +14,8 @@ import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
 import Button from '@/components/shared/Button'
+import CalcButton from '@/components/shared/CalcButton'
+import { useRevealResult } from '@/components/shared/useRevealResult'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 
 const num = parseMoney
@@ -52,6 +54,11 @@ export default function RetireWellPage() {
   const [swr, setSwr] = useState('3')
 
   const [calculated, setCalculated] = useState(false)
+  // Results come back with the page, but only a press or an edit counts as a
+  // fresh check: re-saving on load would reset "Checked 3 months ago".
+  const skipHandoff = useRef(false)
+  const [calcTick, setCalcTick] = useState(0)
+  const { ref: resultsRef, reveal } = useRevealResult()
 
   const [houseNumbers, setHouseNumbers] = useState<any>(null)
   const [driveNumbers, setDriveNumbers] = useState<any>(null)
@@ -112,6 +119,7 @@ export default function RetireWellPage() {
       setDesiredMonthlyWithdrawal(saved.desiredMonthlyWithdrawal ?? '')
       setInflationRate(saved.inflationRate ?? '2.5')
       setSwr(saved.swr ?? '3')
+      if (saved.calculated) { skipHandoff.current = true; setCalculated(true) }
       setRestoredFromSave(true)
     }
     setHasRestored(true)
@@ -128,7 +136,7 @@ export default function RetireWellPage() {
       hasRstu, rstuAmount, rstuFrequency,
       investmentStart, investmentMonthly, investmentReturn,
       hasSrs, srsBalance, srsMonthly,
-      desiredMonthlyWithdrawal, inflationRate, swr,
+      desiredMonthlyWithdrawal, inflationRate, swr, calculated,
     })
     // Only flash "Saved" when the write actually landed — see tax/page.js.
     if (ok) {
@@ -141,7 +149,7 @@ export default function RetireWellPage() {
     hasRstu, rstuAmount, rstuFrequency,
     investmentStart, investmentMonthly, investmentReturn,
     hasSrs, srsBalance, srsMonthly,
-    desiredMonthlyWithdrawal, inflationRate, swr,
+    desiredMonthlyWithdrawal, inflationRate, swr, calculated,
   ])
 
   useEffect(() => {
@@ -151,7 +159,12 @@ export default function RetireWellPage() {
     return () => clearTimeout(t)
   }, [savedTick])
 
-  const isReady = num(currentAge) > 0 && num(retirementAge) > num(currentAge) && num(desiredMonthlyWithdrawal) > 0
+  const missing = [
+    ...(num(currentAge) > 0 ? [] : [{ id: 'current-age', label: 'your age' }]),
+    ...(num(retirementAge) > num(currentAge) ? [] : [{ id: 'retirement-age', label: 'a later retirement age' }]),
+    ...(num(desiredMonthlyWithdrawal) > 0 ? [] : [{ id: 'desired-withdrawal', label: 'what you want to spend a month' }]),
+  ]
+  const isReady = missing.length === 0
 
   // Live preview of this month's CPF split, shown as soon as age + salary
   // are entered — no need to hit Calculate first.
@@ -191,13 +204,14 @@ export default function RetireWellPage() {
     return { balanceAtRetirement, plans, yearsToSrsAge }
   })() : null
 
-  const handleCalc = () => setCalculated(true)
+  const handleCalc = () => { setCalculated(true); setCalcTick(t => t + 1); reveal() }
 
   // Hand off this month's CPF balances/investments/salary so MyLedger can
   // use them as a baseline module — stored locally only. See
   // src/lib/shared/profile.ts.
   useEffect(() => {
     if (!result) return
+    if (skipHandoff.current) { skipHandoff.current = false; return }
     saveRetireNumbers({
       salary: num(salary),
       oaBalance: num(startingOA), saBalance: num(startingSA), maBalance: num(startingMA),
@@ -205,7 +219,7 @@ export default function RetireWellPage() {
       monthlyContribution: num(investmentMonthly),
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed off `calculated` (whether result exists at all), not `result` itself (a new object every render, which would re-save on every keystroke); nothing else in the body reads a result field
-  }, [calculated, salary, startingOA, startingSA, startingMA, investmentStart, investmentMonthly])
+  }, [calculated, salary, startingOA, startingSA, startingMA, investmentStart, investmentMonthly, calcTick])
 
   return (
     <div style={{ minHeight: '100vh', background: C.bg, fontFamily: C.fontBody }}>
@@ -403,14 +417,14 @@ export default function RetireWellPage() {
           </div>
 
           <div style={{ marginTop: 24 }}>
-            <Button variant="accent" fullWidth onClick={handleCalc} disabled={!isReady}>
-              {isReady ? 'Check my retirement readiness' : 'Fill in the fields above'}
-            </Button>
+            <CalcButton missing={missing} onCalc={handleCalc}>Check my retirement readiness</CalcButton>
           </div>
           <AutosaveIndicator justSaved={justSaved} C={C} />
         </div>
 
-        {result && <RetireResults result={result} srs={srsResult} />}
+        <div ref={resultsRef} tabIndex={-1} className="result-anchor" role="region" aria-label="Your answer">
+          {result && <RetireResults result={result} srs={srsResult} />}
+        </div>
       </div>
     </div>
   )

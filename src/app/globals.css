@@ -168,7 +168,14 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .ndtm-button--accent { background: var(--color-accent); color: var(--color-primary-text); box-shadow: 0 4px 16px rgba(224,118,63,0.18); }
 .ndtm-button--dark { background: var(--color-ndtm); color: var(--color-on-ndtm); border: 1.5px solid var(--color-border); box-shadow: 0 4px 16px rgba(0,0,0,0.35); }
 .ndtm-button--dark:disabled { background: var(--color-bg); color: var(--color-faint); box-shadow: none; border: 1.5px solid var(--color-border); }
+/* Something is still missing: quieter, but pressable. It says what is left and takes you there. */
+.ndtm-button--waiting { background: transparent; color: var(--color-primary); border: 1.5px dashed var(--color-border-control); box-shadow: none; }
 .ndtm-button--outline { background: transparent; border: 2px solid var(--color-primary); color: var(--color-primary); box-shadow: none; }
+
+/* Where a page jumps to: clears the sticky header, which is two rows on phones. */
+.result-anchor { scroll-margin-top: 76px; }
+.result-anchor:focus { outline: none; }
+@media (max-width: 640px) { .result-anchor { scroll-margin-top: 124px; } }
 
 /* ── shell shared layout ─────────────────────────────────────────── */
 .shell-wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }

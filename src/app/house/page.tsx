@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type SetStateAction } from 'react'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcSale, calcBSD } from '@/lib/house/calc'
@@ -13,7 +13,8 @@ import NextPurchase from '@/components/house/NextPurchase'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
-import Button from '@/components/shared/Button'
+import CalcButton from '@/components/shared/CalcButton'
+import { useRevealResult } from '@/components/shared/useRevealResult'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 import ExploreSection from '@/components/shared/ExploreSection'
 
@@ -86,6 +87,11 @@ export default function HouseMuchPage() {
   const [ssdOverride, setSsdOverride] = useState('')
 
   const [calculated, setCalculated] = useState(false)
+  // Results come back with the page, but only a press or an edit counts as a
+  // fresh check: re-saving on load would reset "Checked 3 months ago".
+  const skipHandoff = useRef(false)
+  const [calcTick, setCalcTick] = useState(0)
+  const { ref: resultsRef, reveal } = useRevealResult()
 
   const [restoredFromSave, setRestoredFromSave] = useState(false)
   const [hasRestored, setHasRestored] = useState(false)
@@ -137,6 +143,7 @@ export default function HouseMuchPage() {
       setCpfPrincipalOverride(saved.cpfPrincipalOverride ?? '')
       setCpfInterestOverride(saved.cpfInterestOverride ?? '')
       setSsdOverride(saved.ssdOverride ?? '')
+      if (saved.calculated) { skipHandoff.current = true; setCalculated(true) }
       setRestoredFromSave(true)
     }
     // Entered in /start instead: start from it, or calculating would erase it.
@@ -157,7 +164,7 @@ export default function HouseMuchPage() {
       purchasePrice, purchaseDate, cpfOutlay, loanTaken, mortgageRate, loanTenure,
       legalFeesAtPurchase, agentFeeAtPurchaseMode, agentFeeAtPurchaseRaw, sunkCost, monthlyCpfServicing,
       salePrice, saleDate, agentFeeAtSaleMode, agentFeeAtSaleRaw, legalFeesAtSale,
-      outstandingOverride, totalInterestOverride, cpfPrincipalOverride, cpfInterestOverride, ssdOverride,
+      outstandingOverride, totalInterestOverride, cpfPrincipalOverride, cpfInterestOverride, ssdOverride, calculated,
     })
     // Only flash "Saved" when the write actually landed — see tax/page.js.
     if (ok) {
@@ -169,7 +176,7 @@ export default function HouseMuchPage() {
     purchasePrice, purchaseDate, cpfOutlay, loanTaken, mortgageRate, loanTenure,
     legalFeesAtPurchase, agentFeeAtPurchaseMode, agentFeeAtPurchaseRaw, sunkCost, monthlyCpfServicing,
     salePrice, saleDate, agentFeeAtSaleMode, agentFeeAtSaleRaw, legalFeesAtSale,
-    outstandingOverride, totalInterestOverride, cpfPrincipalOverride, cpfInterestOverride, ssdOverride,
+    outstandingOverride, totalInterestOverride, cpfPrincipalOverride, cpfInterestOverride, ssdOverride, calculated,
   ])
 
   useEffect(() => {
@@ -179,7 +186,13 @@ export default function HouseMuchPage() {
     return () => clearTimeout(t)
   }, [savedTick])
 
-  const isReady = num(purchasePrice) > 0 && purchaseDate && num(salePrice) > 0 && saleDate
+  const missing = [
+    ...(num(purchasePrice) > 0 ? [] : [{ id: 'purchase-price', label: 'the price you paid' }]),
+    ...(purchaseDate ? [] : [{ id: 'purchase-date', label: 'your purchase date' }]),
+    ...(num(salePrice) > 0 ? [] : [{ id: 'sale-price', label: 'your sale price' }]),
+    ...(saleDate ? [] : [{ id: 'sale-date', label: 'your sale date' }]),
+  ]
+  const isReady = missing.length === 0
 
   const resolveFee = (mode: string, raw: string|number|null|undefined, base: number) => mode === '1pct' ? base * 0.01 : mode === '2pct' ? base * 0.02 : num(raw)
   const agentFeesAtPurchase = resolveFee(agentFeeAtPurchaseMode, agentFeeAtPurchaseRaw, num(purchasePrice))
@@ -221,7 +234,7 @@ export default function HouseMuchPage() {
     cashProceedsSplitMode: isJointLoan ? cashProceedsSplitMode : 'share',
   }) : null
 
-  const handleCalc = () => setCalculated(true)
+  const handleCalc = () => { setCalculated(true); setCalcTick(t => t + 1); reveal() }
 
   // Hand off this sale's numbers so RetireWell can offer a prefill and
   // MyLedger can use this mortgage as a baseline module — stored locally
@@ -229,6 +242,7 @@ export default function HouseMuchPage() {
   // src/lib/shared/profile.ts.
   useEffect(() => {
     if (!result) return
+    if (skipHandoff.current) { skipHandoff.current = false; return }
     // For a joint loan, hand off YOUR share — RetireWell/MyLedger need
     // what actually counts against your own finances, not the full
     // household figures. propertyValue is scaled the same way as
@@ -263,7 +277,7 @@ export default function HouseMuchPage() {
   }, [
     result?.yourSharePct, result?.yourCashProceeds, result?.personATotalCPFRefund, result?.salePrice,
     result?.yourOutstandingBalance, result?.yearsHeld, result?.yourMonthlyInstalment,
-    saleDate, mortgageRate, loanTenure, propertyType, monthlyCpfServicing,
+    saleDate, mortgageRate, loanTenure, propertyType, monthlyCpfServicing, calcTick,
   ])
 
   return (
@@ -443,13 +457,12 @@ export default function HouseMuchPage() {
           </div>
 
           <div style={{ marginTop: 24 }}>
-            <Button variant="accent" fullWidth onClick={handleCalc} disabled={!isReady}>
-              {isReady ? 'Calculate my true profit/loss' : 'Fill in the fields above'}
-            </Button>
+            <CalcButton missing={missing} onCalc={handleCalc}>Calculate my true profit/loss</CalcButton>
           </div>
           <AutosaveIndicator justSaved={justSaved} C={C} />
         </div>
 
+        <div ref={resultsRef} tabIndex={-1} className="result-anchor" role="region" aria-label="Your answer">
         {result && (
           <>
             <SaleResults
@@ -470,6 +483,7 @@ export default function HouseMuchPage() {
             </div>
           </>
         )}
+        </div>
       </div>
     </div>
   )
