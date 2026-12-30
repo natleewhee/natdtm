@@ -122,7 +122,7 @@ export default function AffordPage() {
 
   return (
     <div style={{ minHeight: '100vh', background: C.bg, fontFamily: C.fontBody }}>
-      <ShellHeader title="HouseMuch" links={[{ href: '/house', label: 'Sell' }, { href: '/house/the-math', label: 'The Math' }]} />
+      <ShellHeader title="HouseMuch" links={[{ href: '/house', label: 'Selling a home?' }, { href: '/house/the-math', label: 'The Math' }]} />
       <ToolHero
         eyebrow="Singapore Home Affordability"
         title="How much home can I buy?"
@@ -209,7 +209,8 @@ export default function AffordPage() {
               <div style={row}><span>Buyer’s Stamp Duty</span><strong>{SGD(u.bsd)}</strong></div>
               {u.absd > 0 && <div style={row}><span>Additional Buyer’s Stamp Duty</span><strong>{SGD(u.absd)}</strong></div>}
               <div style={row}><span>Legal and other fees</span><strong>{SGD(u.legalFees)}</strong></div>
-              <div style={{ ...row, borderBottom: 'none' }}><span>Upfront total · of which cash</span><strong>{SGD(u.total)} · {SGD(u.cashNeeded)}</strong></div>
+              <div style={{ ...row, color: C.primary, fontWeight: 600 }}><span>Total to pay upfront</span><strong>{SGD(u.total)}</strong></div>
+              <div style={{ ...row, borderBottom: 'none' }}><span>Of that, in cash (the rest can come from CPF)</span><strong>{SGD(u.cashNeeded)}</strong></div>
               <SaveResultImage card={{
                 tool: 'HouseMuch',
                 title: 'The most you could buy',
@@ -258,7 +259,7 @@ export default function AffordPage() {
                 ))}
               </tbody>
             </table>
-            <p style={{ margin: '12px 0 0', fontSize: 11, color: C.faint, lineHeight: 1.5 }}>Sizing never uses a rate below the stress-test rate, so rates under it change your monthly payment but not the loan the rules allow.</p>
+            <p style={{ margin: '12px 0 0', fontSize: C.xs, color: C.faint, lineHeight: 1.5 }}>Sizing never uses a rate below the stress-test rate, so rates under it change your monthly payment but not the loan the rules allow.</p>
           </section>
         )}
 

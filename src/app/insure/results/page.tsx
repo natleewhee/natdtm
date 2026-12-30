@@ -123,7 +123,7 @@ function PillarRow({ row, index, result }: { row?: any; index?: any; result?: an
             )}
             {row.isOverInsured && (
               <span style={{
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: '600',
                 color: 'var(--color-green-text)',
                 background: 'var(--color-green-bg)',
@@ -152,7 +152,7 @@ function PillarRow({ row, index, result }: { row?: any; index?: any; result?: an
               transition: 'transform 0.2s',
               transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
               color: 'var(--color-faint)',
-              fontSize: '10px',
+              fontSize: '12px',
             }}>
               ▸
             </span>
@@ -214,7 +214,7 @@ function DisabilityIncomeCard({ result }: { result?: any; }) {
           </span>
           <span style={{
             display: 'block',
-            fontSize: '11px',
+            fontSize: '12px',
             color: 'var(--color-faint)',
             marginTop: '2px',
           }}>
@@ -250,7 +250,7 @@ function GapSummary({ gaps }: { gaps?: any; }) {
   return (
     <div style={{ marginTop: '24px' }}>
       <p style={{
-        fontSize: '11px',
+        fontSize: '12px',
         fontWeight: '700',
         letterSpacing: '0.08em',
         color: 'var(--color-faint)',
@@ -484,7 +484,7 @@ export default function ResultsPage() {
         borderBottom: '1px solid var(--color-border)',
         textAlign: 'center',
       }}>
-        <p style={{ fontSize: '11px', color: 'var(--color-faint)', margin: 0 }}>
+        <p style={{ fontSize: '12px', color: 'var(--color-faint)', margin: 0 }}>
           This is an educational tool. It does not constitute financial advice.
         </p>
       </div>
@@ -548,7 +548,7 @@ export default function ResultsPage() {
         {insights.length > 0 && (
           <div style={{ marginTop: '24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <p style={{
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: '700',
               letterSpacing: '0.08em',
               color: 'var(--color-faint)',
@@ -760,7 +760,7 @@ export default function ResultsPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
                 <span style={{
                   fontFamily: 'var(--font-ndtm)',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: '600',
                   color: 'var(--color-primary)',
                   letterSpacing: '0.1em',

@@ -51,7 +51,7 @@ export default function TroughChart({ primary, alt, events = {}, troughMonth, to
             <line x1={PAD.l} y1={py(v)} x2={W - PAD.r} y2={py(v)}
               stroke={v === 0 ? C.muted : C.border} strokeWidth={v === 0 ? 1.2 : 1}
               strokeDasharray={v === 0 ? 'none' : '3 4'} />
-            <text x={PAD.l - 10} y={py(v) + 3.5} textAnchor="end" style={{ fontFamily: C.fontMono, fontSize: 10.5, fill: C.faint, fontVariantNumeric: 'tabular-nums' }}>
+            <text x={PAD.l - 10} y={py(v) + 3.5} textAnchor="end" style={{ fontFamily: C.fontMono, fontSize: 12, fill: C.faint, fontVariantNumeric: 'tabular-nums' }}>
               {v === 0 ? '$0' : `$${v / 1000}k`}
             </text>
           </g>
@@ -75,7 +75,7 @@ export default function TroughChart({ primary, alt, events = {}, troughMonth, to
               <circle cx={px(i)} cy={py(row.balance)} r={isTrough ? 5.5 : 3}
                 fill={isTrough ? C.accent : primaryColor}
                 stroke={isTrough ? C.ndtm : 'none'} strokeWidth={isTrough ? 2 : 0} />
-              <text x={px(i)} y={H - 48} textAnchor="middle" style={{ fontFamily: C.fontMono, fontSize: 10.5, fill: isTrough ? C.accent : C.faint, fontVariantNumeric: 'tabular-nums' }}>
+              <text x={px(i)} y={H - 48} textAnchor="middle" style={{ fontFamily: C.fontMono, fontSize: 12, fill: isTrough ? C.accent : C.faint, fontVariantNumeric: 'tabular-nums' }}>
                 {MONTHS[i]}
               </text>
               {events[i] && (

@@ -126,7 +126,7 @@ export default function WhatIfExplorer({ inputs }: { inputs?: any; }) {
             after={sim.after.pillars.life.target}
           />
 
-          <p style={{ fontSize: '11px', color: 'var(--color-faint)', margin: '10px 0 0', lineHeight: 1.5 }}>
+          <p style={{ fontSize: '12px', color: 'var(--color-faint)', margin: '10px 0 0', lineHeight: 1.5 }}>
             This is a simulation based on your current inputs. It doesn&apos;t change your saved score.
             {sim.presets.length > 1 && ' Combined events apply in order, so a later one can override an earlier one on the same field (e.g. paying off loans after buying a home nets to zero debt).'}
           </p>

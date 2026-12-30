@@ -37,7 +37,7 @@ export default function ComparisonRow({ columns, today }: { columns?: any; today
   if (!columns || columns.length === 0) return null
   return (
     <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Scenario comparison table, scrolls sideways on small screens">
-      <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 520 }}>
+      <table className="ledger-compare" style={{ width: '100%', borderCollapse: 'collapse', minWidth: columns.length > 1 ? 130 + columns.length * 210 : undefined }}>
         <thead>
           <tr style={{ borderBottom: `2px solid ${C.border}` }}>
             <th style={{ padding: '10px 12px', textAlign: 'left', fontSize: C.xs, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Metric</th>

@@ -11,10 +11,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcNetWorth, calcTDSR, calcInvestmentCapacity, buildBaselineState } from '@/lib/ledger/calc'
-import { calcMonthlyInstalment } from '@/lib/house/calc'
 import { loadMyNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { runScenario, labelRead } from '@/lib/ledger/scenario/index'
-import { buildScenarioBaseState, buildRetireAssumptions, resolveReference, staleSyncedSlots, toEngineMove, yearError, EMPTY_POSITION, positionFromStore, positionFromSaved, positionToSave, followSynced } from '@/lib/ledger/scenario/adapt'
+import { buildScenarioBaseState, buildRetireAssumptions, resolveReference, staleSyncedSlots, toEngineMove, yearError, EMPTY_POSITION, positionFromStore, positionFromSaved, positionToSave, followSynced, currentMortgageInstalment } from '@/lib/ledger/scenario/adapt'
 import { CAR_CATALOG_ENDPOINT } from '@/lib/drive/endpoints'
 import { MoneyInput, PercentInput, NumberInput, SectionDivider } from '@/components/shared/inputs'
 import PositionEditor from '@/components/ledger/PositionEditor'
@@ -28,6 +27,7 @@ import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
 import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
 import { knownBasics, orKnown } from '@/lib/shared/basics'
+import ExploreSection from '@/components/shared/ExploreSection'
 import Button from '@/components/shared/Button'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 
@@ -250,9 +250,7 @@ export default function MyLedgerPage() {
     if (!myNumbers) return null
     const p = position
     const pv = num(p.propertyValue); const mb = num(p.mortgageBalance)
-    const mortgageInstalment = mb > 0
-      ? calcMonthlyInstalment(mb, num(p.mortgageRate) || 2.6, num(p.mortgageYearsLeft) || 25)
-      : 0
+    const mortgageInstalment = currentMortgageInstalment(p, myNumbers)
     // A blank/invalid share % means "not joint, it's all yours" (100%).
     // Only scales what counts against YOUR TDSR — the instalment itself,
     // shown elsewhere, is unaffected.
@@ -266,7 +264,7 @@ export default function MyLedgerPage() {
     const state = {
       salary: parsedSalary,
       house: (pv || mb) ? { propertyValue: pv, outstandingBalance: mb, monthlyInstalment: myMortgageInstalment } : null,
-      car: (num(p.carValue) || num(p.loansMonthly)) ? { carValue: num(p.carValue), loanOutstanding: 0, monthlyInstalment: myLoansMonthly } : null,
+      car: (num(p.carValue) || num(p.carLoan) || num(p.loansMonthly)) ? { carValue: num(p.carValue), loanOutstanding: num(p.carLoan), monthlyInstalment: myLoansMonthly } : null,
       cpf: { oa: num(p.cpfOa), sa: num(p.cpfSa), ma: num(p.cpfMa) },
       investmentBalance: num(p.investments),
       cashSavings: num(p.cash),
@@ -386,9 +384,11 @@ export default function MyLedgerPage() {
           </div>
         </div>
 
-        <SectionDivider label="Assumption bundles: low · base · high" />
-        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: 22, boxShadow: C.shadow }}>
-          <BundleEditor bundles={bundles} onChange={setBundles} />
+        <div style={{ marginTop: 16 }}>
+          <ExploreSection title={`Growth and inflation: low ${bundles.conservative.equityReturn}%, base ${bundles.base.equityReturn}%, high ${bundles.optimistic.equityReturn}% returns`}>
+            <p style={{ margin: '0 0 14px', fontSize: C.sm, color: C.muted, lineHeight: 1.6 }}>Every path is worked out three times, once for each row. Change a rate if you expect something different.</p>
+            <BundleEditor bundles={bundles} onChange={setBundles} />
+          </ExploreSection>
         </div>
 
         <SectionDivider label={`Paths (${scenarios.length}/${MAX_SCENARIOS})`} />

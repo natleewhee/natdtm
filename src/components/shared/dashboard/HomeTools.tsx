@@ -8,7 +8,7 @@
 // card version so every tool link is in the HTML.
 
 import ToolIcon from '@/components/shared/ToolIcon'
-import { TOOLS } from '@/lib/shared/tools'
+import { CALCULATORS } from '@/lib/shared/tools'
 import { useHomeView } from './HomeDashboard'
 
 export default function HomeTools() {
@@ -20,9 +20,9 @@ export default function HomeTools() {
       <section className="home-tools home-tools--compact" aria-labelledby="tools">
         <h2 className="home-tools-title home-tools-title--small" id="tools">All calculators</h2>
         <div className="home-tools-list">
-          {TOOLS.map((t) => (
-            <a key={t.id} href={t.route} className="home-tool-card home-tool-card--chip">
-              <ToolIcon id={t.id} size={16} />
+          {CALCULATORS.map((t) => (
+            <a key={t.route} href={t.route} className="home-tool-card home-tool-card--chip">
+              <ToolIcon id={t.toolId} size={16} />
               {t.name}
             </a>
           ))}
@@ -35,10 +35,10 @@ export default function HomeTools() {
     <section className="home-tools" aria-labelledby="tools">
       <h2 className="home-tools-title" id="tools">Or start with one decision</h2>
       <div className="home-tools-grid">
-        {TOOLS.map((t) => (
-          <a key={t.id} href={t.route} className="home-tool-card">
+        {CALCULATORS.map((t) => (
+          <a key={t.route} href={t.route} className="home-tool-card">
             <div className="home-tool-icon">
-              <ToolIcon id={t.id} />
+              <ToolIcon id={t.toolId} />
             </div>
             <p className="home-tool-question">{t.question}</p>
             <p className="home-tool-name">{t.name}</p>

@@ -197,7 +197,7 @@ const s: Record<string, any> = {
     margin: '20px 0',
   },
   sectionLabel: {
-    fontSize: '11px',
+    fontSize: '12px',
     fontWeight: '700',
     letterSpacing: '0.08em',
     color: 'var(--color-faint)',
@@ -1119,7 +1119,7 @@ export default function CheckPage() {
         <div style={s.progressFill(progress)} />
       </div>
       <p style={{
-        fontSize: '11px',
+        fontSize: '12px',
         color: 'var(--color-faint)',
         margin: '8px 0 0',
         textAlign: 'center',
@@ -1150,7 +1150,7 @@ export default function CheckPage() {
         </button>
 
         <p style={{
-          marginTop: '10px', fontSize: '11px', textAlign: 'center',
+          marginTop: '10px', fontSize: '12px', textAlign: 'center',
           color: justSaved ? 'var(--color-accent)' : 'var(--color-faint)',
           fontWeight: justSaved ? 700 : 400, transition: 'color 0.4s ease',
         }}>
@@ -1168,10 +1168,10 @@ export default function CheckPage() {
   <p style={{ ...s.privacyNote, marginBottom: '4px' }}>
     Your answers stay on this device. Nothing is sent anywhere.
   </p>
-  <p style={{ fontSize: '11px', color: 'var(--color-faint)', margin: '0 0 6px' }}>
+  <p style={{ fontSize: '12px', color: 'var(--color-faint)', margin: '0 0 6px' }}>
     Educational tool only · Not affiliated with any insurer or MAS-licensed entity
   </p>
-  <p style={{ fontSize: '11px', color: 'var(--color-faint)', margin: 0 }}>
+  <p style={{ fontSize: '12px', color: 'var(--color-faint)', margin: 0 }}>
     <span style={{
       fontFamily: 'var(--font-ndtm)',
       fontWeight: '600',

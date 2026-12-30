@@ -3,8 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildScenarioBaseState, buildRetireAssumptions, resolveReference, staleSyncedSlots, SYNC_STALE_DAYS,
-  toEngineMove, yearError, positionFromStore,
-} from './adapt.ts'
+  toEngineMove, yearError, positionFromStore, currentMortgageInstalment } from './adapt.ts'
 import { calcInvestmentCapacity, buildBaselineState } from '../calc.ts'
 
 const MY_NUMBERS = {
@@ -150,4 +149,17 @@ test('toEngineMove renames and coerces each move type into the engine shape', ()
   assert.equal(child.inputs.annualCost, 18000)
   assert.equal(child.inputs.supportYears, undefined)
   assert.equal(child.inputs.lumpYear, undefined)
+})
+
+test('today counts the instalment you gave until you edit the loan here', () => {
+  const store = {
+    house: { propertyValue: 650000, outstandingBalance: 280000, monthlyInstalment: 1500 },
+    drive: { source: 'mine', carValue: 60000, loanOutstanding: 40000, monthlyInstalment: 900 },
+  }
+  const p: Record<string, any> = positionFromStore(store)
+  assert.equal(p.carLoan, '40000')
+  assert.equal(currentMortgageInstalment(p, store), 1500)
+  const edited = currentMortgageInstalment({ ...p, mortgageYearsLeft: '10' }, store)
+  assert.ok(edited > 2500 && edited < 2800, `worked out again: ${edited}`)
+  assert.equal(currentMortgageInstalment({ ...p, mortgageBalance: '' }, store), 0)
 })

@@ -23,6 +23,9 @@ const labelStyle = (): CSSProperties => ({ display: 'block', fontSize: C.sm, fon
 const hintStyle = (): CSSProperties => ({ marginTop: 5, fontSize: C.xs, color: C.muted, lineHeight: 1.5 })
 const affixStyle = (): CSSProperties => ({ position: 'absolute', top: '50%', transform: 'translateY(-50%)', fontSize: C.sm, fontWeight: 600, pointerEvents: 'none' })
 
+// iPhones zoom the whole page in when a focused field's text is under 16px.
+const FIELD_TEXT = '16px'
+
 function fieldStyle(focused: boolean, { padding = '11px 12px', fontSize = C.lg, fontFamily = C.fontMono, border }: { padding?: string; fontSize?: string; fontFamily?: string; border?: string } = {}): CSSProperties {
   return {
     width: '100%', boxSizing: 'border-box', background: C.surface,
@@ -189,7 +192,7 @@ export function TextInput({ id, label, hint, value, onChange, placeholder }: { i
         id={id} type="text" value={value ?? ''} onChange={onChange} placeholder={placeholder}
         aria-describedby={hintId}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-        style={fieldStyle(focused, { fontSize: C.base })}
+        style={fieldStyle(focused, { fontSize: FIELD_TEXT })}
       />
       <Hint id={hintId}>{hint}</Hint>
     </div>
@@ -204,7 +207,7 @@ export function DateInput({ id, label, hint, value, onChange }: { id?: any; labe
       <Label id={id}>{label}</Label>
       <input
         id={id} type="date" value={value ?? ''} onChange={onChange} aria-describedby={hintId}
-        style={{ ...fieldStyle(false, { padding: '10px 12px', fontSize: C.base, fontFamily: C.fontBody, border: C.border }), colorScheme: C.colorScheme as CSSProperties['colorScheme'] }}
+        style={{ ...fieldStyle(false, { padding: '10px 12px', fontSize: FIELD_TEXT, fontFamily: C.fontBody, border: C.border }), colorScheme: C.colorScheme as CSSProperties['colorScheme'] }}
       />
       <Hint id={hintId}>{hint}</Hint>
     </div>
@@ -219,7 +222,7 @@ export function SelectInput({ id, label, hint, value, onChange, options }: { id?
       <Label id={id}>{label}</Label>
       <select
         id={id} value={value} onChange={onChange} aria-describedby={hintId}
-        style={fieldStyle(false, { fontSize: C.base, fontFamily: C.fontBody, border: C.border })}
+        style={fieldStyle(false, { fontSize: FIELD_TEXT, fontFamily: C.fontBody, border: C.border })}
       >
         {options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -247,7 +250,7 @@ export function Slider({ id, label, hint, value, onChange, min, max, step = 1, u
         style={{ width: '100%', accentColor: C.accent }}
       />
       {showRange && (
-        <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: C.faint, marginTop: 2 }}>
+        <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', fontSize: C.xs, color: C.faint, marginTop: 2 }}>
           <span>{min}{unit}</span><span>{max}{unit}</span>
         </div>
       )}

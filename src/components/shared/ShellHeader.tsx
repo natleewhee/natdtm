@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactPortal, type ReactNode, type ReactElement, type Key, type JSXElementConstructor } from 'react'
 import ProfileSwitcher from './ProfileSwitcher'
 import ThemeToggle from './ThemeToggle'
-import { TOOLS, getToolByPath } from '@/lib/shared/tools'
+import { CALCULATORS, getCalculatorByPath, getToolByPath } from '@/lib/shared/tools'
 
 // One header, not two stacked bars. The ndtm wordmark and "which tool am I
 // in" are said exactly once — the tool switcher — so a page's own context
@@ -25,8 +25,10 @@ export default function ShellHeader({
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const menuRef = useRef<any>(null)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
 
   const active = getToolByPath(pathname)
+  const current = getCalculatorByPath(pathname)
 
   useEffect(() => {
     if (!open) return
@@ -58,22 +60,26 @@ export default function ShellHeader({
         <div className="shell-header-left">
           <Link href="/" className="shell-header-brand">ndtm</Link>
           {active && (
-            <div className="shell-switcher shell-tool-switcher" ref={menuRef}>
+            <div className="shell-switcher shell-tool-switcher" ref={menuRef}
+              onKeyDown={(e) => { if (e.key === 'Escape' && open) { setOpen(false); triggerRef.current?.focus() } }}
+              onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
+            >
               <button
+                ref={triggerRef}
                 type="button"
                 className="shell-switcher-btn"
                 onClick={() => setOpen(o => !o)}
                 aria-expanded={open}
-                aria-haspopup="true"
+                aria-controls="shell-tool-menu"
               >
                 {active.label}
                 <span className="shell-switcher-caret" aria-hidden="true">▾</span>
               </button>
               {open && (
-                <div className="shell-switcher-menu" role="menu">
-                  {TOOLS.filter(t => t.id !== active.id).map(t => (
-                    <Link key={t.id} href={t.route} className="shell-switcher-item" role="menuitem">
-                      {t.label}
+                <div className="shell-switcher-menu" id="shell-tool-menu">
+                  {CALCULATORS.filter(c => c.route !== current?.route).map(c => (
+                    <Link key={c.route} href={c.route} className="shell-switcher-item">
+                      {c.name}
                     </Link>
                   ))}
                 </div>

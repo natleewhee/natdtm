@@ -23,7 +23,7 @@ export function FeeInput({ id, label, hint, base, mode, onModeChange, value, onC
             <button
               key={opt.v} type="button" onClick={() => onModeChange(opt.v)} aria-pressed={mode === opt.v}
               style={{
-                padding: '3px 9px', fontSize: 10, fontWeight: 700, borderRadius: 100, border: 'none',
+                padding: '3px 9px', fontSize: 12, fontWeight: 700, borderRadius: 100, border: 'none',
                 fontFamily: C.fontMono, cursor: 'pointer', transition: 'all 0.15s',
                 background: mode === opt.v ? C.accent : 'transparent',
                 color: mode === opt.v ? C.accentInk : C.faint,
