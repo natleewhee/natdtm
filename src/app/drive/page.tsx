@@ -455,7 +455,7 @@ export default function DriveReadyPage() {
               </div>
 
               <SectionDivider align="center" label="Choose your car"/>
-              <div style={{display:'grid',gridTemplateColumns:mode==='compare'?'minmax(0,1fr) minmax(0,1fr)':'minmax(0,1fr)',gap:28,marginBottom:4}}>
+              <div className={mode==='compare' ? 'compare-grid compare-grid--form' : undefined} style={{marginBottom:4}}>
                 <div id="car-slot-a" tabIndex={-1} className="result-anchor">
                   <div style={{display:'flex',background:C.surface,border:`1.5px solid ${C.border}`,borderRadius:C.r,padding:3,marginBottom:14,width:'fit-content'}}>
                     {['new','used'].map(cnd => (
@@ -555,7 +555,7 @@ export default function DriveReadyPage() {
                       )}
                     </div>
                   )}
-                  <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:12,alignItems:'start'}}>
+                  <div className="compare-grid">
                     <ResultPanel r={rA} tenure={dTenure} visible={!!rA} slim/>
                     <ResultPanel r={rB} tenure={dTenure} visible={!!rB} slim/>
                   </div>

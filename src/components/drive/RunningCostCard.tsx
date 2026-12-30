@@ -28,7 +28,7 @@ export function RunningCostCard({ r, visible }: { r?: any; visible?: any; }) {
         <span style={{fontSize:C.xs,fontWeight:700,color:C.blueText,background:C.blueBg,border:`1px solid ${C.blue}44`,borderRadius:100,padding:'2px 10px'}}>~{SGD(running.total)}/yr</span>
       </div>
       <div style={{padding:16}}>
-        <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)',gap:8,marginBottom:14}}>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(96px,1fr))',gap:8,marginBottom:14}}>
           {[
             ['Insurance', SGD(running.insurance)],
             ['Road tax', SGD(running.roadTax)],

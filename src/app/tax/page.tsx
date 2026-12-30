@@ -367,8 +367,7 @@ export default function TaxWisePage() {
         </div>
 
         <div ref={resultsRef} tabIndex={-1} className="result-anchor" role="region" aria-label="Your answer">
-        {result && <TaxResults result={result} />}
-        {result && <ReliefsOptimiser inputs={inputs} tax={result.tax} />}
+        {result && <TaxResults result={result}><ReliefsOptimiser inputs={inputs} tax={result.tax} /></TaxResults>}
         {result && !fromShare && (
           <div className="share-row">
             <button type="button" className="share-btn" onClick={share}>Share this result</button>

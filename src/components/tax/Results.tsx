@@ -4,7 +4,6 @@ import { C } from '@/lib/shared/theme'
 import { SGD } from '@/lib/shared/money'
 import { PERSONAL_RELIEF_CAP } from '@/lib/tax/calc'
 import ResultHero from '@/components/shared/ResultHero'
-import InsightPill from '@/components/shared/InsightPill'
 import ExploreSection from '@/components/shared/ExploreSection'
 import SaveResultImage from '@/components/shared/SaveResultImage'
 
@@ -30,7 +29,7 @@ const RELIEF_LABELS: Record<string, any> = {
   other: 'Other reliefs',
 }
 
-export default function TaxResults({ result }: { result?: any; }) {
+export default function TaxResults({ result, children }: { result?: any; children?: any; }) {
   if (!result) return null
   const {
     employmentIncome, reliefs, chargeableIncome, tax, marginal, effectiveRate,
@@ -47,38 +46,14 @@ export default function TaxResults({ result }: { result?: any; }) {
         verdictLabel={tax > 0 ? 'Tax payable' : 'No tax payable'}
         verdictBg={tax > 0 ? C.blueBg : C.greenBg}
         verdictColor={tax > 0 ? C.blueText : C.greenText}
-        value={SGD(tax)}
+        headline={tax > 0 ? `Set aside about ${SGD(Math.ceil(tax / 12))} a month for tax.` : 'You owe no income tax on this income.'}
         sentence={
           tax > 0
-            ? `That's ${(effectiveRate * 100).toFixed(1)}% of everything you earned, even though your next dollar is taxed at ${(marginal * 100).toFixed(1)}%.`
-            : `Your reliefs bring your chargeable income below the $20,000 threshold, so nothing is payable.`
+            ? `That's ${(effectiveRate * 100).toFixed(1)}% of what you earn. After ${isForeigner ? 'tax' : 'CPF and tax'}, about ${SGD(monthlyTakeHome)} a month is yours to use.`
+            : `Your reliefs bring your taxable income below S$20,000, where tax starts. ${isForeigner ? 'All of it' : `After CPF, about ${SGD(monthlyTakeHome)} a month`} is yours to use.`
         }
+        valueLabel="Tax for the year" value={SGD(tax)}
       />
-
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', margin: '20px 0 8px' }}>
-        <InsightPill label="Chargeable income" value={SGD(chargeableIncome)} />
-        <InsightPill label="Marginal rate" value={`${(marginal * 100).toFixed(1)}%`} tone="accent" />
-        <InsightPill label="Take-home / month" value={SGD(monthlyTakeHome)} />
-      </div>
-
-      <SaveResultImage card={{
-        tool: 'TaxWise',
-        title: `Income tax for YA ${result.ya}`,
-        verdict: tax > 0 ? 'Tax payable' : 'No tax payable',
-        tone: tax > 0 ? 'neutral' : 'good',
-        headline: { label: 'Tax payable', value: SGD(tax) },
-        sentence: tax > 0
-          ? `That is ${(effectiveRate * 100).toFixed(1)}% of everything earned, while the next dollar is taxed at ${(marginal * 100).toFixed(1)}%.`
-          : 'Reliefs bring chargeable income below the threshold, so no tax is payable.',
-        rows: [
-          { label: 'Employment income', value: SGD(employmentIncome) },
-          { label: 'Reliefs claimed', value: SGD(reliefs.capped) },
-          { label: 'Chargeable income', value: SGD(chargeableIncome) },
-          { label: 'Marginal rate', value: `${(marginal * 100).toFixed(1)}%` },
-          { label: 'Effective rate', value: `${(effectiveRate * 100).toFixed(1)}%` },
-          { label: 'Take-home per month', value: SGD(monthlyTakeHome) },
-        ],
-      }} />
 
       {reliefs.cappedOut && (
         <div style={{ background: C.amberBg, border: `1px solid ${C.amber}44`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>
@@ -91,11 +66,11 @@ export default function TaxResults({ result }: { result?: any; }) {
         </div>
       )}
 
+      {children}
+
+      <div className="folds">
       {!reliefs.cappedOut && tax > 0 && (srsHeadroom > 0 || rstuHeadroom > 0) && (
-        <div style={{ background: C.greenBg, border: `1px solid ${C.green}44`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>
-          <div style={{ fontSize: C.sm, fontWeight: 700, color: C.greenText, marginBottom: 6 }}>
-            Reliefs you haven&apos;t used yet
-          </div>
+        <ExploreSection title="Reliefs you haven't used yet">
           <div style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.7 }}>
             {srsHeadroom > 0 && (
               <div>
@@ -116,13 +91,10 @@ export default function TaxResults({ result }: { result?: any; }) {
           <div style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 8 }}>
             Both lock your money away, and SRS until statutory retirement age (withdrawals before that face a 5% penalty and are fully taxable), CPF top-ups permanently. The tax saving is real, but it isn&apos;t free money.
           </div>
-        </div>
+        </ExploreSection>
       )}
 
-      <div style={{ marginTop: 28 }}>
-        <div style={{ fontSize: C.xs, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
-          How the bill is built
-        </div>
+      <ExploreSection title="How the bill is built">
         <Row label="Total income (salary + bonus + other)" value={SGD(employmentIncome)} />
         {claimed.map(([key, value]) => (
           <Row key={key} label={`− ${RELIEF_LABELS[key] || key}`} value={`−${SGD(value)}`} indent />
@@ -132,12 +104,9 @@ export default function TaxResults({ result }: { result?: any; }) {
         )}
         <Row label="Chargeable income" value={SGD(chargeableIncome)} bold />
         <Row label="Tax payable" value={SGD(tax)} bold tone={tax > 0 ? 'blue' : 'green'} />
-      </div>
+      </ExploreSection>
 
-      <div style={{ marginTop: 28 }}>
-        <div style={{ fontSize: C.xs, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
-          What actually reaches you
-        </div>
+      <ExploreSection title="What actually reaches you">
         <Row label="Total income" value={SGD(employmentIncome)} />
         {!isForeigner && <Row label="− Your own CPF contribution" value={`−${SGD(employeeCpf)}`} indent />}
         <Row label="− Income tax" value={`−${SGD(tax)}`} indent />
@@ -146,7 +115,7 @@ export default function TaxResults({ result }: { result?: any; }) {
         <p style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 10 }}>
           Tax is spread evenly across twelve months here. IRAS actually bills once a year (or in GIRO instalments), so a real payslip shows the CPF deduction but not the tax. Budget for it separately.
         </p>
-      </div>
+      </ExploreSection>
 
       <ExploreSection title="Show the math" defaultOpen={false}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -166,6 +135,26 @@ export default function TaxResults({ result }: { result?: any; }) {
           See <a href="/tax/the-math" style={{ color: C.accent }}>the math</a> for the full rate schedule, every relief cap, and the assumptions behind the take-home figure.
         </p>
       </ExploreSection>
+      </div>
+
+      <SaveResultImage card={{
+        tool: 'TaxWise',
+        title: `Income tax for YA ${result.ya}`,
+        verdict: tax > 0 ? 'Tax payable' : 'No tax payable',
+        tone: tax > 0 ? 'neutral' : 'good',
+        headline: { label: 'Tax payable', value: SGD(tax) },
+        sentence: tax > 0
+          ? `That is ${(effectiveRate * 100).toFixed(1)}% of everything earned, while the next dollar is taxed at ${(marginal * 100).toFixed(1)}%.`
+          : 'Reliefs bring chargeable income below the threshold, so no tax is payable.',
+        rows: [
+          { label: 'Employment income', value: SGD(employmentIncome) },
+          { label: 'Reliefs claimed', value: SGD(reliefs.capped) },
+          { label: 'Chargeable income', value: SGD(chargeableIncome) },
+          { label: 'Marginal rate', value: `${(marginal * 100).toFixed(1)}%` },
+          { label: 'Effective rate', value: `${(effectiveRate * 100).toFixed(1)}%` },
+          { label: 'Take-home per month', value: SGD(monthlyTakeHome) },
+        ],
+      }} />
     </div>
   )
 }
