@@ -88,7 +88,7 @@ export default function ShellHeader({
           {hasContext && (<>
             {(backHref || onBack) && (
               backHref ? (
-                <a href={backHref} className="shell-header-back" aria-label="Go back">←</a>
+                <Link href={backHref} className="shell-header-back" aria-label="Go back">←</Link>
               ) : (
                 <button type="button" onClick={onBack} className="shell-header-back" aria-label="Go back">←</button>
               )
@@ -100,7 +100,7 @@ export default function ShellHeader({
             )}
             {step && <span className="shell-header-step">{step}</span>}
             {links.map((l: any) => (
-              <a key={l.href} href={l.href} className="shell-header-link">{l.label}</a>
+              <Link key={l.href} href={l.href} className="shell-header-link">{l.label}</Link>
             ))}
           </>)}
         </div>
@@ -112,7 +112,7 @@ export default function ShellHeader({
         <nav className="shell-header-subnav" aria-label="This page">
           {step && <span className="shell-header-step">{step}</span>}
           {links.map((l: any) => (
-            <a key={l.href} href={l.href} className="shell-header-link">{l.label}</a>
+            <Link key={l.href} href={l.href} className="shell-header-link">{l.label}</Link>
           ))}
         </nav>
       )}

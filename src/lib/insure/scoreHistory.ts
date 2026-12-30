@@ -6,6 +6,7 @@
 import { loadSlot, writeSlot } from '../shared/profile.ts'
 
 const MAX_ENTRIES = 24
+const SAME_CHECK_MS = 5_000
 
 /**
  * Append a score entry to the active profile's history, capped at
@@ -15,7 +16,11 @@ const MAX_ENTRIES = 24
 export function appendScoreHistory(score: number) {
   if (typeof score !== 'number' || Number.isNaN(score)) return
   const history = loadScoreHistory()
-  history.push({ score, date: new Date().toISOString() })
+  // The scoring screen can run twice for one check; the second is not a new check.
+  const last = history[history.length - 1]
+  const now = Date.now()
+  if (last && last.score === score && now - Date.parse(last.date) < SAME_CHECK_MS) return
+  history.push({ score, date: new Date(now).toISOString() })
   writeSlot('insureHistory', history.slice(-MAX_ENTRIES))
 }
 

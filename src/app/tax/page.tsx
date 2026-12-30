@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type SetStateAction } from 'react'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcTax, taxYearLabel, incomeYearOptions, defaultIncomeYear, NSMAN_RELIEF, PARENT_RELIEF_LIVING_WITH, PARENT_RELIEF_NOT_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH, PARENT_RELIEF_MAX_DEPENDANTS, PARENT_RELIEF_INCOME_LIMIT, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF, RSTU_RELIEF_CAP_FAMILY } from '@/lib/tax/calc'
@@ -11,8 +11,12 @@ import ReliefsOptimiser from '@/components/tax/ReliefsOptimiser'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
-import Button from '@/components/shared/Button'
+import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
+import FormNote from '@/components/shared/FormNote'
+import CalcButton from '@/components/shared/CalcButton'
+import { useRevealResult } from '@/components/shared/useRevealResult'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
+import { knownBasics, orKnown } from '@/lib/shared/basics'
 import { buildShareUrl, parseShare, shareOrCopy } from '@/lib/shared/share'
 
 const num = parseMoney
@@ -47,13 +51,18 @@ export default function TaxWisePage() {
 
   const [showMoreReliefs, setShowMoreReliefs] = useState(false)
   const [calculated, setCalculated] = useState(false)
-  const [prefilled, setPrefilled] = useState(false)
+  // Results come back with the page, but only a press or an edit counts as a
+  // fresh check: re-saving on load would reset "Checked 3 months ago".
+  const skipHandoff = useRef(false)
+  const [calcTick, setCalcTick] = useState(0)
+  const { ref: resultsRef, reveal } = useRevealResult()
 
   // Opened from a share link: the form shows someone's shared inputs and
   // nothing is saved to this visitor's profile until they keep them.
   const [fromShare, setFromShare] = useState(false)
   const [shareState, setShareState] = useState<any>(null)
   const [restoredFromSave, setRestoredFromSave] = useState(false)
+  const [filled, setFilled] = useState(false)
   const [hasRestored, setHasRestored] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
   // Increments on every autosave — see the matching comment in
@@ -61,10 +70,8 @@ export default function TaxWisePage() {
   // "Saved ✓" showing continuously through a fast typing burst.
   const [savedTick, setSavedTick] = useState(0)
 
-  // Restored inputs (an earlier autosave) take priority over the
-  // cross-tool salary prefill below — if this form has been filled in
-  // here before, that's a stronger signal than a salary borrowed from
-  // another tool.
+  // Restored inputs (an earlier autosave) always win; only blanks are
+  // filled from what the rest of the site knows.
   useEffect(() => {
     const shared = parseShare('tax', new URLSearchParams(window.location.search))
     if (shared && Object.keys(shared).length > 0) {
@@ -106,19 +113,19 @@ export default function TaxWisePage() {
       setOtherReliefs(saved.otherReliefs ?? '')
       setIncomeYear(pickIncomeYear(saved.incomeYear))
       setShowMoreReliefs(!!saved.showMoreReliefs)
+      if (saved.calculated) { skipHandoff.current = true; setCalculated(true) }
       setRestoredFromSave(true)
     } else {
       setIncomeYear(defaultIncomeYear())
-      // Salary is already known if you've used RetireWell or DriveReady —
-      // no reason to ask a third time. Nothing is sent anywhere; see
-      // src/lib/shared/profile.ts.
-      const { retire, drive } = loadMyNumbers()
-      const knownSalary = retire?.salary || drive?.salary || 0
-      if (knownSalary > 0) {
-        setMonthlySalary(String(Math.round(knownSalary)))
-        setPrefilled(true)
-      }
     }
+    // Anything already given in setup or another tool fills the blanks, so
+    // nobody types their age or salary twice. Nothing is sent anywhere.
+    const known = knownBasics(loadMyNumbers())
+    setAge((v) => orKnown(v, known.age))
+    setMonthlySalary((v) => orKnown(v, known.monthlySalary))
+    setAnnualBonus((v) => orKnown(v, known.annualBonus))
+    if (!saved?.residency && known.residency) setResidency(known.residency)
+    setFilled((!saved?.age && !!known.age) || (!saved?.monthlySalary && !!known.monthlySalary))
     setHasRestored(true)
   }, [])
 
@@ -132,6 +139,7 @@ export default function TaxWisePage() {
       childCount, parentLivingWith, parentNotLivingWith, otherReliefs, showMoreReliefs,
       handicappedParentLivingWith: handicappedLivingWith, handicappedParentNotLivingWith: handicappedNotLivingWith, parentSharePct,
       incomeYear: incomeYear == null ? '' : String(incomeYear),
+      calculated,
     })
     // Only flash "Saved" when the write actually landed — saveToolInputs
     // returns false on a silently-swallowed quota/private-browsing failure,
@@ -144,7 +152,7 @@ export default function TaxWisePage() {
     hasRestored, fromShare, age, residency, monthlySalary, annualBonus, otherIncome,
     srsContribution, rstuSelf, rstuFamily, nsmanStatus,
     childCount, parentLivingWith, parentNotLivingWith, otherReliefs, showMoreReliefs,
-    handicappedLivingWith, handicappedNotLivingWith, parentSharePct, incomeYear,
+    handicappedLivingWith, handicappedNotLivingWith, parentSharePct, incomeYear, calculated,
   ])
 
   useEffect(() => {
@@ -154,7 +162,11 @@ export default function TaxWisePage() {
     return () => clearTimeout(t)
   }, [savedTick])
 
-  const isReady = num(age) > 0 && num(monthlySalary) > 0
+  const missing = [
+    ...(num(age) > 0 ? [] : [{ id: 'tax-age', label: 'your age' }]),
+    ...(num(monthlySalary) > 0 ? [] : [{ id: 'tax-salary', label: 'your salary' }]),
+  ]
+  const isReady = missing.length === 0
 
   const inputs = {
     age: num(age), isForeigner: residency === 'foreigner',
@@ -178,6 +190,7 @@ export default function TaxWisePage() {
   // off the object reference would re-save to localStorage every render.
   useEffect(() => {
     if (!result || fromShare) return
+    if (skipHandoff.current) { skipHandoff.current = false; return }
     saveTaxNumbers({
       monthlyTakeHome: result.monthlyTakeHome,
       annualTax: result.tax,
@@ -186,7 +199,7 @@ export default function TaxWisePage() {
       ya: result.ya,
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed off primitives, not `result` itself (a new object every render)
-  }, [result?.monthlyTakeHome, result?.tax, result?.marginal, result?.ya, age, fromShare])
+  }, [result?.monthlyTakeHome, result?.tax, result?.marginal, result?.ya, age, fromShare, calcTick])
 
   const share = async () => {
     const url = buildShareUrl('tax', {
@@ -227,21 +240,14 @@ export default function TaxWisePage() {
         </div>
       )}
 
-      {/* Compliance line */}
-      <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
-        <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
-          Educational tool only · Not tax advice · Not affiliated with IRAS or CPF Board · <RatesChecked mathRoute="/tax/the-math" />
-        </p>
-      </div>
+      <ToolDisclaimer>
+        Educational tool only · Not tax advice · Not affiliated with IRAS or CPF Board · <RatesChecked mathRoute="/tax/the-math" />
+      </ToolDisclaimer>
 
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: '28px 24px', boxShadow: C.shadow }}>
+      <div className="tool-body">
+        <div className="tool-card">
 
-          {restoredFromSave && (
-            <div style={{ marginBottom: 16, padding: '10px 14px', background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.r, fontSize: C.xs, color: C.accent, fontWeight: 600 }}>
-              Restored what you last saved to this profile. Edit freely.
-            </div>
-          )}
+          <FormNote restored={restoredFromSave} filled={filled} />
 
           {yearOptions.length > 1 && incomeYear != null ? (
             <div data-testid="tax-year" style={{ margin: '0 0 12px' }}>
@@ -273,15 +279,10 @@ export default function TaxWisePage() {
 
           <SectionDivider label="Income" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-            <MoneyInput id="tax-salary" label="Monthly salary" value={monthlySalary} onChange={(e: any) => { setMonthlySalary(e.target.value); setPrefilled(false) }} />
+            <MoneyInput id="tax-salary" label="Monthly salary" value={monthlySalary} onChange={(e: any) => { setMonthlySalary(e.target.value) }} />
             <MoneyInput id="tax-bonus" label="Annual bonus / AWS" hint="Optional" value={annualBonus} onChange={(e: any) => setAnnualBonus(e.target.value)} />
             <MoneyInput id="tax-other" label="Other taxable income" hint="Rental, freelance, director's fees" value={otherIncome} onChange={(e: any) => setOtherIncome(e.target.value)} />
           </div>
-          {prefilled && (
-            <p style={{ marginTop: 10, fontSize: C.xs, color: C.faint }}>
-              Salary prefilled from another ndtm tool on this browser. Edit it freely.
-            </p>
-          )}
 
           <SectionDivider label="Reliefs worth optimising" />
           <p style={{ marginTop: -8, marginBottom: 16, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
@@ -360,15 +361,13 @@ export default function TaxWisePage() {
           </div>
 
           <div style={{ marginTop: 24 }}>
-            <Button variant="accent" fullWidth onClick={() => setCalculated(true)} disabled={!isReady}>
-              {isReady ? 'Work out my tax' : 'Enter your age and salary above'}
-            </Button>
+            <CalcButton missing={missing} onCalc={() => { setCalculated(true); setCalcTick(t => t + 1); reveal() }}>Work out my tax</CalcButton>
           </div>
           <AutosaveIndicator justSaved={justSaved} C={C} />
         </div>
 
-        {result && <TaxResults result={result} />}
-        {result && <ReliefsOptimiser inputs={inputs} tax={result.tax} />}
+        <div ref={resultsRef} tabIndex={-1} className="result-anchor" role="region" aria-label="Your answer">
+        {result && <TaxResults result={result}><ReliefsOptimiser inputs={inputs} tax={result.tax} /></TaxResults>}
         {result && !fromShare && (
           <div className="share-row">
             <button type="button" className="share-btn" onClick={share}>Share this result</button>
@@ -377,6 +376,7 @@ export default function TaxWisePage() {
             </span>
           </div>
         )}
+        </div>
       </div>
     </div>
   )

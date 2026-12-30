@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { openDetails } from './results-screens.js'
 
 // Types real numbers into HouseMuch, RetireWell and DriveReady and checks the
 // figures on screen. e2e/fixtures/expectations.json is kept engine-true by
@@ -29,6 +30,7 @@ test('/house shows the engine-true profit, loan payoff and CPF refund', async ({
   await page.getByRole('button', { name: 'Calculate my true profit/loss' }).click()
   const e = fx.house.expected
   await expect(page.getByText(e.hero, { exact: true }).first()).toBeVisible()
+  await openDetails(page)
   for (const [label, value] of Object.entries(e)) {
     if (label === 'hero') continue
     await expect(row(page, label)).toContainText(value)
@@ -41,6 +43,7 @@ test('/retire shows the engine-true CPF balances, portfolio and nest egg', async
   await page.getByRole('button', { name: 'Check my retirement readiness' }).click()
   const e = fx.retire.expected
   await expect(page.getByText(e.hero, { exact: true }).first()).toBeVisible()
+  await openDetails(page)
   for (const [label, value] of Object.entries(e)) {
     if (label === 'hero') continue
     await expect(row(page, label)).toContainText(value)
@@ -59,6 +62,8 @@ test('/drive shows the engine-true instalment, loan, interest and take-home for 
   await page.goto(`/drive?carA=${d.car.id}&tenure=${d.tenure}`)
   await fillAll(page, d.inputs)
   await page.getByRole('button', { name: /Check if I can afford/ }).click()
+  await expect(page.getByRole('heading', { name: 'Yes, you can afford this car.' })).toBeVisible()
+  await openDetails(page)
   const e = d.expected
   for (const label of ['Monthly instalment', 'Actual loan', 'Total interest', 'Your take-home']) {
     // The stat boxes count up to their value, so allow for the animation.

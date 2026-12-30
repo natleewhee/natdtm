@@ -10,8 +10,10 @@ import { calcUsed } from '@/lib/drive/used-car'
 import { useDebounce } from '@/lib/drive/hooks'
 import { STORAGE_KEY, serializeToParams, deserializeFromParams, sanitizeState, deserializeFromJSON, mergeRestoredState } from '@/lib/drive/persist'
 import { loadGarage, saveGarage, makeGarageEntry, addEntry, removeEntry, renameEntry, defaultEntryName } from '@/lib/drive/garage'
-import { saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
+import { loadMyNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { SectionDivider, MoneyInput, Segmented, PercentInput } from '@/components/shared/inputs'
+import CalcButton from '@/components/shared/CalcButton'
+import { useRevealResult } from '@/components/shared/useRevealResult'
 import { CarPicker } from '@/components/drive/CarPicker'
 import { UsedCarForm } from '@/components/drive/UsedCarForm'
 import { ResultPanel } from '@/components/drive/ResultPanel'
@@ -22,6 +24,8 @@ import { GaragePanel } from '@/components/drive/GaragePanel'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
+import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
+import { knownBasics } from '@/lib/shared/basics'
 import Button from '@/components/shared/Button'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 
@@ -113,7 +117,7 @@ export default function DriveReadyPage() {
   const [usedCarA,   setUsedCarA]   = useState<any>(null)
   const [usedCarB,   setUsedCarB]   = useState<any>(null)
   const [calculated,setCalculated]= useState(false)
-  const resultsRef = useRef<any>(null)
+  const { ref: resultsRef, reveal } = useRevealResult()
 
   // ── Persistence: restore inputs from a shared URL (wins) or the last
   // session's localStorage (fallback) on mount, then keep both in sync as
@@ -171,6 +175,8 @@ export default function DriveReadyPage() {
     const fromUrl = deserializeFromParams(new URLSearchParams(window.location.search))
     const restored = mergeRestoredState(fromStorage, fromUrl)
     if (Object.keys(restored).length > 0) applyRestoredState(restored)
+    const knownSalary = knownBasics(loadMyNumbers()).monthlySalary
+    if (!restored.salaryRaw && knownSalary) { setSalaryRaw(knownSalary); setSalary(Number(knownSalary).toLocaleString('en-SG')) }
 
     setHasRestored(true)
   }, [])
@@ -237,7 +243,12 @@ export default function DriveReadyPage() {
   const handleDown   = (e: Record<string, any>) => { const v=e.target.value; setDown(v);   const p=parseMoneyOrNull(v); setDownRaw(p!=null?String(p):'') }
   const handleExistingDebt = (e: Record<string, any>) => { const v=e.target.value; setExistingDebt(v); const p=parseMoneyOrNull(v); setExistingDebtRaw(p!=null?String(p):'') }
   const handleCoBorrowerIncome = (e: Record<string, any>) => { const v=e.target.value; setCoBorrowerIncome(v); const p=parseMoneyOrNull(v); setCoBorrowerIncomeRaw(p!=null?String(p):'') }
-  const isReady = salaryRaw && downRaw && effCarA && (mode==='single' || effCarB)
+  const missing = [
+    ...(salaryRaw ? [] : [{ id: 'salary-input', label: 'your salary' }]),
+    ...(downRaw ? [] : [{ id: 'down-input', label: 'your cash downpayment' }]),
+    ...(effCarA ? [] : [{ id: 'car-slot-a', label: mode==='compare' ? 'the first car' : 'a car' }]),
+    ...(mode==='single' || effCarB ? [] : [{ id: 'car-slot-b', label: 'the second car' }]),
+  ]
   // Garage saves rely on IDs to restore new-car selections — used-car
   // scenarios (manually entered, not persisted) can't round-trip through
   // that path, so saving is disabled while either slot is in used-car mode.
@@ -245,7 +256,7 @@ export default function DriveReadyPage() {
 
   const handleCalc = () => {
     setCalculated(true)
-    setTimeout(() => resultsRef.current?.scrollIntoView({ behavior:'smooth', block:'start' }), 120)
+    reveal()
   }
 
   // ── Garage: save/compare multiple calculated scenarios ─────────────────────
@@ -322,15 +333,12 @@ export default function DriveReadyPage() {
         badges={['50+ SG models', 'True cost incl. depreciation']}
       />
 
-      {/* ── MAS disclaimer ── */}
-      <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:'8px 24px',textAlign:'center'}}>
-        <p style={{fontSize: 12,color:C.faint,margin:0}}>
-          Educational tool only · Not financial advice · Not affiliated with any insurer or MAS-licensed entity · <RatesChecked mathRoute="/drive/the-math" />
-        </p>
-      </div>
+      <ToolDisclaimer>
+        Educational tool only · Not financial advice · Not affiliated with any insurer or MAS-licensed entity · <RatesChecked mathRoute="/drive/the-math" />
+      </ToolDisclaimer>
 
       {/* ── MAIN CONTENT ── */}
-      <div style={{flex:1,display:'flex',justifyContent:'center',padding:'32px 16px 80px'}}>
+      <div style={{flex:1,display:'flex',justifyContent:'center',}} className="drive-body">
         <div style={{width:'100%',maxWidth:mode==='compare'?1140:660,transition:'max-width 0.4s ease'}}>
 
           <GaragePanel garage={garage} canSave={calculated && !!rA && canSaveToGarage}
@@ -447,8 +455,8 @@ export default function DriveReadyPage() {
               </div>
 
               <SectionDivider align="center" label="Choose your car"/>
-              <div style={{display:'grid',gridTemplateColumns:mode==='compare'?'minmax(0,1fr) minmax(0,1fr)':'minmax(0,1fr)',gap:28,marginBottom:4}}>
-                <div>
+              <div className={mode==='compare' ? 'compare-grid compare-grid--form' : undefined} style={{marginBottom:4}}>
+                <div id="car-slot-a" tabIndex={-1} className="result-anchor">
                   <div style={{display:'flex',background:C.surface,border:`1.5px solid ${C.border}`,borderRadius:C.r,padding:3,marginBottom:14,width:'fit-content'}}>
                     {['new','used'].map(cnd => (
                       <button key={cnd} type="button" aria-pressed={conditionA===cnd}
@@ -471,7 +479,7 @@ export default function DriveReadyPage() {
                   )}
                 </div>
                 {mode==='compare' && (
-                  <div>
+                  <div id="car-slot-b" tabIndex={-1} className="result-anchor">
                     <div style={{display:'flex',background:C.surface,border:`1.5px solid ${C.border}`,borderRadius:C.r,padding:3,marginBottom:14,width:'fit-content'}}>
                       {['new','used'].map(cnd => (
                         <button key={cnd} type="button" aria-pressed={conditionB===cnd}
@@ -496,15 +504,13 @@ export default function DriveReadyPage() {
                 )}
               </div>
 
-              <Button variant="dark" fullWidth onClick={handleCalc} disabled={!isReady}>
-                {isReady
-                  ? calculated
-                    ? `↻  Recalculate${mode==='compare'?' comparison':''}`
-                    : mode==='compare'
-                      ? `Compare ${effCarA?.short??effCarA?.name} vs ${effCarB?.short??effCarB?.name}  →`
-                      : `Check if I can afford the ${effCarA?.short??effCarA?.name}  →`
-                  : 'Fill in all fields above to continue'}
-              </Button>
+              <CalcButton variant="dark" missing={missing} onCalc={handleCalc}>
+                {calculated
+                  ? 'See my answer  ↓'
+                  : mode==='compare'
+                    ? `Compare ${effCarA?.short??effCarA?.name} vs ${effCarB?.short??effCarB?.name}  →`
+                    : `Check if I can afford the ${effCarA?.short??effCarA?.name}  →`}
+              </CalcButton>
               {calculated && <p style={{marginTop:8,textAlign:'center',fontSize:C.xs,color:C.muted}}>Results update live as you drag the tenure slider</p>}
               <AutosaveIndicator justSaved={justSaved} C={C} style={{ textAlign: 'center' }} />
               {/* COE used in calculation */}
@@ -529,7 +535,7 @@ export default function DriveReadyPage() {
           </div>
 
           {/* RESULTS */}
-          <div ref={resultsRef}>
+          <div ref={resultsRef} tabIndex={-1} className="result-anchor" role="region" aria-label="Your answer">
             {mode==='single'
               ? <>
                   <ResultPanel r={rA} tenure={dTenure} visible={!!rA}/>
@@ -549,7 +555,7 @@ export default function DriveReadyPage() {
                       )}
                     </div>
                   )}
-                  <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:12,alignItems:'start'}}>
+                  <div className="compare-grid">
                     <ResultPanel r={rA} tenure={dTenure} visible={!!rA} slim/>
                     <ResultPanel r={rB} tenure={dTenure} visible={!!rB} slim/>
                   </div>

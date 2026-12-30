@@ -27,6 +27,7 @@ import { maskFigures, readPrivacy, setPrivacy, subscribeToPrivacy } from '@/lib/
 import ToolIcon from '@/components/shared/ToolIcon'
 import RetiredNotice from './RetiredNotice'
 import CarCheck from './CarCheck'
+import SavedNote from './SavedNote'
 import { needsOwnerCheck } from '@/lib/drive/owned'
 
 const SERVER = '\u0000server'
@@ -50,26 +51,26 @@ function Tile({ t, hide }: { t?: any; hide?: any; }) {
       <span className="dash-tile-label">{t.label}</span>
       <span className="dash-tile-value">{mask(value)}</span>
       <span className="dash-tile-sub">{mask(t.sub)}</span>
-      {t.checked && (
-        <span className={`dash-tile-checked${t.stale ? ' dash-tile-checked--stale' : ''}`}>
-          {t.stale ? `Checked ${t.checked} · worth a re-check` : `Checked ${t.checked}`}
-        </span>
+      {t.checked && t.stale && (
+        <span className="dash-tile-checked dash-tile-checked--stale">Checked {t.checked} · worth a re-check</span>
       )}
     </Link>
   )
 }
 
-function InsightCard({ insight, hide }: { insight?: any; hide?: any; }) {
+/** One line per insight; tap for the working. */
+function InsightRow({ insight, hide }: { insight?: any; hide?: any; }) {
   const mask = hide ? maskFigures : (x: any) => x
   return (
-    <div className="dash-insight">
-      <span className="dash-insight-icon"><ToolIcon id={insight.toolId} size={18} /></span>
-      <div>
-        <p className="dash-insight-title">{mask(insight.title)}</p>
-        <p className="dash-insight-fact">{mask(insight.fact)}</p>
-        <Link href={insight.href} className="dash-insight-link">{insight.linkLabel} →</Link>
-      </div>
-    </div>
+    <details className="dash-insight">
+      <summary>
+        <span className="dash-insight-icon"><ToolIcon id={insight.toolId} size={18} /></span>
+        <span className="dash-insight-title">{mask(insight.title)}</span>
+        <svg className="fold-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </summary>
+      <p className="dash-insight-fact">{mask(insight.fact)}</p>
+      <Link href={insight.href} className="dash-insight-link">{insight.linkLabel} →</Link>
+    </details>
   )
 }
 
@@ -205,11 +206,12 @@ export default function HomeDashboard() {
         </div>
       </div>
 
+      <SavedNote netWorth={netWorth?.value ?? null} hide={hide} />
       <RetiredNotice />
       {carToCheck && <CarCheck label={carToCheck.label} />}
       <div className="dash-hero">
         {netWorth && (
-          <Link href={getTool(netWorth.toolId)!.route} className="dash-hero-worth">
+          <Link href={history.length >= 2 ? '/me/history' : getTool(netWorth.toolId)!.route} className="dash-hero-worth">
             <span className="dash-hero-label">{netWorth.label}</span>
             {netValue != null
               ? <span className="dash-hero-value">{mask(netValue)}</span>
@@ -218,6 +220,7 @@ export default function HomeDashboard() {
             {goalLine && <span className="dash-hero-delta" data-testid="net-worth-goal">{mask(goalLine)}</span>}
             <span className="dash-hero-sub">{mask(netWorth.sub)}</span>
             {netWorth.checked && <span className="dash-tile-checked">Checked {netWorth.checked}</span>}
+            {history.length >= 2 && <span className="dash-hero-more">See how your net worth has moved →</span>}
           </Link>
         )}
         {nextStep && (
@@ -234,9 +237,10 @@ export default function HomeDashboard() {
         {rest.map((t) => <Tile key={t.id} t={t} hide={hide} />)}
       </div>
       {moreInsights.length > 0 && (
-        <div className="dash-insights" aria-label="What your numbers say">
-          {moreInsights.map((i) => <InsightCard key={i.id} insight={i} hide={hide} />)}
-        </div>
+        <section className="dash-insights" aria-labelledby="dash-insights-title">
+          <h2 className="dash-insights-title" id="dash-insights-title">Worth knowing</h2>
+          {moreInsights.map((i) => <InsightRow key={i.id} insight={i} hide={hide} />)}
+        </section>
       )}
       <Link href="/ledger" className="dash-plan">
         <span>
@@ -245,11 +249,6 @@ export default function HomeDashboard() {
         </span>
         <span className="dash-plan-cta">Plan it in MyLedger →</span>
       </Link>
-      {history.length >= 2 && (
-        <p className="dash-backup">
-          <Link href="/me/history">See how your net worth has moved →</Link>
-        </p>
-      )}
       {backup && (
         <p className="dash-backup">
           These numbers live only in this browser. <Link href="/me">Back up or send them to your phone →</Link>

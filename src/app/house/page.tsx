@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type SetStateAction } from 'react'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcSale, calcBSD } from '@/lib/house/calc'
@@ -13,7 +13,11 @@ import NextPurchase from '@/components/house/NextPurchase'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
-import Button from '@/components/shared/Button'
+import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
+import FormNote from '@/components/shared/FormNote'
+import CalcButton from '@/components/shared/CalcButton'
+import { useRevealResult } from '@/components/shared/useRevealResult'
+import { knownBasics } from '@/lib/shared/basics'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 import ExploreSection from '@/components/shared/ExploreSection'
 
@@ -86,8 +90,14 @@ export default function HouseMuchPage() {
   const [ssdOverride, setSsdOverride] = useState('')
 
   const [calculated, setCalculated] = useState(false)
+  // Results come back with the page, but only a press or an edit counts as a
+  // fresh check: re-saving on load would reset "Checked 3 months ago".
+  const skipHandoff = useRef(false)
+  const [calcTick, setCalcTick] = useState(0)
+  const { ref: resultsRef, reveal } = useRevealResult()
 
   const [restoredFromSave, setRestoredFromSave] = useState(false)
+  const [filled, setFilled] = useState(false)
   const [hasRestored, setHasRestored] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
   // Increments on every autosave, unlike the justSaved boolean below —
@@ -137,11 +147,20 @@ export default function HouseMuchPage() {
       setCpfPrincipalOverride(saved.cpfPrincipalOverride ?? '')
       setCpfInterestOverride(saved.cpfInterestOverride ?? '')
       setSsdOverride(saved.ssdOverride ?? '')
+      if (saved.calculated) { skipHandoff.current = true; setCalculated(true) }
       setRestoredFromSave(true)
     }
     // Entered in /start instead: start from it, or calculating would erase it.
     const known = loadSlot('house')?.cpfServicing
     if (!saved?.monthlyCpfServicing && known > 0) setMonthlyCpfServicing(String(Math.round(known)))
+    if (!saved) {
+      const home = loadSlot('house')
+      const kind = knownBasics({ house: home }).propertyType
+      if (kind) setPropertyType(kind)
+      // What setup says it would sell for is the natural first guess here.
+      if (kind && home?.propertyValue > 0) setSalePrice(String(Math.round(home.propertyValue)))
+      setFilled(!!kind)
+    }
     setHasRestored(true)
   }, [])
 
@@ -157,7 +176,7 @@ export default function HouseMuchPage() {
       purchasePrice, purchaseDate, cpfOutlay, loanTaken, mortgageRate, loanTenure,
       legalFeesAtPurchase, agentFeeAtPurchaseMode, agentFeeAtPurchaseRaw, sunkCost, monthlyCpfServicing,
       salePrice, saleDate, agentFeeAtSaleMode, agentFeeAtSaleRaw, legalFeesAtSale,
-      outstandingOverride, totalInterestOverride, cpfPrincipalOverride, cpfInterestOverride, ssdOverride,
+      outstandingOverride, totalInterestOverride, cpfPrincipalOverride, cpfInterestOverride, ssdOverride, calculated,
     })
     // Only flash "Saved" when the write actually landed — see tax/page.js.
     if (ok) {
@@ -169,7 +188,7 @@ export default function HouseMuchPage() {
     purchasePrice, purchaseDate, cpfOutlay, loanTaken, mortgageRate, loanTenure,
     legalFeesAtPurchase, agentFeeAtPurchaseMode, agentFeeAtPurchaseRaw, sunkCost, monthlyCpfServicing,
     salePrice, saleDate, agentFeeAtSaleMode, agentFeeAtSaleRaw, legalFeesAtSale,
-    outstandingOverride, totalInterestOverride, cpfPrincipalOverride, cpfInterestOverride, ssdOverride,
+    outstandingOverride, totalInterestOverride, cpfPrincipalOverride, cpfInterestOverride, ssdOverride, calculated,
   ])
 
   useEffect(() => {
@@ -179,7 +198,13 @@ export default function HouseMuchPage() {
     return () => clearTimeout(t)
   }, [savedTick])
 
-  const isReady = num(purchasePrice) > 0 && purchaseDate && num(salePrice) > 0 && saleDate
+  const missing = [
+    ...(num(purchasePrice) > 0 ? [] : [{ id: 'purchase-price', label: 'the price you paid' }]),
+    ...(purchaseDate ? [] : [{ id: 'purchase-date', label: 'your purchase date' }]),
+    ...(num(salePrice) > 0 ? [] : [{ id: 'sale-price', label: 'your sale price' }]),
+    ...(saleDate ? [] : [{ id: 'sale-date', label: 'your sale date' }]),
+  ]
+  const isReady = missing.length === 0
 
   const resolveFee = (mode: string, raw: string|number|null|undefined, base: number) => mode === '1pct' ? base * 0.01 : mode === '2pct' ? base * 0.02 : num(raw)
   const agentFeesAtPurchase = resolveFee(agentFeeAtPurchaseMode, agentFeeAtPurchaseRaw, num(purchasePrice))
@@ -221,7 +246,7 @@ export default function HouseMuchPage() {
     cashProceedsSplitMode: isJointLoan ? cashProceedsSplitMode : 'share',
   }) : null
 
-  const handleCalc = () => setCalculated(true)
+  const handleCalc = () => { setCalculated(true); setCalcTick(t => t + 1); reveal() }
 
   // Hand off this sale's numbers so RetireWell can offer a prefill and
   // MyLedger can use this mortgage as a baseline module — stored locally
@@ -229,6 +254,7 @@ export default function HouseMuchPage() {
   // src/lib/shared/profile.ts.
   useEffect(() => {
     if (!result) return
+    if (skipHandoff.current) { skipHandoff.current = false; return }
     // For a joint loan, hand off YOUR share — RetireWell/MyLedger need
     // what actually counts against your own finances, not the full
     // household figures. propertyValue is scaled the same way as
@@ -263,7 +289,7 @@ export default function HouseMuchPage() {
   }, [
     result?.yourSharePct, result?.yourCashProceeds, result?.personATotalCPFRefund, result?.salePrice,
     result?.yourOutstandingBalance, result?.yearsHeld, result?.yourMonthlyInstalment,
-    saleDate, mortgageRate, loanTenure, propertyType, monthlyCpfServicing,
+    saleDate, mortgageRate, loanTenure, propertyType, monthlyCpfServicing, calcTick,
   ])
 
   return (
@@ -277,21 +303,14 @@ export default function HouseMuchPage() {
         badges={['CPF accrued interest, done right', 'BSD/SSD auto-computed']}
       />
 
-      {/* Compliance line */}
-      <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
-        <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
-          Educational tool only · Not financial or legal advice · Not affiliated with HDB, CPF Board, or IRAS · <RatesChecked mathRoute="/house/the-math" />
-        </p>
-      </div>
+      <ToolDisclaimer>
+        Educational tool only · Not financial or legal advice · Not affiliated with HDB, CPF Board, or IRAS · <RatesChecked mathRoute="/house/the-math" />
+      </ToolDisclaimer>
 
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: '28px 24px', boxShadow: C.shadow }}>
+      <div className="tool-body">
+        <div className="tool-card">
 
-          {restoredFromSave && (
-            <div style={{ marginBottom: 16, padding: '10px 14px', background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.r, fontSize: C.xs, color: C.accent, fontWeight: 600 }}>
-              Restored what you last saved to this profile. Edit freely.
-            </div>
-          )}
+          <FormNote restored={restoredFromSave} filled={filled} />
 
           <div style={{ marginBottom: 8 }}>
             <div id="property-type-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Property type</div>
@@ -443,13 +462,12 @@ export default function HouseMuchPage() {
           </div>
 
           <div style={{ marginTop: 24 }}>
-            <Button variant="accent" fullWidth onClick={handleCalc} disabled={!isReady}>
-              {isReady ? 'Calculate my true profit/loss' : 'Fill in the fields above'}
-            </Button>
+            <CalcButton missing={missing} onCalc={handleCalc}>Calculate my true profit/loss</CalcButton>
           </div>
           <AutosaveIndicator justSaved={justSaved} C={C} />
         </div>
 
+        <div ref={resultsRef} tabIndex={-1} className="result-anchor" role="region" aria-label="Your answer">
         {result && (
           <>
             <SaleResults
@@ -464,12 +482,13 @@ export default function HouseMuchPage() {
             />
 
             <div style={{ marginTop: 32, background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: '4px 24px', boxShadow: C.shadow }}>
-              <ExploreSection title="Planning to buy your next place?" defaultOpen={false}>
+              <ExploreSection title="Already have a next home in mind?" defaultOpen={false}>
                 <NextPurchase saleResult={result} />
               </ExploreSection>
             </div>
           </>
         )}
+        </div>
       </div>
     </div>
   )

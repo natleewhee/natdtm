@@ -164,7 +164,7 @@ function SummaryPanel() {
 export default function SummaryPage() {
   return (
     <ProfileScope>
-      <ShellHeader title="My summary" />
+      <ShellHeader title="My summary" backHref="/me" />
       <SummaryPanel />
     </ProfileScope>
   )

@@ -4,6 +4,7 @@ import { C } from '@/lib/shared/theme'
 import { SGD } from '@/lib/shared/money'
 import { SSD_AS_OF } from '@/lib/house/stampDuty'
 import ResultHero from '@/components/shared/ResultHero'
+import NextStep from '@/components/shared/NextStep'
 import InsightPill from '@/components/shared/InsightPill'
 import ExploreSection from '@/components/shared/ExploreSection'
 import SaveResultImage from '@/components/shared/SaveResultImage'
@@ -69,37 +70,31 @@ export default function SaleResults({
         verdictLabel={isProfit ? 'Profit' : 'Loss'}
         verdictBg={isProfit ? C.greenBg : C.redBg}
         verdictColor={isProfit ? C.greenText : C.redText}
-        value={`${isProfit ? '+' : '−'}${SGD(Math.abs(trueProfitLoss))}`}
-        sentence={
-          isProfit
-            ? `That's your true return on the property itself: sale proceeds minus everything it actually cost you, including the mortgage interest you paid along the way.`
-            : `That's the true cost of this property: what you paid in, minus what you got back, including the mortgage interest you paid along the way.`
+        headline={
+          cashProceeds > 0
+            ? `${isJoint ? 'Together you' : 'You'}${saleIsInFuture ? "'d walk" : ' walk'} away with about ${SGD(cashProceeds)} in cash.`
+            : `This sale ${saleIsInFuture ? 'would leave' : 'leaves'} you no cash in hand.`
         }
+        sentence={`${cashProceeds >= 0 && totalCPFRefund > 0 ? `Another ${SGD(totalCPFRefund)} goes back into CPF. It's still yours, just not to spend today. ` : ''}Counting every cost and the interest you paid, this home ${isProfit ? 'made' : 'lost'} you the amount below.`}
+        valueLabel={isProfit ? 'Overall profit' : 'Overall loss'}
+        value={`${isProfit ? '+' : '−'}${SGD(Math.abs(trueProfitLoss))}`}
       />
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', margin: '20px 0 8px' }}>
-        <InsightPill label="Held for" value={`${yearsHeld.toFixed(1)} yr`} />
-        {cashOnCashReturn != null && (
-          <InsightPill label="Return on your cash" value={`${cashOnCashReturn >= 0 ? '+' : ''}${(cashOnCashReturn * 100).toFixed(0)}%`} tone={cashOnCashReturn >= 0 ? 'accent' : 'red'} />
-        )}
-      </div>
-
-      <SaveResultImage card={{
-        tool: 'HouseMuch',
-        title: 'Sale of your property: what you really made',
-        verdict: isProfit ? 'Profit' : 'Loss',
-        tone: isProfit ? 'good' : 'bad',
-        headline: { label: 'True profit or loss', value: `${isProfit ? '+' : '−'}${SGD(Math.abs(trueProfitLoss))}` },
-        sentence: `Sale proceeds minus everything the property cost, including mortgage interest, after ${yearsHeld.toFixed(1)} years.`,
-        rows: [
-          { label: 'Purchase price', value: SGD(purchasePrice) },
-          { label: 'Selling costs', value: SGD(sellingCosts) },
-          { label: 'Cash proceeds', value: SGD(cashProceeds) },
-          { label: 'CPF refund', value: SGD(totalCPFRefund) },
-          ...(cashOnCashReturn != null ? [{ label: 'Return on your cash', value: `${cashOnCashReturn >= 0 ? '+' : ''}${(cashOnCashReturn * 100).toFixed(0)}%` }] : []),
-        ],
-      }} />
-
+      {askServicing && (
+        <p data-testid="ask-cpf-servicing" style={{ fontSize: C.xs, color: C.amberText, background: C.amberBg, border: `1px solid ${C.amber}44`, borderRadius: C.r, lineHeight: 1.6, padding: '10px 12px', margin: '10px 0' }}>
+          <strong>Did CPF pay any of your instalments?</strong> This assumes you paid them all in cash. If not, fill in &quot;Instalments paid from CPF, per month&quot; above: that money goes back to your CPF with interest, so your cash would be lower than this.
+        </p>
+      )}
+      {cpfServicingCapped && (
+        <p style={{ fontSize: C.xs, color: C.amberText, lineHeight: 1.6, margin: '8px 0' }}>
+          The CPF you entered is more than the {SGD(monthlyInstalment)} monthly instalment, so only that much is counted.
+        </p>
+      )}
+      {cashProceeds < 0 && (
+        <p data-testid="negative-cash" style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6, margin: '8px 0' }}>
+          The sale doesn&apos;t cover the loan, the costs and the full CPF refund. If you sell at market value, CPF Board takes back only what is left after the loan, and you don&apos;t top up the CPF shortfall in cash. If you sell below market value, you do.
+        </p>
+      )}
       {isJoint && (
         <div style={{ background: C.surface, border: `1.5px solid ${C.accent}66`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0', textAlign: 'center' }}>
           <div style={{ fontSize: C.xs, fontWeight: 700, color: C.accent, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
@@ -128,75 +123,15 @@ export default function SaleResults({
         </div>
       )}
 
-      {(roiOnPrice != null || roiOnOutlay != null) && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, margin: '16px 0' }}>
-          {roiOnPrice != null && (
-            <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rL, padding: '14px 16px', textAlign: 'center' }}>
-              <div style={{ fontSize: C.xs, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>ROI on purchase price</div>
-              <div style={{ fontFamily: C.fontMono, fontSize: 22, fontWeight: 600, color: roiOnPrice >= 0 ? C.greenText : C.redText }}>
-                {roiOnPrice >= 0 ? '+' : ''}{(roiOnPrice * 100).toFixed(1)}%
-              </div>
-              {annualizedRoiOnPrice != null && (
-                <div style={{ fontSize: C.xs, color: C.faint, marginTop: 4 }}>
-                  ≈ {annualizedRoiOnPrice >= 0 ? '+' : ''}{(annualizedRoiOnPrice * 100).toFixed(1)}%/yr
-                </div>
-              )}
-            </div>
-          )}
-          {roiOnOutlay != null && (
-            <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rL, padding: '14px 16px', textAlign: 'center' }}>
-              <div style={{ fontSize: C.xs, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>ROI on cash + CPF put in</div>
-              <div style={{ fontFamily: C.fontMono, fontSize: 22, fontWeight: 600, color: roiOnOutlay >= 0 ? C.greenText : C.redText }}>
-                {roiOnOutlay >= 0 ? '+' : ''}{(roiOnOutlay * 100).toFixed(1)}%
-              </div>
-              {annualizedRoiOnOutlay != null && (
-                <div style={{ fontSize: C.xs, color: C.faint, marginTop: 4 }}>
-                  ≈ {annualizedRoiOnOutlay >= 0 ? '+' : ''}{(annualizedRoiOnOutlay * 100).toFixed(1)}%/yr
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-      {roiOnOutlay != null && roiOnPrice != null && (
-        <p style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, textAlign: 'center', margin: '0 0 8px' }}>
-          The second number is usually bigger: your loan meant the profit above was earned on a smaller amount of your own money ({SGD(totalOutlay)}), not the full purchase price.
-        </p>
-      )}
-
-      <div style={{ background: C.blueBg, border: `1px solid ${C.blue}44`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>
-        <div style={{ fontSize: C.sm, fontWeight: 700, color: C.blueText, marginBottom: 4 }}>
-          {SGD(totalCPFRefund)} of that goes back to your CPF, not your bank account
-        </div>
-        <div style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
-          CPF used on a property (principal + the interest it would&apos;ve earned had it stayed in your Ordinary Account) must be refunded to your CPF, not paid to you as cash. It&apos;s still your money, just locked in CPF instead of spendable today.
-        </div>
-      </div>
-
       <div style={{ marginTop: 28 }}>
         <div style={{ fontSize: C.xs, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
-          Cash in your hand from this sale
+          Where the sale price goes
         </div>
         <Row label="Sale price" value={SGD(netSale + sellingCosts)} />
         <Row label="− Selling costs (agent, legal, SSD)" value={`−${SGD(sellingCosts)}`} tone="red" indent />
         <Row label="− Outstanding loan payoff" value={`−${SGD(outstandingBalance)}`} tone="red" indent />
         <Row label="− CPF refund (principal + accrued interest)" value={`−${SGD(totalCPFRefund)}`} tone="blue" indent />
         <Row label="Cash proceeds" value={SGD(cashProceeds)} bold tone={cashProceeds >= 0 ? 'green' : 'red'} />
-        {askServicing && (
-          <p data-testid="ask-cpf-servicing" style={{ fontSize: C.xs, color: C.amberText, background: C.amberBg, border: `1px solid ${C.amber}44`, borderRadius: C.r, lineHeight: 1.6, padding: '10px 12px', margin: '10px 0' }}>
-            <strong>Did CPF pay any of your instalments?</strong> This assumes you paid them all in cash. If not, fill in &quot;Instalments paid from CPF, per month&quot; above: that money goes back to your CPF with interest, so your cash would be lower than this.
-          </p>
-        )}
-        {cpfServicingCapped && (
-          <p style={{ fontSize: C.xs, color: C.amberText, lineHeight: 1.6, margin: '8px 0' }}>
-            The CPF you entered is more than the {SGD(monthlyInstalment)} monthly instalment, so only that much is counted.
-          </p>
-        )}
-        {cashProceeds < 0 && (
-          <p data-testid="negative-cash" style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6, margin: '8px 0' }}>
-            The sale doesn&apos;t cover the loan, the costs and the full CPF refund. If you sell at market value, CPF Board takes back only what is left after the loan, and you don&apos;t top up the CPF shortfall in cash. If you sell below market value, you do.
-          </p>
-        )}
         {isJoint && (
           <Row label={`Your share (${yourSharePct}%)`} value={SGD(yourCashProceeds)} indent tone={yourCashProceeds >= 0 ? 'green' : 'red'} />
         )}
@@ -210,10 +145,10 @@ export default function SaleResults({
         )}
       </div>
 
-      <div style={{ marginTop: 28 }}>
-        <div style={{ fontSize: C.xs, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
-          These are estimates. Swap in your real numbers if you have them
-        </div>
+      <NextStep href={`/house/afford?cash=${Math.max(0, Math.round(cashProceeds))}&cpf=${Math.max(0, Math.round(totalCPFRefund + Math.min(0, cashProceeds)))}`} title="What could you buy next?" copy="Take these proceeds and see the most home the lending rules allow." />
+
+      <div className="folds">
+      <ExploreSection title="These are estimates. Use your real figures" defaultOpen={!!(outstandingOverride || totalInterestOverride || cpfPrincipalOverride || ssdOverride || personBCpfPrincipalOverride)}>
         {saleIsInFuture && (
           <p style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6, margin: '0 0 14px' }}>
             Your sale date is in the future, so the four figures below ask for what&apos;s true <strong style={{ color: C.text }}>today</strong>. Check your banking app and CPF portal now, not what you expect at sale. I&apos;ll project them forward to your sale date automatically.
@@ -276,7 +211,57 @@ export default function SaleResults({
             </>
           )}
         </div>
-      </div>
+      </ExploreSection>
+
+      <ExploreSection title="How good a return was it?">
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <InsightPill label="Held for" value={`${yearsHeld.toFixed(1)} yr`} />
+          {cashOnCashReturn != null && (
+            <InsightPill label="Return on your cash" value={`${cashOnCashReturn >= 0 ? '+' : ''}${(cashOnCashReturn * 100).toFixed(0)}%`} tone={cashOnCashReturn >= 0 ? 'accent' : 'red'} />
+          )}
+        </div>
+      {(roiOnPrice != null || roiOnOutlay != null) && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, margin: '16px 0' }}>
+          {roiOnPrice != null && (
+            <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rL, padding: '14px 16px', textAlign: 'center' }}>
+              <div style={{ fontSize: C.xs, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>ROI on purchase price</div>
+              <div style={{ fontFamily: C.fontMono, fontSize: 22, fontWeight: 600, color: roiOnPrice >= 0 ? C.greenText : C.redText }}>
+                {roiOnPrice >= 0 ? '+' : ''}{(roiOnPrice * 100).toFixed(1)}%
+              </div>
+              {annualizedRoiOnPrice != null && (
+                <div style={{ fontSize: C.xs, color: C.faint, marginTop: 4 }}>
+                  ≈ {annualizedRoiOnPrice >= 0 ? '+' : ''}{(annualizedRoiOnPrice * 100).toFixed(1)}%/yr
+                </div>
+              )}
+            </div>
+          )}
+          {roiOnOutlay != null && (
+            <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rL, padding: '14px 16px', textAlign: 'center' }}>
+              <div style={{ fontSize: C.xs, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>ROI on cash + CPF put in</div>
+              <div style={{ fontFamily: C.fontMono, fontSize: 22, fontWeight: 600, color: roiOnOutlay >= 0 ? C.greenText : C.redText }}>
+                {roiOnOutlay >= 0 ? '+' : ''}{(roiOnOutlay * 100).toFixed(1)}%
+              </div>
+              {annualizedRoiOnOutlay != null && (
+                <div style={{ fontSize: C.xs, color: C.faint, marginTop: 4 }}>
+                  ≈ {annualizedRoiOnOutlay >= 0 ? '+' : ''}{(annualizedRoiOnOutlay * 100).toFixed(1)}%/yr
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {roiOnOutlay != null && roiOnPrice != null && (
+        <p style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, textAlign: 'center', margin: '0 0 8px' }}>
+          The second number is usually bigger: your loan meant the profit above was earned on a smaller amount of your own money ({SGD(totalOutlay)}), not the full purchase price.
+        </p>
+      )}
+      </ExploreSection>
+
+      <ExploreSection title="Why some of it goes back to CPF">
+        <p style={{ fontSize: C.sm, color: C.muted, lineHeight: 1.6, margin: 0 }}>
+          CPF used on a property (principal + the interest it would&apos;ve earned had it stayed in your Ordinary Account) must be refunded to your CPF, not paid to you as cash. It&apos;s still your money, just locked in CPF instead of spendable today.
+        </p>
+      </ExploreSection>
 
       <ExploreSection title="Show the math" defaultOpen={false}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -314,6 +299,23 @@ export default function SaleResults({
           See <a href="/house/the-math" style={{ color: C.accent }}>the math</a> for the full formulas behind every number on this page.
         </p>
       </ExploreSection>
+      </div>
+
+      <SaveResultImage card={{
+        tool: 'HouseMuch',
+        title: 'Sale of your property: what you really made',
+        verdict: isProfit ? 'Profit' : 'Loss',
+        tone: isProfit ? 'good' : 'bad',
+        headline: { label: 'True profit or loss', value: `${isProfit ? '+' : '−'}${SGD(Math.abs(trueProfitLoss))}` },
+        sentence: `Sale proceeds minus everything the property cost, including mortgage interest, after ${yearsHeld.toFixed(1)} years.`,
+        rows: [
+          { label: 'Purchase price', value: SGD(purchasePrice) },
+          { label: 'Selling costs', value: SGD(sellingCosts) },
+          { label: 'Cash proceeds', value: SGD(cashProceeds) },
+          { label: 'CPF refund', value: SGD(totalCPFRefund) },
+          ...(cashOnCashReturn != null ? [{ label: 'Return on your cash', value: `${cashOnCashReturn >= 0 ? '+' : ''}${(cashOnCashReturn * 100).toFixed(0)}%` }] : []),
+        ],
+      }} />
     </div>
   )
 }

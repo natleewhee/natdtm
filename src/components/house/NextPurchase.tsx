@@ -73,7 +73,7 @@ export default function NextPurchase({ saleResult }: { saleResult?: any; }) {
         {/* Not sure which price to try? Carry the sale proceeds over and let the lending rules say. */}
         <Link
           href={`/house/afford?cash=${Math.max(0, Math.round((saleResult?.cashProceeds || 0) + num(extraCash)))}&cpf=${Math.max(0, Math.round((saleResult?.totalCPFRefund || 0) + Math.min(0, saleResult?.cashProceeds || 0) + num(extraCPF)))}`}
-          style={{ fontSize: C.sm, fontWeight: 600, color: C.accentText }}
+          style={{ display: 'inline-flex', alignItems: 'center', minHeight: 'var(--tap-min)', fontSize: C.sm, fontWeight: 600, color: C.accentText }}
         >
           Or see the most you could buy →
         </Link>

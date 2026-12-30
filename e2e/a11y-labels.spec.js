@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openDetails } from './results-screens.js'
 
 // Every toggle group and form question is named for screen readers.
 
@@ -101,6 +102,7 @@ test('/insure/check ties each question to its answer', async ({ page }) => {
 
 test('/drive after a calculation names the ownership curve; /drive/coe-explained names the COE chart', async ({ page }) => {
   await page.goto('/drive?salary=10000&down=60000&carA=corolla&go=1')
+  await openDetails(page)
   await expect(page.getByRole('img', { name: /Cumulative cash out for owning the car by year/ })).toBeVisible()
   await page.goto('/drive/coe-explained')
   // The spec names /drive, but the COE bidding-history chart lives on /drive/coe-explained.

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type SetStateAction } from 'react'
+import { useEffect, useRef, useState, type SetStateAction } from 'react'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcRetirement } from '@/lib/retire/calc'
@@ -13,7 +13,12 @@ import RetireResults from '@/components/retire/Results'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
+import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
+import FormNote from '@/components/shared/FormNote'
 import Button from '@/components/shared/Button'
+import { knownBasics, orKnown } from '@/lib/shared/basics'
+import CalcButton from '@/components/shared/CalcButton'
+import { useRevealResult } from '@/components/shared/useRevealResult'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 
 const num = parseMoney
@@ -52,6 +57,11 @@ export default function RetireWellPage() {
   const [swr, setSwr] = useState('3')
 
   const [calculated, setCalculated] = useState(false)
+  // Results come back with the page, but only a press or an edit counts as a
+  // fresh check: re-saving on load would reset "Checked 3 months ago".
+  const skipHandoff = useRef(false)
+  const [calcTick, setCalcTick] = useState(0)
+  const { ref: resultsRef, reveal } = useRevealResult()
 
   const [houseNumbers, setHouseNumbers] = useState<any>(null)
   const [driveNumbers, setDriveNumbers] = useState<any>(null)
@@ -77,6 +87,8 @@ export default function RetireWellPage() {
   }
 
   const [restoredFromSave, setRestoredFromSave] = useState(false)
+  const [filled, setFilled] = useState(false)
+  const [spendFromNow, setSpendFromNow] = useState('')
   const [hasRestored, setHasRestored] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
   // Increments on every autosave — see the matching comment in
@@ -86,7 +98,8 @@ export default function RetireWellPage() {
 
   useEffect(() => {
     const saved = loadToolInputs('retire')
-    setResidency(saved?.residency ?? loadToolInputs('tax')?.residency ?? 'citizen')
+    const known = knownBasics(loadMyNumbers())
+    setResidency(saved?.residency ?? (known.residency || 'citizen'))
     if (saved) {
       setCurrentAge(saved.currentAge ?? '')
       setRetirementAge(saved.retirementAge ?? '65')
@@ -112,8 +125,16 @@ export default function RetireWellPage() {
       setDesiredMonthlyWithdrawal(saved.desiredMonthlyWithdrawal ?? '')
       setInflationRate(saved.inflationRate ?? '2.5')
       setSwr(saved.swr ?? '3')
+      if (saved.calculated) { skipHandoff.current = true; setCalculated(true) }
       setRestoredFromSave(true)
     }
+    // Blanks only: what you typed here always wins.
+    setCurrentAge((v) => orKnown(v, known.age))
+    setSalary((v) => orKnown(v, known.monthlySalary))
+    setAnnualBonus((v) => orKnown(v, known.annualBonus))
+    setDesiredMonthlyWithdrawal((v) => orKnown(v, known.monthlySpend))
+    setSpendFromNow(known.monthlySpend)
+    setFilled((!saved?.currentAge && !!known.age) || (!saved?.salary && !!known.monthlySalary))
     setHasRestored(true)
   }, [])
 
@@ -128,7 +149,7 @@ export default function RetireWellPage() {
       hasRstu, rstuAmount, rstuFrequency,
       investmentStart, investmentMonthly, investmentReturn,
       hasSrs, srsBalance, srsMonthly,
-      desiredMonthlyWithdrawal, inflationRate, swr,
+      desiredMonthlyWithdrawal, inflationRate, swr, calculated,
     })
     // Only flash "Saved" when the write actually landed — see tax/page.js.
     if (ok) {
@@ -141,7 +162,7 @@ export default function RetireWellPage() {
     hasRstu, rstuAmount, rstuFrequency,
     investmentStart, investmentMonthly, investmentReturn,
     hasSrs, srsBalance, srsMonthly,
-    desiredMonthlyWithdrawal, inflationRate, swr,
+    desiredMonthlyWithdrawal, inflationRate, swr, calculated,
   ])
 
   useEffect(() => {
@@ -151,7 +172,12 @@ export default function RetireWellPage() {
     return () => clearTimeout(t)
   }, [savedTick])
 
-  const isReady = num(currentAge) > 0 && num(retirementAge) > num(currentAge) && num(desiredMonthlyWithdrawal) > 0
+  const missing = [
+    ...(num(currentAge) > 0 ? [] : [{ id: 'current-age', label: 'your age' }]),
+    ...(num(retirementAge) > num(currentAge) ? [] : [{ id: 'retirement-age', label: 'a later retirement age' }]),
+    ...(num(desiredMonthlyWithdrawal) > 0 ? [] : [{ id: 'desired-withdrawal', label: 'what you want to spend a month' }]),
+  ]
+  const isReady = missing.length === 0
 
   // Live preview of this month's CPF split, shown as soon as age + salary
   // are entered — no need to hit Calculate first.
@@ -191,13 +217,14 @@ export default function RetireWellPage() {
     return { balanceAtRetirement, plans, yearsToSrsAge }
   })() : null
 
-  const handleCalc = () => setCalculated(true)
+  const handleCalc = () => { setCalculated(true); setCalcTick(t => t + 1); reveal() }
 
   // Hand off this month's CPF balances/investments/salary so MyLedger can
   // use them as a baseline module — stored locally only. See
   // src/lib/shared/profile.ts.
   useEffect(() => {
     if (!result) return
+    if (skipHandoff.current) { skipHandoff.current = false; return }
     saveRetireNumbers({
       salary: num(salary),
       oaBalance: num(startingOA), saBalance: num(startingSA), maBalance: num(startingMA),
@@ -205,7 +232,7 @@ export default function RetireWellPage() {
       monthlyContribution: num(investmentMonthly),
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed off `calculated` (whether result exists at all), not `result` itself (a new object every render, which would re-save on every keystroke); nothing else in the body reads a result field
-  }, [calculated, salary, startingOA, startingSA, startingMA, investmentStart, investmentMonthly])
+  }, [calculated, salary, startingOA, startingSA, startingMA, investmentStart, investmentMonthly, calcTick])
 
   return (
     <div style={{ minHeight: '100vh', background: C.bg, fontFamily: C.fontBody }}>
@@ -218,14 +245,11 @@ export default function RetireWellPage() {
         badges={['CPF contribution rates modeled', 'Depletion-tested, not just the 3% rule']}
       />
 
-      {/* Compliance line */}
-      <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
-        <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
-          Educational tool only · Not financial advice · Not affiliated with CPF Board or MAS · <RatesChecked mathRoute="/retire/the-math" />
-        </p>
-      </div>
+      <ToolDisclaimer>
+        Educational tool only · Not financial advice · Not affiliated with CPF Board or MAS · <RatesChecked mathRoute="/retire/the-math" />
+      </ToolDisclaimer>
 
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 20px 80px' }}>
+      <div className="tool-body">
         {houseNumbers && !houseApplied && !houseDismissed && (
           <div style={{ background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.rL, padding: '14px 18px', marginBottom: 20, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
             <div>
@@ -248,13 +272,9 @@ export default function RetireWellPage() {
           </div>
         )}
 
-        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: '28px 24px', boxShadow: C.shadow }}>
+        <div className="tool-card">
 
-          {restoredFromSave && (
-            <div style={{ marginBottom: 16, padding: '10px 14px', background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.r, fontSize: C.xs, color: C.accent, fontWeight: 600 }}>
-              Restored what you last saved to this profile. Edit freely.
-            </div>
-          )}
+          <FormNote restored={restoredFromSave} filled={filled} />
 
           <SectionDivider label="You" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
@@ -397,20 +417,20 @@ export default function RetireWellPage() {
             Checked against your combined portfolio at retirement: investments plus CPF Ordinary and Special Account (MediSave excluded, since it&apos;s earmarked for healthcare, not withdrawals).
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-            <MoneyInput id="desired-withdrawal" label="Desired monthly withdrawal" hint="In today's dollars. I'll escalate it for inflation" value={desiredMonthlyWithdrawal} onChange={(e: any) => setDesiredMonthlyWithdrawal(e.target.value)} />
+            <MoneyInput id="desired-withdrawal" label="Desired monthly withdrawal" hint={spendFromNow !== '' && desiredMonthlyWithdrawal === spendFromNow ? 'What you spend now, excluding loans. In today\'s dollars; I\'ll add inflation' : 'In today\'s dollars. I\'ll add inflation'} value={desiredMonthlyWithdrawal} onChange={(e: any) => setDesiredMonthlyWithdrawal(e.target.value)} />
             <PercentInput id="inflation-rate" label="Inflation assumption" value={inflationRate} onChange={(e: any) => setInflationRate(e.target.value)} />
             <PercentInput id="swr" label="Safe withdrawal rate" hint="3% is a conservative default (see the math)" value={swr} onChange={(e: any) => setSwr(e.target.value)} />
           </div>
 
           <div style={{ marginTop: 24 }}>
-            <Button variant="accent" fullWidth onClick={handleCalc} disabled={!isReady}>
-              {isReady ? 'Check my retirement readiness' : 'Fill in the fields above'}
-            </Button>
+            <CalcButton missing={missing} onCalc={handleCalc}>Check my retirement readiness</CalcButton>
           </div>
           <AutosaveIndicator justSaved={justSaved} C={C} />
         </div>
 
-        {result && <RetireResults result={result} srs={srsResult} />}
+        <div ref={resultsRef} tabIndex={-1} className="result-anchor" role="region" aria-label="Your answer">
+          {result && <RetireResults result={result} srs={srsResult} />}
+        </div>
       </div>
     </div>
   )

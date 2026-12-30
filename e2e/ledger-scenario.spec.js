@@ -57,8 +57,8 @@ test('build a two-move path, see a band and a verdict, and it persists across a 
   await page.reload()
   await expect(page.getByText(/Restored the scenarios and assumptions/)).toBeVisible()
   await expect(page.getByText('Move cash', { exact: false }).first()).toBeVisible()
-  await expect(page.locator('input[id$="-amt"]').last()).toHaveValue('120000')
-  await expect(page.locator('#pos-pv')).toHaveValue('1000000') // current position persisted too
+  await expect(page.locator('input[id$="-amt"]').last()).toHaveValue('120,000')
+  await expect(page.locator('#pos-pv')).toHaveValue('1,000,000') // current position persisted too
 
   expect(errors, 'browser errors on /ledger').toEqual([])
 })

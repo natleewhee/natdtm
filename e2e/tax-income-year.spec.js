@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openDetails } from './results-screens.js'
 
 // 15 Feb 2027: filing season for YA 2027 (2026 income). Both 2026 and 2027
 // are offered, and the default is the year being filed.
@@ -19,6 +20,7 @@ test('switching to YA 2028 changes take-home at age 58 (19% employee CPF vs 18%)
   await page.getByLabel('Age', { exact: true }).fill('58')
   await page.getByLabel('Monthly salary', { exact: true }).fill('6000')
   await page.getByRole('button', { name: 'Work out my tax' }).click()
+  await openDetails(page)
   const takeHome = page.getByText(/take-home/i).first()
   await expect(takeHome).toBeVisible()
   const cpfLine = page.getByText('− Your own CPF contribution')
@@ -36,6 +38,7 @@ test('the home tile reads "Income tax · YA 2027" after using TaxWise', async ({
   await page.getByLabel('Age', { exact: true }).fill('58')
   await page.getByLabel('Monthly salary', { exact: true }).fill('6000')
   await page.getByRole('button', { name: 'Work out my tax' }).click()
+  await openDetails(page)
   await expect(page.getByText('− Your own CPF contribution')).toBeVisible()
   await page.goto('/')
   await expect(page.locator('.dash-tiles').getByRole('link', { name: /Income tax · YA 2027/ })).toBeVisible()

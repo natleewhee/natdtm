@@ -14,7 +14,8 @@ import { buildMonthlyFlow, quickLivingExpenses, detailedLivingExpenses, backSolv
 import { loadMyNumbers, saveFlowNumbers, saveFlowInputs, loadFlowInputs } from '@/lib/shared/profile'
 import { MoneyInput, NumberInput, PercentInput, SectionDivider, Segmented, Toggle } from '@/components/shared/inputs'
 import CapacityResults from './CapacityResults'
-import Button from '@/components/shared/Button'
+import CalcButton from '@/components/shared/CalcButton'
+import { useRevealResult } from '@/components/shared/useRevealResult'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 
 const num = parseMoney
@@ -239,7 +240,12 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
     return () => clearTimeout(t)
   }, [savedTick])
 
-  const isReady = num(age) > 0 && num(salary) > 0
+  const missing = [
+    ...(num(age) > 0 ? [] : [{ id: 'flow-age', label: 'your age' }]),
+    ...(num(salary) > 0 ? [] : [{ id: 'flow-salary', label: 'your salary' }]),
+  ]
+  const isReady = missing.length === 0
+  const { ref: resultsRef, reveal } = useRevealResult()
 
   // A joint loan's FULL balance/instalment get scaled down to your share
   // here — cpfServicing is deliberately NEVER scaled, since CPF is
@@ -655,12 +661,11 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       }}>+ Add a lumpy item</button>
 
       <div style={{ marginTop: 24 }}>
-        <Button variant="accent" fullWidth onClick={() => setCalculated(true)} disabled={!isReady}>
-          {isReady ? 'Show me where it goes' : 'Enter your age and salary above'}
-        </Button>
+        <CalcButton missing={missing} onCalc={() => { setCalculated(true); reveal() }}>Show me where it goes</CalcButton>
       </div>
       <AutosaveIndicator justSaved={justSaved} C={C} />
 
+      <div ref={resultsRef} tabIndex={-1} className="result-anchor" role="region" aria-label="Your answer">
       {calculated && flow && (
         <>
           <p style={{ margin: '20px 0 0', fontSize: C.xs, color: C.faint, textAlign: 'center' }}>
@@ -673,6 +678,7 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
           />
         </>
       )}
+      </div>
     </div>
   )
 }

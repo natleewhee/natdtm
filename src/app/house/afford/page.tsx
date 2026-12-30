@@ -16,6 +16,7 @@ import { buildBaselineState, calcTDSR } from '@/lib/ledger/calc'
 import { MoneyInput, PercentInput, NumberInput, SelectInput, Segmented, SectionDivider } from '@/components/shared/inputs'
 import ShellHeader from '@/components/shared/ShellHeader'
 import ToolHero from '@/components/shared/ToolHero'
+import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ExploreSection from '@/components/shared/ExploreSection'
 import SaveResultImage from '@/components/shared/SaveResultImage'
@@ -128,14 +129,12 @@ export default function AffordPage() {
         lede="Income, debts, cash and CPF in; the most the lending rules allow out, with the stamp duties and the number that stops you."
         badges={['TDSR and MSR at the stress rate', 'BSD and ABSD included']}
       />
-      <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
-        <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
-          Educational tool only · Not financial or legal advice · Not affiliated with MAS, HDB or IRAS · <RatesChecked mathRoute="/house/the-math" />
-        </p>
-      </div>
+      <ToolDisclaimer>
+        Educational tool only · Not financial or legal advice · Not affiliated with MAS, HDB or IRAS · <RatesChecked mathRoute="/house/the-math" />
+      </ToolDisclaimer>
 
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={card}>
+      <div className="tool-body">
+        <div className="tool-card">
           {prefilled && (
             <p role="status" style={{ margin: '0 0 16px', padding: '10px 14px', background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.r, fontSize: C.xs, color: C.accentText, fontWeight: 600 }}>
               Prefilled from your saved numbers or the link you followed. Edit anything.

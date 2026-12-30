@@ -33,6 +33,30 @@ function fieldStyle(focused: boolean, { padding = '11px 12px', fontSize = C.lg, 
   }
 }
 
+/** "1200000" as "1,200,000"; anything that isn't a plain number is left as typed. */
+export function groupDigits(value: unknown): string {
+  const raw = value == null ? '' : String(value)
+  return /^\d+$/.test(raw) ? Number(raw).toLocaleString('en-SG') : raw
+}
+
+/**
+ * Shows a money value with commas but hands back what was typed without them.
+ * The text in the box changes only when you type, never on focus: rewriting it
+ * then would drop the selection, so typing over S$7,000 would give S$70,009,000.
+ */
+export function useMoneyText(value: unknown, onChange: (e: any) => void) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return {
+    text: draft ?? groupDigits(value),
+    type: (e: any) => {
+      const raw = String(e.target.value)
+      setDraft(raw)
+      onChange({ target: { value: raw.replace(/,/g, '') } })
+    },
+    settle: () => setDraft(null),
+  }
+}
+
 function Label({ id, children }: { id?: any; children?: any; }) {
   if (children == null || children === '') return null
   return <label htmlFor={id} style={labelStyle()}>{children}</label>
@@ -59,7 +83,7 @@ export function SectionDivider({ label, align = 'start' }: { label?: any; align?
     )
   }
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '28px 0 18px' }}>
+    <div className="section-rule" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       <span style={{ fontSize: C.xs, fontWeight: 700, color: C.accent, textTransform: 'uppercase', letterSpacing: '0.12em', whiteSpace: 'nowrap' }}>{label}</span>
       <div style={{ flex: 1, height: 1, background: C.border }} />
     </div>
@@ -69,18 +93,20 @@ export function SectionDivider({ label, align = 'start' }: { label?: any; align?
 /**
  * S$ money field that understands "80k" / "1.2m" shorthand.
  *
- * The raw text is left alone while focused, so a half-typed decimal
- * ("1." before the "2") is never rounded away; it is normalised on blur.
- * - default: normalises to a plain number string ("1200000").
- * - `grouped` (DriveReady): normalises to a comma-grouped string
- *   ("1,200,000"), opens the numeric keypad, and keeps the accent border
- *   once filled.
+ * What you type is left alone while focused, so a half-typed decimal
+ * ("1." before the "2") is never rounded away; it is normalised on blur, and
+ * always shown with commas ("1,200,000") when you are not typing in it.
+ * - default: hands back a plain number string ("1200000").
+ * - `grouped` (DriveReady): hands back a comma-grouped string and keeps the
+ *   accent border once filled.
  */
 export function MoneyInput({ id, label, hint, value, onChange, placeholder = '0', grouped = false }: { id?: any; label?: any; hint?: any; value?: any; onChange?: any; placeholder?: any; grouped?: any; }) {
   const [focused, setFocused] = useState(false)
+  const money = useMoneyText(value, onChange)
   const hintId = hint ? `${id}-hint` : undefined
   const handleBlur = () => {
     setFocused(false)
+    money.settle()
     if (grouped) {
       const parsed = parseMoneyOrNull(value)
       if (parsed != null && String(parsed) !== String(value ?? '')) {
@@ -99,7 +125,7 @@ export function MoneyInput({ id, label, hint, value, onChange, placeholder = '0'
       <div style={{ position: 'relative' }}>
         <span aria-hidden="true" style={{ ...affixStyle(), left: 13, color: focused || value ? C.accent : C.faint, transition: 'color 0.2s' }}>S$</span>
         <input
-          id={id} type="text" inputMode={grouped ? 'numeric' : 'text'} value={value ?? ''} onChange={onChange}
+          id={id} type="text" inputMode="decimal" value={money.text} onChange={money.type}
           placeholder={placeholder} aria-describedby={hintId}
           onFocus={() => setFocused(true)} onBlur={handleBlur}
           style={fieldStyle(focused, { padding: '11px 12px 11px 36px', border: grouped && !focused ? (value ? C.accent : C.borderControl) : undefined })}

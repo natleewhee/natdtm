@@ -28,6 +28,13 @@ test('appendScoreHistory / loadScoreHistory round-trips a score with a date', ()
   assert.equal(typeof history[0].date, 'string')
 })
 
+test('one check that runs twice is logged once', () => {
+  window.localStorage = makeStorage()
+  appendScoreHistory(72)
+  appendScoreHistory(72)
+  assert.equal(loadScoreHistory().length, 1)
+})
+
 test('appendScoreHistory ignores non-numeric or NaN scores instead of corrupting history', () => {
   window.localStorage = makeStorage()
   appendScoreHistory(('not a number' as any))

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openDetails } from './results-screens.js'
 
 test('TaxWise no longer offers Course Fees Relief and names its toggle groups', async ({ page }) => {
   await page.goto('/tax?shared=1&a=34&s=10000&cf=5000')
@@ -12,6 +13,7 @@ test('TaxWise no longer offers Course Fees Relief and names its toggle groups', 
 
 test('choosing Foreigner removes the CPF deduction from take-home', async ({ page }) => {
   await page.goto('/tax?shared=1&a=35&s=10000')
+  await openDetails(page)
   await expect(page.getByText('− Your own CPF contribution')).toBeVisible()
   await page.getByRole('group', { name: 'Residency' }).getByRole('button', { name: 'Foreigner' }).click()
   await expect(page.getByText('− Your own CPF contribution')).toHaveCount(0)

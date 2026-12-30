@@ -447,6 +447,12 @@ export function listProfiles() {
   return store.profiles.map((p) => ({ id: p.id, name: p.name, updatedAt: p.updatedAt, isActive: p.id === store.activeProfileId }))
 }
 
+/** The active profile, or null before anything was ever saved. */
+export function readActiveProfile(): Profile | null {
+  const store = loadStore()
+  return store.profiles.find((p) => p.id === store.activeProfileId) ?? null
+}
+
 export function getActiveProfileId() {
   return loadStore().activeProfileId
 }

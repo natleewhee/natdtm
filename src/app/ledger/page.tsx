@@ -26,6 +26,8 @@ import SaveResultImage from '@/components/shared/SaveResultImage'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
+import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
+import { knownBasics, orKnown } from '@/lib/shared/basics'
 import Button from '@/components/shared/Button'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 
@@ -118,6 +120,8 @@ export default function MyLedgerPage() {
       }))
       setRestoredNote(true)
     }
+    // Your age is already known from setup or another tool.
+    setAssumptions((a) => ({ ...a, currentAge: orKnown(a.currentAge, knownBasics(mn).age), salary: orKnown(a.salary, knownBasics(mn).monthlySalary) }))
     setHasRestored(true)
   }, [])
 
@@ -299,11 +303,11 @@ export default function MyLedgerPage() {
         badges={['Pulls from your other ndtm tools', 'Compare up to 3 paths']}
       />
 
-      <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
-        <p style={{ fontSize: 12, color: C.faint, margin: 0 }}>Educational tool only · Not financial advice · Not affiliated with CPF Board or MAS · <RatesChecked mathRoute="/ledger/the-math" /></p>
-      </div>
+      <ToolDisclaimer>
+        Educational tool only · Not financial advice · Not affiliated with CPF Board or MAS · <RatesChecked mathRoute="/ledger/the-math" />
+      </ToolDisclaimer>
 
-      <div style={{ maxWidth: 1000, margin: '0 auto', padding: '36px 20px 80px' }}>
+      <div className="tool-body tool-body--wide">
         {stale.length > 0 && (
           <div style={{ background: C.amberBg, border: `1px solid ${C.amber}`, borderRadius: C.rL, padding: '12px 16px', marginBottom: 16, fontSize: C.xs, color: C.amberText, lineHeight: 1.5 }}>
             Your {stale.map((s) => s.slot).join(', ')} figures were last synced over {Math.max(...stale.map((s) => s.months))} months ago. Re-run those tools so the baseline here matches what they now show.

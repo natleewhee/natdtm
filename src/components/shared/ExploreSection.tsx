@@ -2,67 +2,19 @@
 
 import { useState } from 'react'
 
-// A collapsible drill-in block for the Explore phase of a result screen —
-// closed by default so a results page doesn't dump every chart/table open
-// at once. Each tool's own Explore modules (Insure's what-if explorer,
-// Drive's COE sensitivity, ETF's backtest/stress test) render inside one
-// of these instead of each tool inventing its own expand/collapse chrome.
-// Styled as a "show the math" terminal toggle — mono label, bracket
-// caret, monospace-tinted panel when open — per the Digital Workbench
-// design language.
+// A closed drawer of detail under an answer: tables, charts, assumptions.
+// Closed by default so a results page reads as an answer first and a report
+// only if you want one. Warnings and caveats that change the answer never go
+// in here on their own.
 export default function ExploreSection({ title, defaultOpen = false, children }: { title?: any; defaultOpen?: any; children?: any; }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
-    <div style={{ borderTop: '1px solid var(--color-border)' }}>
-      <button
-        type="button"
-        onClick={() => setOpen((o: any) => !o)}
-        aria-expanded={open}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          padding: '16px 0',
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          textAlign: 'left',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 13,
-          fontWeight: 600,
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
-          color: open ? 'var(--color-accent)' : 'var(--color-primary)',
-        }}
-      >
+    <div className="fold">
+      <button type="button" className="fold-btn" data-fold="" onClick={() => setOpen((o: any) => !o)} aria-expanded={open}>
         {title}
-        <span
-          aria-hidden="true"
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: 13,
-            color: open ? 'var(--color-accent)' : 'var(--color-faint)',
-            flexShrink: 0,
-          }}
-        >
-          {open ? '[ − ]' : '[ + ]'}
-        </span>
+        <svg className="fold-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </button>
-      {open && (
-        <div
-          style={{
-            paddingBottom: 20,
-            paddingTop: 4,
-            borderLeft: '2px solid var(--color-accent)',
-            paddingLeft: 16,
-            marginLeft: 2,
-          }}
-        >
-          {children}
-        </div>
-      )}
+      {open && <div className="fold-body">{children}</div>}
     </div>
   )
 }

@@ -14,7 +14,7 @@ export default function AutosaveIndicator({ justSaved, C, style }: { justSaved?:
       transition: 'color 0.4s ease',
       ...style,
     }}>
-      {justSaved ? 'Saved to this profile ✓' : 'Autosaved to this profile as you type. Nothing to press.'}
+      {justSaved ? 'Saved on this device ✓' : 'Saved on this device as you type.'}
     </p>
   )
 }

@@ -14,7 +14,16 @@ import { readFileSync } from 'node:fs'
 
 const fx = JSON.parse(readFileSync(new URL('./fixtures/expectations.json', import.meta.url), 'utf8'))
 
+/** Opens every closed drawer of detail, so the tables and charts are on screen too. */
+export async function openDetails(page) {
+  const closed = page.locator('[data-fold][aria-expanded="false"]')
+  await expect(page.locator('.result-anchor [data-fold]').first()).toBeVisible()
+  while (await closed.count()) await closed.first().click()
+}
+
 async function fillAll(page, inputs) {
+  // Typing before the page is interactive is lost, and the button then rightly asks for it again.
+  await page.waitForLoadState('networkidle')
   for (const [label, value] of Object.entries(inputs)) {
     await page.getByLabel(label, { exact: true }).fill(value)
   }
@@ -36,6 +45,7 @@ export const RESULT_SCREENS = [
       await fillAll(page, fx.house.inputs)
       await page.getByRole('button', { name: 'Calculate my true profit/loss' }).click()
       await expect(page.getByText(fx.house.expected.hero, { exact: true }).first()).toBeVisible()
+      await openDetails(page)
     },
   },
   {
@@ -47,6 +57,7 @@ export const RESULT_SCREENS = [
       await fillAll(page, fx.retire.inputs)
       await page.getByRole('button', { name: 'Check my retirement readiness' }).click()
       await expect(page.getByText(fx.retire.expected.hero, { exact: true }).first()).toBeVisible()
+      await openDetails(page)
     },
   },
   {
@@ -66,6 +77,7 @@ export const RESULT_SCREENS = [
       await fillAll(page, d.inputs)
       await page.getByRole('button', { name: /Check if I can afford/ }).click()
       await expect(page.getByText(d.expected.verdict, { exact: true }).first()).toBeVisible()
+      await openDetails(page)
       // The stat boxes count up to their value; audit them at rest.
       await expect(page.getByText('Monthly instalment', { exact: true }).first().locator('..')).toContainText(d.expected['Monthly instalment'], { timeout: 10_000 })
     },
@@ -90,6 +102,7 @@ export const RESULT_SCREENS = [
       await page.getByRole('button', { name: /^Compare .* vs .*/ }).click()
       await expect(page.getByText('Side-by-side comparison', { exact: true })).toBeVisible()
       await expect(page.getByText('Monthly diff:', { exact: true })).toBeVisible()
+      await openDetails(page)
       // Stat boxes count up on both sides; wait for the first to settle.
       await expect(page.getByText('Monthly instalment', { exact: true }).first().locator('..')).toContainText(d.expected['Monthly instalment'], { timeout: 10_000 })
     },
@@ -163,6 +176,7 @@ export const RESULT_SCREENS = [
       await page.getByLabel('Monthly salary', { exact: true }).fill('8500')
       await page.getByRole('button', { name: 'Work out my tax' }).click()
       await expect(page.getByText('Tax payable').first()).toBeVisible()
+      await openDetails(page)
     },
   },
 ]

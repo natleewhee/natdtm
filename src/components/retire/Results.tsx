@@ -4,7 +4,7 @@ import { C } from '@/lib/shared/theme'
 import { SGD } from '@/lib/shared/money'
 import { SRS_RETIREMENT_AGE } from '@/lib/retire/srs'
 import ResultHero from '@/components/shared/ResultHero'
-import InsightPill from '@/components/shared/InsightPill'
+import NextStep from '@/components/shared/NextStep'
 import ExploreSection from '@/components/shared/ExploreSection'
 import SaveResultImage from '@/components/shared/SaveResultImage'
 
@@ -54,21 +54,32 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         verdictLabel={verdict}
         verdictBg={onTrack ? C.greenBg : C.redBg}
         verdictColor={onTrack ? C.greenText : C.redText}
-        value={headline}
-        sentence={
+        headline={
           onTrack
-            ? `Your projected investments + CPF (OA/SA) at retirement cover your desired withdrawal at a ${swr}% safe withdrawal rate, with room to spare.`
+            ? depletedAtAge != null
+              ? `You're on track, but it could run out at ${depletedAtAge}.`
+              : `You can stop work at ${retirementAge} and spend ${SGD(desiredMonthlyWithdrawal)} a month.`
             : locked
-            ? `Your total is big enough, but too much of it is CPF you can't withdraw yet. You'd need this much more in investments at ${retirementAge} to reach 65.`
-            : `Your projected investments + CPF (OA/SA) at retirement fall short of what a ${swr}% safe withdrawal rate needs to cover your desired monthly withdrawal.`
+            ? "You'll have enough, but too much of it is locked in CPF until 65."
+            : extraMonthlyNeeded != null
+            ? `You're not there yet. Saving about ${SGD(extraMonthlyNeeded)} more a month would close it.`
+            : "You're not there yet."
         }
+        sentence={
+          <>
+            {locked && `You'd need this much more in investments when you stop at ${retirementAge}, to reach 65. `}
+            {!onTrack && extraMonthlyNeeded != null && (locked
+              ? `Saving about ${SGD(extraMonthlyNeeded)} more a month from now would do it. `
+              : `That's on top of what you already put in, from now until ${retirementAge}. `)}
+            {locked ? '' : depletedAtAge != null
+              ? `Spending ${SGD(desiredMonthlyWithdrawal)} a month in today's money, your savings and CPF together last until age ${depletedAtAge}.`
+              : onTrack
+              ? `Drawn down year by year, your savings and CPF together last past ${lifeExpectancy}.`
+              : `Drawn down year by year it may still last past ${lifeExpectancy}; this is the more cautious check.`}
+          </>
+        }
+        valueLabel={onTrack ? 'To spare at retirement' : locked ? 'More investments needed' : 'Short at retirement'} value={headline}
       />
-
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', margin: '20px 0 8px' }}>
-        <InsightPill label="Years to retirement" value={`${yearsToRetirement}`} />
-        <InsightPill label="Required nest egg" value={SGD(requiredNestEgg)} />
-        <InsightPill label="Projected portfolio" value={SGD(projectedPortfolio)} tone={onTrack ? 'accent' : 'red'} />
-      </div>
 
       {shortfallAge != null && (
         <div data-testid="cpf-locked" style={{ background: C.redBg, border: `1px solid ${C.red}55`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>
@@ -81,63 +92,6 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         </div>
       )}
 
-      <SaveResultImage card={{
-        tool: 'RetireWell',
-        title: `Retiring at ${retirementAge}`,
-        verdict,
-        tone: onTrack ? 'good' : 'bad',
-        headline: { label: onTrack ? 'Surplus at retirement' : locked ? 'More investments needed to reach 65' : 'Shortfall at retirement', value: headline },
-        sentence: `Compared with the nest egg needed to draw ${SGD(desiredMonthlyWithdrawal)} a month (today's dollars) at a ${swr}% withdrawal rate.`,
-        rows: [
-          { label: 'Years to retirement', value: `${yearsToRetirement}` },
-          { label: 'Required nest egg', value: SGD(requiredNestEgg) },
-          { label: 'Projected portfolio', value: SGD(projectedPortfolio) },
-          { label: 'CPF at retirement', value: SGD(cpfTotalFinal) },
-          { label: 'Investments at retirement', value: SGD(investmentFinal) },
-          ...(shortfallAge != null ? [{ label: 'Spendable money runs out', value: `Age ${shortfallAge}` }] : []),
-          ...(!onTrack && extraMonthlyNeeded != null ? [{ label: 'Extra saving needed', value: `${SGD(extraMonthlyNeeded)}/mo` }] : []),
-        ],
-      }} />
-
-      {!onTrack && extraMonthlyNeeded != null && (
-        <div style={{ background: C.amberBg, border: `1px solid ${C.amber}44`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>
-          <div style={{ fontSize: C.sm, fontWeight: 700, color: C.amberText, marginBottom: 4 }}>
-            Save an extra {SGD(extraMonthlyNeeded)}/month to close the gap
-          </div>
-          <div style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
-            That&apos;s on top of what you&apos;re already contributing, invested at the same assumed return, starting today and continuing until retirement.
-          </div>
-        </div>
-      )}
-
-      <div style={{ background: C.blueBg, border: `1px solid ${C.blue}44`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>
-        <div style={{ fontSize: C.sm, fontWeight: 700, color: C.blueText, marginBottom: 4 }}>
-          {depletedAtAge != null
-            ? `At this rate, your combined portfolio runs out at age ${depletedAtAge}`
-            : `Your combined portfolio lasts through your life expectancy of ${lifeExpectancy}`}
-        </div>
-        <div style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
-          This simulates actually drawing down your investments + CPF (OA/SA) year by year: withdrawing, growing the rest at your assumed money-market return, and escalating the withdrawal with inflation, rather than assuming the 3% rule holds forever. Applying your investment return to the CPF portion too is conservative: CPF&apos;s guaranteed rates typically run higher. The two checks can disagree, especially for a low-return asset like money market funds.
-          {retirementAge < 65 && ' It also treats all of your OA and SA as spendable from the day you retire.'}
-          {' '}CPF LIFE, which pays you for life from 65, isn’t modelled, so what you receive late in life may be higher than this suggests.
-        </div>
-      </div>
-
-      <div style={{ marginTop: 28 }}>
-        <div style={{ fontSize: C.xs, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
-          Projected balances at retirement (age {retirementAge})
-        </div>
-        <Row label="CPF Ordinary Account" value={SGD(oaFinal)} />
-        <Row label="CPF Special Account" value={SGD(saFinal)} />
-        <Row label="CPF MediSave Account" value={SGD(maFinal)} />
-        <Row label="Total CPF" value={SGD(cpfTotalFinal)} bold />
-        <Row label="Money market investments" value={SGD(investmentFinal)} bold />
-        <Row label="Combined portfolio (investments + OA + SA)" value={SGD(projectedPortfolio)} bold tone={onTrack ? 'green' : 'red'} />
-        <p style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 10 }}>
-          MediSave isn&apos;t counted in the combined portfolio above, as it&apos;s earmarked for healthcare premiums (MediShield/Integrated Shield Plan), not everyday withdrawals.
-        </p>
-      </div>
-
       {rstuCappedAtAge != null && (
         <div style={{ background: C.amberBg, border: `1px solid ${C.amber}44`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>
           <div style={{ fontSize: C.sm, fontWeight: 700, color: C.amberText, marginBottom: 4 }}>
@@ -149,24 +103,43 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         </div>
       )}
 
-      <div style={{ background: C.amberBg, border: `1px solid ${C.amber}44`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>
-        <div style={{ fontSize: C.sm, fontWeight: 700, color: C.amberText, marginBottom: 4 }}>
+      <NextStep href="/ledger" title="Thinking about a big move?" copy="See what selling, upgrading or buying a car does to this." />
+
+      <div className="folds">
+      <ExploreSection title={`Your balances at ${retirementAge}`}>
+        <Row label="Years to retirement" value={`${yearsToRetirement}`} />
+        <Row label="Required nest egg" value={SGD(requiredNestEgg)} />
+        <Row label="CPF Ordinary Account" value={SGD(oaFinal)} />
+        <Row label="CPF Special Account" value={SGD(saFinal)} />
+        <Row label="CPF MediSave Account" value={SGD(maFinal)} />
+        <Row label="Total CPF" value={SGD(cpfTotalFinal)} bold />
+        <Row label="Money market investments" value={SGD(investmentFinal)} bold />
+        <Row label="Combined portfolio (investments + OA + SA)" value={SGD(projectedPortfolio)} bold tone={onTrack ? 'green' : 'red'} />
+        <p style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 10 }}>
+          MediSave isn&apos;t counted in the combined portfolio above, as it&apos;s earmarked for healthcare premiums (MediShield/Integrated Shield Plan), not everyday withdrawals.
+        </p>
+      </ExploreSection>
+
+      <ExploreSection title="What this assumes">
+        <p style={{ fontSize: C.sm, color: C.muted, lineHeight: 1.6, margin: '0 0 14px' }}>
+          This simulates actually drawing down your investments + CPF (OA/SA) year by year: withdrawing, growing the rest at your assumed money-market return, and escalating the withdrawal with inflation, rather than assuming the 3% rule holds forever. Applying your investment return to the CPF portion too is conservative: CPF&apos;s guaranteed rates typically run higher. The two checks can disagree, especially for a low-return asset like money market funds.
+          {retirementAge < 65 && ' It also treats all of your OA and SA as spendable from the day you retire.'}
+          {' '}CPF LIFE, which pays you for life from 65, isn’t modelled, so what you receive late in life may be higher than this suggests.
+        </p>
+        <div style={{ fontSize: C.sm, fontWeight: 700, color: C.text, marginBottom: 4 }}>
           MediSave cap assumed: {SGD(bhsApplicableAtEnd)}
           {maCappedAtAge != null ? ` (hit at age ${maCappedAtAge})` : ''}
         </div>
-        <div style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
+        <p style={{ fontSize: C.sm, color: C.muted, lineHeight: 1.6, margin: 0 }}>
           {maCappedAtAge != null
             ? 'From this age on, new CPF contributions that would have gone to MediSave are redirected to your Special Account instead. MediSave itself keeps earning interest, but stops growing from new contributions.'
             : 'Your projected MediSave balance stays below this cap for the whole projection, so no contributions get redirected.'}
           {' '}This is your Basic Healthcare Sum. It rises each year until you turn 65, then locks in for life at whatever it was that year.
-        </div>
-      </div>
+        </p>
+      </ExploreSection>
 
       {srs && srs.balanceAtRetirement > 0 && (
-        <div style={{ marginTop: 28 }}>
-          <div style={{ fontSize: C.xs, fontWeight: 700, color: C.muted, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
-            SRS withdrawal: spreading it out beats a lump sum
-          </div>
+        <ExploreSection title="Taking out your SRS: spread it out">
           <p style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6, marginBottom: 10 }}>
             Projected SRS balance at age {SRS_RETIREMENT_AGE}: <strong style={{ color: C.text }}>{SGD(srs.balanceAtRetirement)}</strong>. It isn&apos;t counted in the verdict above. Only half of whatever you withdraw each year counts as taxable income. Spread over more years, each year&apos;s taxable slice is smaller, which matters because Singapore&apos;s tax bands are progressive.
           </p>
@@ -181,7 +154,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
           <p style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 10 }}>
             Assumes no other taxable income in retirement (CPF LIFE payouts aren&apos;t taxable, so they&apos;re not counted here) and that the balance doesn&apos;t keep growing while it&apos;s being drawn down, a conservative simplification. Withdrawing before age {SRS_RETIREMENT_AGE} is 100% taxable and carries a 5% penalty, neither of which this models.
           </p>
-        </div>
+        </ExploreSection>
       )}
 
       <ExploreSection title="Show the math" defaultOpen={false}>
@@ -202,6 +175,25 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
           See <a href="/retire/the-math" style={{ color: C.accent }}>the math</a> for the full formulas and CPF rate tables behind every number on this page.
         </p>
       </ExploreSection>
+      </div>
+
+      <SaveResultImage card={{
+        tool: 'RetireWell',
+        title: `Retiring at ${retirementAge}`,
+        verdict,
+        tone: onTrack ? 'good' : 'bad',
+        headline: { label: onTrack ? 'Surplus at retirement' : locked ? 'More investments needed to reach 65' : 'Shortfall at retirement', value: headline },
+        sentence: `Compared with the nest egg needed to draw ${SGD(desiredMonthlyWithdrawal)} a month (today's dollars) at a ${swr}% withdrawal rate.`,
+        rows: [
+          { label: 'Years to retirement', value: `${yearsToRetirement}` },
+          { label: 'Required nest egg', value: SGD(requiredNestEgg) },
+          { label: 'Projected portfolio', value: SGD(projectedPortfolio) },
+          { label: 'CPF at retirement', value: SGD(cpfTotalFinal) },
+          { label: 'Investments at retirement', value: SGD(investmentFinal) },
+          ...(shortfallAge != null ? [{ label: 'Spendable money runs out', value: `Age ${shortfallAge}` }] : []),
+          ...(!onTrack && extraMonthlyNeeded != null ? [{ label: 'Extra saving needed', value: `${SGD(extraMonthlyNeeded)}/mo` }] : []),
+        ],
+      }} />
     </div>
   )
 }
