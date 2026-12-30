@@ -313,10 +313,6 @@ function AmountInput({ id, labelledBy, value, onChange, onUnknown, placeholder =
     }
   }
 
-  function handleFocus() {
-    if (value) setDisplay(String(value))
-  }
-
   return (
     <>
       <div style={s.inputPrefix}>
@@ -330,7 +326,6 @@ function AmountInput({ id, labelledBy, value, onChange, onUnknown, placeholder =
           value={display}
           onChange={handleChange}
           onBlur={handleBlur}
-          onFocus={handleFocus}
           style={s.prefixInput}
         />
       </div>

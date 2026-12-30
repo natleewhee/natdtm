@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { C } from '@/lib/shared/theme'
+import { useMoneyText } from '@/components/shared/inputs'
 
 // An agent-fee field: a 1% / 2% / Manual toggle. At 1% or 2%, the dollar
 // amount is auto-computed against a base (purchase price, sale price) and
@@ -9,6 +10,7 @@ import { C } from '@/lib/shared/theme'
 // instead — for anything that doesn't fit the two standard rates.
 export function FeeInput({ id, label, hint, base, mode, onModeChange, value, onChange }: { id?: any; label?: any; hint?: any; base?: any; mode?: any; onModeChange?: any; value?: any; onChange?: any; }) {
   const [focused, setFocused] = useState(false)
+  const money = useMoneyText(value, onChange)
   const pct = mode === '1pct' ? 1 : mode === '2pct' ? 2 : null
   const computed = pct != null ? Math.round((Number(base) || 0) * pct / 100) : null
 
@@ -36,9 +38,9 @@ export function FeeInput({ id, label, hint, base, mode, onModeChange, value, onC
         <div style={{ position: 'relative' }}>
           <span aria-hidden="true" style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', fontSize: C.sm, fontWeight: 600, color: focused || value ? C.accent : C.faint, pointerEvents: 'none', transition: 'color 0.2s' }}>S$</span>
           <input
-            id={id} type="text" inputMode="text" value={value ?? ''} onChange={onChange}
+            id={id} type="text" inputMode="decimal" value={money.text} onChange={money.type}
             placeholder="0"
-            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+            onFocus={() => setFocused(true)} onBlur={() => { setFocused(false); money.settle() }}
             style={{
               width: '100%', boxSizing: 'border-box', background: C.surface,
               border: `1.5px solid ${focused ? C.accent : C.borderControl}`, borderRadius: C.r,

@@ -161,13 +161,16 @@ export function summarise(myNumbers: Record<string, any>, now: number = Date.now
   }
 
   // Retirement: CPF balances + regular investing.
-  if (filled.retire) {
-    const cpf = (d.retire.oaBalance || 0) + (d.retire.saBalance || 0) + (d.retire.maBalance || 0)
+  // Skipped CPF balances are unknown, not S$0.
+  const cpf = (d.retire?.oaBalance || 0) + (d.retire?.saBalance || 0) + (d.retire?.maBalance || 0)
+  if (filled.retire && cpf > 0) {
     tile({
       id: 'retire', label: 'CPF balances', value: cpf, format: 'sgd',
       sub: d.retire.monthlyContribution ? `Plus S$${Math.round(d.retire.monthlyContribution).toLocaleString('en-SG')}/mo invested` : 'OA, SA and MA combined',
       toolId: 'retire', savedAt: d.retire.savedAt,
     })
+  } else if (filled.retire) {
+    tile({ id: 'retire', label: 'CPF balances', value: null, format: 'sgd', sub: 'Counts towards your net worth', toolId: 'retire', savedAt: null })
   } else {
     tile({ id: 'retire', label: 'Retirement', value: null, format: 'sgd', sub: 'Will you actually have enough?', toolId: 'retire', savedAt: null })
   }

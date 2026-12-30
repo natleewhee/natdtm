@@ -482,7 +482,7 @@ export default function HouseMuchPage() {
             />
 
             <div style={{ marginTop: 32, background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: '4px 24px', boxShadow: C.shadow }}>
-              <ExploreSection title="Planning to buy your next place?" defaultOpen={false}>
+              <ExploreSection title="Already have a next home in mind?" defaultOpen={false}>
                 <NextPurchase saleResult={result} />
               </ExploreSection>
             </div>

@@ -23,7 +23,7 @@ async function priceCar(page) {
   await page.route('**/drive/api/car-catalog', (r) => r.fulfill({ json: { cars: [d.car], updatedAt: '2026-11-30' } }))
   await page.goto(`/drive?carA=${d.car.id}&tenure=${d.tenure}`)
   for (const [label, value] of Object.entries(d.inputs)) await page.getByLabel(label, { exact: true }).fill(value)
-  await page.getByRole('button', { name: /Check if I can afford|Recalculate/ }).click()
+  await page.getByRole('button', { name: /Check if I can afford|See my answer/ }).click()
   await expect(page.getByTestId('own-car')).toBeVisible()
 }
 
@@ -85,7 +85,7 @@ test('Update my numbers: a raise reaches TaxWise, a sold car goes, cash counts',
   await expect(page.getByRole('link', { name: /Debt servicing/ })).toHaveCount(0)
 
   await page.goto('/tax')
-  await expect(page.getByLabel('Monthly salary', { exact: true })).toHaveValue('9000')
+  await expect(page.getByLabel('Monthly salary', { exact: true })).toHaveValue('9,000')
   // MyLedger's position and its Capacity form both start from the same cash.
   await page.goto('/ledger')
   await expect(page.getByLabel('Cash / savings')).toHaveValue(/25,?000/)

@@ -88,7 +88,7 @@ export default function TabBar() {
                   <span className="tabbar-sheet-icon"><ToolIcon id={t.id} size={20} /></span>
                   <span>
                     <span className="tabbar-sheet-name">{t.name}</span>
-                    <span className="tabbar-sheet-eyebrow">{t.eyebrow}</span>
+                    <span className="tabbar-sheet-eyebrow">{t.question}</span>
                   </span>
                 </Link>
               </li>
@@ -115,7 +115,7 @@ export default function TabBar() {
           {onTool ? <ToolIcon id={active.id} size={22} /> : <ToolsGlyph />}
           <span>{onTool ? active.label : 'Tools'}</span>
         </button>
-        <Link href="/me" className="tabbar-tab" aria-current={pathname === '/me' ? 'page' : undefined}>
+        <Link href="/me" className="tabbar-tab" aria-current={pathname === '/me' ? 'page' : undefined} data-active={pathname?.startsWith('/me/') ? 'true' : undefined}>
           <MeGlyph />
           <span>Me</span>
         </Link>

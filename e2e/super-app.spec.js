@@ -51,24 +51,25 @@ test('onboarding fills the dashboard and pre-fills the tools', async ({ page }) 
   // Insights: TDSR headroom, SRS per S$1,000, living costs not counted.
   // The top one is the hero's next step; the other two sit below.
   await expect(page.getByRole('group', { name: 'Your next step' })).toBeVisible()
-  await expect(page.getByLabel('What your numbers say').locator('.dash-insight')).toHaveCount(2)
+  await expect(page.getByRole('region', { name: 'Worth knowing' }).locator('.dash-insight')).toHaveCount(2)
   // Returning visitors get the compact calculator list.
   await expect(page.getByRole('heading', { name: 'All calculators' })).toBeVisible()
   await expect(page.locator('a.home-tool-card')).toHaveCount(6)
   await expect(page.getByText(/S\$3,000\/mo of TDSR room left/)).toBeVisible()
   // The marginal rate is stored as a fraction; the home page shows a percent.
+  for (const row of await page.locator('.dash-insight > summary').all()) await row.click()
   await expect(page.getByText(/about S\$70/)).toBeVisible()
   await expect(tiles.getByRole('link', { name: /Income tax this year/ })).toContainText('Marginal rate 7%')
 
   await page.goto('/tax')
   await expect(page.getByLabel('Age', { exact: true })).toHaveValue('34')
-  await expect(page.getByLabel('Monthly salary', { exact: true })).toHaveValue('8000')
+  await expect(page.getByLabel('Monthly salary', { exact: true })).toHaveValue('8,000')
 })
 
 test('a TaxWise share link opens view-only and does not touch the visitor\'s profile', async ({ page }) => {
   await page.goto('/tax?shared=1&a=40&s=12000')
   await expect(page.getByText(/viewing numbers someone shared/)).toBeVisible()
-  await expect(page.getByLabel('Monthly salary', { exact: true })).toHaveValue('12000')
+  await expect(page.getByLabel('Monthly salary', { exact: true })).toHaveValue('12,000')
   const stored = await page.evaluate(() => window.localStorage.getItem('ndtm_my_numbers_v1'))
   const tax = stored ? JSON.parse(stored).profiles[0].data.tax : null
   expect(tax?.inputs ?? null).toBeNull()
@@ -170,7 +171,16 @@ test('the one-page summary lists the key figures; the retirement notice shows on
   await page.getByRole('button', { name: 'Save and see my picture' }).click()
   await expect(page).toHaveURL(/\/$/)
 
+  // Someone who started after WhatETF went is never told about it; an older profile is, once.
   const notice = page.getByRole('complementary', { name: 'What changed' })
+  await expect(page.getByRole('heading', { name: /^Your money/ })).toBeVisible()
+  await expect(notice).toHaveCount(0)
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('ndtm_my_numbers_v1'))
+    s.profiles[0].createdAt = Date.parse('2026-11-01')
+    localStorage.setItem('ndtm_my_numbers_v1', JSON.stringify(s))
+  })
+  await page.reload()
   await expect(notice).toContainText('WhatETF has been retired')
   await notice.getByRole('button', { name: 'Got it' }).click()
   await expect(notice).toHaveCount(0)
@@ -380,7 +390,9 @@ test('cash savings from MyLedger carry into the home ceiling insight and the aff
   await page.addInitScript(([k, p]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, p) }, [KEY, profile])
   await page.goto('/')
   await expect(page.getByText(/is the most home these numbers could buy/)).toBeVisible()
-  await page.getByRole('link', { name: /See the working in HouseMuch/ }).click()
+  const working = page.getByRole('link', { name: /See the working in HouseMuch/ })
+  if (!(await working.isVisible())) await page.getByText(/is the most home these numbers could buy/).click()
+  await working.click()
   await expect(page).toHaveURL(/\/house\/afford$/)
   await expect(page.getByLabel('Cash you can put in')).toHaveValue(/120,?000/)
   await expect(page.getByLabel('CPF Ordinary Account you can use')).toHaveValue(/150,?000/)

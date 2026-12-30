@@ -4,13 +4,15 @@
 // steps; on finish the answers are written to every tool's slot through
 // src/lib/shared/onboarding.ts and the user lands on the dashboard.
 
-import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import ShellHeader from '@/components/shared/ShellHeader'
 import ProfileScope from '@/components/shared/ProfileScope'
 import { MoneyInput, NumberInput, Segmented } from '@/components/shared/inputs'
 import { loadMyNumbers, saveModule, saveToolInputs, clearSynced } from '@/lib/shared/profile'
+import { summarise } from '@/lib/ledger/summary'
+import { rememberSave } from '@/components/shared/dashboard/SavedNote'
 import { answersFrom, planOnboarding, applyOnboarding } from '@/lib/shared/onboarding'
 
 const STEPS = [
@@ -33,20 +35,41 @@ function StartForm() {
   const s = STEPS[step]
   const last = step === STEPS.length - 1
 
+  // A new step starts at its own heading, not wherever the last one was scrolled to.
+  const headingRef = useRef<HTMLHeadingElement | null>(null)
+  const firstStep = useRef(true)
+  useEffect(() => {
+    if (firstStep.current) { firstStep.current = false; return }
+    window.scrollTo(0, 0)
+    headingRef.current?.focus({ preventScroll: true })
+  }, [step])
+
+  const netWorthIn = () => summarise(loadMyNumbers()).tiles.find((t: any) => t.id === 'netWorth')?.value ?? null
+
   const finish = () => {
+    const given = (x: Record<string, any>) => Object.entries(x).some(([k, v]) => k !== 'residency' && v !== 'none' && String(v ?? '').trim() !== '')
+    if (!given(a) && !given(before)) { setError('Nothing to save yet. Go back and add at least your age or your salary.'); return }
+    const worthBefore = netWorthIn()
     const plan = planOnboarding(a as any, loadMyNumbers())
     const ok = applyOnboarding(plan, { saveModule, saveToolInputs, clearSynced })
     if (!ok) { setError('Your browser would not save these numbers (storage may be full or blocked). Nothing was changed.'); return }
+    rememberSave(worthBefore)
     router.push('/')
+  }
+
+  const next = (e: FormEvent) => {
+    e.preventDefault()
+    if (last) finish()
+    else setStep(step + 1)
   }
 
   const preview = useMemo(() => planOnboarding(a as any, {}), [a])
 
   return (
-    <div className="start-wrap">
+    <form className="start-wrap" onSubmit={next} noValidate>
       <p className="start-progress" aria-live="polite">Step {step + 1} of {STEPS.length}</p>
       <div className="start-bar" aria-hidden="true"><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
-      <h1 className="start-title">{s.title}</h1>
+      <h1 className="start-title" ref={headingRef} tabIndex={-1}>{s.title}</h1>
       <p className="start-why">{s.why}</p>
 
       <div className="start-fields">
@@ -58,7 +81,7 @@ function StartForm() {
           </div>
         </>)}
         {s.id === 'income' && (<>
-          <MoneyInput id="ob-salary" label="Monthly gross salary" value={a.monthlySalary} onChange={set('monthlySalary')} hint="Before CPF. Shorthand works: 8k" />
+          <MoneyInput id="ob-salary" label="Monthly gross salary" value={a.monthlySalary} onChange={set('monthlySalary')} hint="Before CPF is taken out." />
           <MoneyInput id="ob-bonus" label="Annual bonus (optional)" value={a.annualBonus} onChange={set('annualBonus')} />
         </>)}
         {s.id === 'cpf' && (<>
@@ -114,13 +137,13 @@ function StartForm() {
           : <Link href="/" className="start-back">Cancel</Link>}
         <div className="start-nav-right">
           {!last && <button type="button" className="start-skip" onClick={() => setStep(step + 1)}>Skip</button>}
-          <button type="button" className="start-next" onClick={last ? finish : () => setStep(step + 1)}>
+          <button type="submit" className="start-next">
             {last ? 'Save and see my picture' : 'Next'}
           </button>
         </div>
       </div>
       <p className="start-privacy">Saved only in this browser, in your active profile. Nothing is sent anywhere.</p>
-    </div>
+    </form>
   )
 }
 

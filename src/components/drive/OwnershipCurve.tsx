@@ -69,9 +69,9 @@ export function OwnershipCurve({ coo, tenure, visible }: { coo?: any; tenure?: a
           { label:'You recover',    value:SGD(recovery),  color:C.accent,   sub:'PARF + COE rebate' },
           { label:'True cost',      value:SGD(sunkCost),  color:C.redText,  sub:'Money gone forever' },
         ].map((item, i) => (
-          <div key={i} style={{padding:'14px 16px',borderRight:i<2?`1px solid ${C.border}`:'none',background:i===2?C.redBg+'44':'transparent'}}>
+          <div key={i} style={{padding:'14px 10px',borderRight:i<2?`1px solid ${C.border}`:'none',background:i===2?C.redBg+'44':'transparent'}}>
             <div style={{fontSize:C.xs,color:C.muted,marginBottom:4,lineHeight:1.3}}>{item.label}</div>
-            <div style={{fontSize:C.lg,fontFamily:C.fontMono,fontWeight:700,color:item.color,lineHeight:1}}>{item.value}</div>
+            <div className="fit-figure" style={{fontFamily:C.fontMono,fontWeight:700,color:item.color,lineHeight:1}}>{item.value}</div>
             <div style={{fontSize: '12px',color:C.faint,marginTop:3}}>{item.sub}</div>
           </div>
         ))}

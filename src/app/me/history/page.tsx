@@ -222,7 +222,7 @@ function HistoryPanel() {
 export default function HistoryPage() {
   return (
     <ProfileScope>
-      <ShellHeader title="Net worth over time" />
+      <ShellHeader title="Net worth over time" backHref="/me" />
       <HistoryPanel />
     </ProfileScope>
   )
