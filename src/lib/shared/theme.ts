@@ -28,7 +28,7 @@ const SHARED = {
   fontDisplay: "'Space Grotesk', 'Inter', -apple-system, sans-serif",
   fontBody: "'Inter', -apple-system, 'Segoe UI', sans-serif",
   fontMono: "'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace",
-  xs: '11px', sm: '13px', base: '15px', lg: '17px', xl: '22px', xxl: '28px', hero: '38px',
+  xs: '12px', sm: '13px', base: '15px', lg: '17px', xl: '22px', xxl: '28px', hero: '38px',
   r: '10px', rL: '16px', rXL: '22px',
 }
 

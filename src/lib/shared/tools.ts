@@ -33,6 +33,8 @@ export type Tool = {
   desc: string
   disclaimer: string
   sitemap: {path: string, priority: number}[]
+  /** A second calculator inside this tool, listed on its own wherever calculators are listed. */
+  also?: { route: string, name: string, question: string, desc: string }
   [key: string]: any
 }
 
@@ -64,6 +66,12 @@ export const TOOLS = [
       { path: '/drive/coe-explained', priority: 0.7 },
       { path: '/drive/renew-or-replace', priority: 0.7 },
     ],
+    also: {
+      route: '/drive/renew-or-replace',
+      name: 'Renew or replace',
+      question: 'Renew my COE or change car?',
+      desc: 'Your COE is running out. Compare renewing for 5 or 10 years against a new or used car, by what each costs you a year.',
+    },
   },
   {
     id: 'house',
@@ -73,9 +81,15 @@ export const TOOLS = [
     eyebrow: 'House',
     route: '/house',
     mathRoute: '/house/the-math',
-    desc: 'What did your house really make you? True profit/loss after CPF refund, mortgage interest and stamp duties, not just sale minus purchase. And how much home you can buy next.',
+    desc: 'What did your house really make you? True profit/loss after CPF refund, mortgage interest and stamp duties, not just sale minus purchase.',
     disclaimer: 'HouseMuch: educational tool only, not financial or legal advice. Stamp duty and CPF accrued interest figures are estimates based on public formulas and may not reflect the latest rates. Verify with IRAS, CPF Board, and a conveyancing lawyer before making any property decision. Not affiliated with HDB, CPF Board, or IRAS.',
     sitemap: [{ path: '/house/afford', priority: 0.8 }],
+    also: {
+      route: '/house/afford',
+      name: 'Home budget',
+      question: 'How much home can I buy?',
+      desc: 'The most your income, loans, cash and CPF allow, with the stamp duties and what stops it going higher.',
+    },
   },
   {
     id: 'retire',
@@ -114,6 +128,22 @@ export const TOOLS = [
     sitemap: [],
   },
 ]
+
+export type Calculator = { toolId: string, route: string, name: string, question: string, desc: string }
+
+/** Every calculator a visitor can open, one entry per question: each tool, then its second calculator. */
+export const CALCULATORS: Calculator[] = TOOLS.flatMap((t) => [
+  { toolId: t.id, route: t.route, name: t.name, question: t.question, desc: t.desc },
+  ...(t.also ? [{ toolId: t.id, ...t.also }] : []),
+])
+
+/** The calculator a page belongs to; the longest matching route wins, so /house/afford is not /house. */
+export function getCalculatorByPath(pathname: string | null | undefined): Calculator | null {
+  if (!pathname) return null
+  return CALCULATORS
+    .filter((c) => pathname === c.route || pathname.startsWith(c.route + '/'))
+    .sort((a, b) => b.route.length - a.route.length)[0] ?? null
+}
 
 /** Number of tools, for copy such as "Seven calculators". */
 export const TOOL_COUNT = TOOLS.length

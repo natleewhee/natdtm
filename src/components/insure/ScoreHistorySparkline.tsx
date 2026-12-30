@@ -42,10 +42,10 @@ export default function ScoreHistorySparkline({ history }: { history?: any; }) {
       maxWidth: '320px',
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '6px' }}>
-        <span style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '0.06em', color: 'var(--color-faint)', textTransform: 'uppercase' }}>
+        <span style={{ fontSize: '12px', fontWeight: '700', letterSpacing: '0.06em', color: 'var(--color-faint)', textTransform: 'uppercase' }}>
           Score history
         </span>
-        <span style={{ fontSize: '11px', color: 'var(--color-faint)' }}>
+        <span style={{ fontSize: '12px', color: 'var(--color-faint)' }}>
           {formatShortDate(history[0].date)} – {formatShortDate(history[history.length - 1].date)}
         </span>
       </div>
@@ -62,7 +62,7 @@ export default function ScoreHistorySparkline({ history }: { history?: any; }) {
         ))}
       </svg>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px' }}>
-        <span style={{ fontSize: '11px', color: 'var(--color-faint)' }}>{history.length} checks</span>
+        <span style={{ fontSize: '12px', color: 'var(--color-faint)' }}>{history.length} checks</span>
         <span style={{ fontSize: '12px', fontWeight: '700', color: lineColor }}>
           {last.score}/100 now
         </span>

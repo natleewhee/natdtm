@@ -32,7 +32,7 @@ function Expandable({ label, children }: { label?: any; children?: any; }) {
           display: 'inline-block',
           transition: 'transform 0.2s',
           transform: open ? 'rotate(90deg)' : 'rotate(0deg)',
-          fontSize: '11px',
+          fontSize: '12px',
         }}>
           ▶
         </span>
@@ -87,7 +87,7 @@ function PillarCard({ color, emoji, title, weight, summary, why, expandContent }
         <span style={{
           padding: '2px 10px',
           borderRadius: '100px',
-          fontSize: '11px',
+          fontSize: '12px',
           fontWeight: '700',
           background: c.badge,
           color: c.badgeText,
@@ -470,7 +470,7 @@ Band inputs → band midpoint used as proxy → score shown as "estimated"`}
                       <td style={{ padding: '8px', borderBottom: '1px solid var(--color-border)', color: 'var(--color-primary)', fontWeight: '600' }}>
                         {profile.label}
                         {key === 'balanced' && (
-                          <span style={{ marginLeft: '6px', fontSize: '11px', fontWeight: '500', color: 'var(--color-faint)' }}>(default)</span>
+                          <span style={{ marginLeft: '6px', fontSize: '12px', fontWeight: '500', color: 'var(--color-faint)' }}>(default)</span>
                         )}
                       </td>
                       <td style={{ padding: '8px', borderBottom: '1px solid var(--color-border)', color: 'var(--color-text)' }}>{profile.ciMultiple}× income</td>
@@ -535,7 +535,7 @@ Band inputs → band midpoint used as proxy → score shown as "estimated"`}
               NDTM
             </span>
             <span style={{
-  fontSize: '11px',
+  fontSize: '12px',
   color: 'rgba(255,255,255,0.5)',
   borderLeft: '1px solid rgba(255,255,255,0.2)',
   paddingLeft: '8px',
@@ -882,7 +882,7 @@ This score is never included in finalScore.`}
             not tailored to your personal circumstances. Please consult a MAS-licensed
             financial adviser for advice specific to your situation.
           </p>
-          <p style={{ fontSize: '11px', color: 'var(--color-faint)', margin: '0 0 20px' }}>
+          <p style={{ fontSize: '12px', color: 'var(--color-faint)', margin: '0 0 20px' }}>
             Not affiliated with any insurer or MAS-licensed entity.
           </p>
 
@@ -907,7 +907,7 @@ This score is never included in finalScore.`}
                 NDTM
               </span>
               <span style={{
-                fontSize: '11px',
+                fontSize: '12px',
                 color: 'var(--color-faint)',
                 borderLeft: '1px solid var(--color-border)',
                 paddingLeft: '8px',
@@ -917,7 +917,7 @@ This score is never included in finalScore.`}
             </div>
             {/* Part of the mock share card: text, not a link to nowhere. */}
             <span style={{
-              fontSize: '11px',
+              fontSize: '12px',
               color: 'var(--color-faint)',
             }}>
               natdtm.vercel.app

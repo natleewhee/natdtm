@@ -3,12 +3,15 @@
 import { useState, useEffect, useCallback, type ReactPortal, type ReactNode, type ReactElement, type Key, type JSXElementConstructor, type SetStateAction } from 'react'
 import Link from 'next/link'
 import { calcRenewOption, calcBuyNewOption, calcBuyUsedOption, getVerdict, calcARF, calcPARF, calcCOERebate, getAnnualMaintenance, calcEEAI, parfRegimeForAge, registrationDateForAge, MAINTENANCE_BY_BRAND } from './renew-math'
-import { COE_FALLBACK } from '@/lib/drive/calc'
+import { COE_FALLBACK, omvToLtv } from '@/lib/drive/calc'
 import { COE_ENDPOINT } from '@/lib/drive/endpoints'
 import ShellHeader from '@/components/shared/ShellHeader'
 import { SGD } from '@/lib/shared/money'
 import { MoneyInput, Slider, SelectInput } from '@/components/shared/inputs'
 import { C } from '@/lib/drive/theme'
+import { loadMyNumbers } from '@/lib/shared/profile'
+import { knownBasics } from '@/lib/shared/basics'
+import { useRevealResult } from '@/components/shared/useRevealResult'
 import SaveResultImage from '@/components/shared/SaveResultImage'
 
 // Magnitudes only: signs are carried by the surrounding copy.
@@ -153,7 +156,6 @@ export default function RenewOrReplacePage() {
   const [salary,       setSalary]       = useState('')
   const [downpayment,  setDownpayment]  = useState('')
   const [tenure,       setTenure]       = useState(7)
-  const [loanCap,      setLoanCap]      = useState<number | string>(70)
 
   // Used car
   const [usedPrice,    setUsedPrice]    = useState('80000')
@@ -170,6 +172,13 @@ export default function RenewOrReplacePage() {
   const [showUsed,     setShowUsed]     = useState(false)
 
   const [results, setResults] = useState<any>(null)
+  const { ref: resultRef, reveal } = useRevealResult()
+  const nothingPicked = !showRenew5 && !showRenew10 && !showNew && !showUsed
+  // The loan limit is a rule set by the car's OMV, not a choice.
+  const loanCap = omvToLtv(parseInt(newOmvRaw || '27000', 10)).loanCap
+
+  // Your salary is already known from setup or another tool.
+  useEffect(() => { setSalary(knownBasics(loadMyNumbers()).monthlySalary) }, [])
 
   useEffect(() => {
     fetch(COE_ENDPOINT).then(r=>r.json()).then(d=>{
@@ -232,11 +241,11 @@ export default function RenewOrReplacePage() {
     if (opts.length === 0) return
     const verdict = getVerdict(opts)
     setResults({ opts, verdict })
-    setTimeout(()=>document.getElementById('ror-results')?.scrollIntoView({behavior:'smooth',block:'start'}),100)
+    reveal()
   }, [carAge, monthsLeft, activePQP, omv, isEVCurrent, brandKey, customMaint,
       showRenew5, showRenew10, showNew, showUsed,
       newPrice, newOmvRaw, newIsEV, newBrand, salary, downpayment, tenure, loanCap,
-      usedPrice, usedAge, usedMonths, usedMileage, usedBrand, usedOmvRaw])
+      usedPrice, usedAge, usedMonths, usedMileage, usedBrand, usedOmvRaw, reveal])
 
   return (
     <div style={{minHeight:'100vh',display:'flex',flexDirection:'column',background:C.bg,fontFamily:C.fontBody}}>
@@ -251,7 +260,7 @@ export default function RenewOrReplacePage() {
         <p style={{fontSize: 12,color:C.faint,margin:0}}>Educational tool only · Not financial advice · Not affiliated with any dealer or MAS-licensed entity</p>
       </div>
 
-      <main style={{flex:1,maxWidth:960,margin:'0 auto',width:'100%',padding:'32px 16px 80px'}}>
+      <div style={{flex:1,maxWidth:960,margin:'0 auto',width:'100%',padding:'32px 16px 80px'}}>
 
         {/* Hero */}
         <div style={{textAlign:'center',marginBottom:32}}>
@@ -278,7 +287,7 @@ export default function RenewOrReplacePage() {
               ['showNew',     showNew,     setShowNew,     'Buy new car'],
               ['showUsed',    showUsed,    setShowUsed,    'Buy used car'],
             ].map(([id, val, set, lbl]: any[]) => (
-              <button key={id} onClick={()=>set(!val)}
+              <button key={id} type="button" aria-pressed={val} onClick={()=>set(!val)}
                 style={{padding:'8px 16px',borderRadius:100,border:`1.5px solid ${val?C.accent:C.border}`,background:val?C.accentBg:C.surface,color:val?C.accentText:C.muted,fontSize:C.sm,fontWeight:val?700:400,cursor:'pointer',fontFamily:C.fontBody,transition:'all 0.15s'}}>
                 {val?'✓ ':''}{lbl}
               </button>
@@ -294,16 +303,16 @@ export default function RenewOrReplacePage() {
         {/* Current car */}
         <Card>
           <SectionTitle>Your current car</SectionTitle>
-          <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:18}}>
+          <div className="ror-pair">
             <Slider id="ror-car-age" label="Car age" value={carAge} onChange={setCarAge} min={1} max={15} unit=" years" hint="How old is your car now?"/>
             <Slider id="ror-months-remaining-on-coe" label="Months remaining on COE" value={monthsLeft} onChange={setMonthsLeft} min={1} max={120} unit=" months"/>
             <BrandSelect id="ror-brand-1" value={brandKey} onChange={setBrandKey}/>
             <MoneyInput id="ror-car-omv" label="Car OMV" hint="Check via OneMotoring vehicle enquiry" value={omvRaw} onChange={digitsInto(setOmvRaw)}/>
             <div>
               <Label>COE Category</Label>
-              <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:8}}>
-                {[['catA','Cat A','OMV ≤ S$20k'],['catB','Cat B','OMV > S$20k']].map(([v,l,s]) =>(
-                  <button key={v} onClick={()=>setCoeType(v)} style={{padding:'9px 12px',borderRadius:C.r,border:`1.5px solid ${coeType===v?C.accent:C.border}`,background:coeType===v?C.accentBg:C.surface,cursor:'pointer',textAlign:'left',fontFamily:C.fontBody}}>
+              <div className="ror-options" role="group" aria-label="COE category">
+                {[['catA','Cat A','Up to 1,600cc and 97kW; EV up to 110kW'],['catB','Cat B','Anything bigger or more powerful']].map(([v,l,s]) =>(
+                  <button key={v} type="button" aria-pressed={coeType===v} onClick={()=>setCoeType(v)} style={{padding:'9px 12px',borderRadius:C.r,border:`1.5px solid ${coeType===v?C.accent:C.border}`,background:coeType===v?C.accentBg:C.surface,cursor:'pointer',textAlign:'left',fontFamily:C.fontBody}}>
                     <div style={{fontSize:C.sm,fontWeight:700,color:coeType===v?C.accent:C.primary}}>{l}</div>
                     <div style={{fontSize:C.xs,color:C.muted}}>{s}</div>
                   </button>
@@ -312,10 +321,10 @@ export default function RenewOrReplacePage() {
             </div>
             <div>
               <Label>Electric vehicle?</Label>
-              <Hint>Affects PARF calculation (EEAI rebate on ARF)</Hint>
-              <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:8}}>
-                {[['yes','Yes, EV/PHEV'],['no','No, ICE/hybrid']].map(([v,l]) =>(
-                  <button key={v} onClick={()=>setIsEVCurrent(v==='yes')} style={{padding:'9px 12px',borderRadius:C.r,border:`1.5px solid ${isEVCurrent===(v==='yes')?C.accent:C.border}`,background:isEVCurrent===(v==='yes')?C.accentBg:C.surface,cursor:'pointer',fontFamily:C.fontBody,fontSize:C.sm,fontWeight:700,color:isEVCurrent===(v==='yes')?C.accent:C.primary}}>
+              <Hint>Changes the PARF rebate you get back</Hint>
+              <div className="ror-options" role="group" aria-label="Is your current car electric?">
+                {[['yes','Yes, plug-in'],['no','No, petrol or hybrid']].map(([v,l]) =>(
+                  <button key={v} type="button" aria-pressed={isEVCurrent===(v==='yes')} onClick={()=>setIsEVCurrent(v==='yes')} style={{padding:'9px 12px',borderRadius:C.r,border:`1.5px solid ${isEVCurrent===(v==='yes')?C.accent:C.border}`,background:isEVCurrent===(v==='yes')?C.accentBg:C.surface,cursor:'pointer',fontFamily:C.fontBody,fontSize:C.sm,fontWeight:700,color:isEVCurrent===(v==='yes')?C.accent:C.primary}}>
                     {l}
                   </button>
                 ))}
@@ -324,7 +333,7 @@ export default function RenewOrReplacePage() {
           </div>
 
           {/* Computed values */}
-          <div style={{marginTop:16,display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:10}}>
+          <div className="ror-stats" style={{marginTop:16}}>
             {[
               ['PARF if scrapped now', absSGD(parfNow), C.accent],
               ['COE rebate now', absSGD(coeRebateNow), C.accent],
@@ -358,7 +367,7 @@ export default function RenewOrReplacePage() {
             </div>
             <details style={{marginTop:10}}>
               <summary style={{fontSize: '12px',color:C.muted,cursor:'pointer',userSelect:'none'}}>Override PQP or maintenance estimate</summary>
-              <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:10,marginTop:10}}>
+              <div className="ror-pair" style={{marginTop:10}}>
                 <MoneyInput id="ror-override-pqp" label="Override PQP" hint="Leave blank to use live LTA value" value={pqpOverride} onChange={digitsInto(setPqpOverride)}/>
                 <MoneyInput id="ror-annual-maintenance-override" label="Annual maintenance override" hint={`Our estimate: ${absSGD(getAnnualMaintenance(brandKey,carAge))}/yr`} value={maintOverride} onChange={digitsInto(setMaintOverride)}/>
               </div>
@@ -372,34 +381,28 @@ export default function RenewOrReplacePage() {
             <div style={{height:20}}/>
             <Card>
               <SectionTitle>Replacement: new car</SectionTitle>
-              <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:18}}>
+              <div className="ror-pair">
                 <MoneyInput id="ror-car-price-incl-coe" label="Car price (incl. COE)" hint="Enter the price the dealer quoted you" value={newPrice} onChange={digitsInto(setNewPrice)}/>
                 <MoneyInput id="ror-car-omv-2" label="Car OMV" hint="From the dealer's price breakdown" value={newOmvRaw} onChange={digitsInto(setNewOmvRaw)}/>
                 <BrandSelect id="ror-brand-2" value={newBrand} onChange={setNewBrand}/>
                 <div>
                   <Label>Electric vehicle?</Label>
-                  <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:8,marginTop:4}}>
-                    {[['yes','Yes, EV/PHEV'],['no','No, ICE/hybrid']].map(([v,l]) =>(
-                      <button key={v} onClick={()=>setNewIsEV(v==='yes')} style={{padding:'9px 12px',borderRadius:C.r,border:`1.5px solid ${newIsEV===(v==='yes')?C.accent:C.border}`,background:newIsEV===(v==='yes')?C.accentBg:C.surface,cursor:'pointer',fontFamily:C.fontBody,fontSize:C.sm,fontWeight:700,color:newIsEV===(v==='yes')?C.accent:C.primary}}>{l}</button>
+                  <div className="ror-options" role="group" aria-label="Is the new car electric?" style={{marginTop:4}}>
+                    {[['yes','Yes, plug-in'],['no','No, petrol or hybrid']].map(([v,l]) =>(
+                      <button key={v} type="button" aria-pressed={newIsEV===(v==='yes')} onClick={()=>setNewIsEV(v==='yes')} style={{padding:'9px 12px',borderRadius:C.r,border:`1.5px solid ${newIsEV===(v==='yes')?C.accent:C.border}`,background:newIsEV===(v==='yes')?C.accentBg:C.surface,cursor:'pointer',fontFamily:C.fontBody,fontSize:C.sm,fontWeight:700,color:newIsEV===(v==='yes')?C.accent:C.primary}}>{l}</button>
                     ))}
                   </div>
                 </div>
                 <div>
-                  <Label>Max loan</Label>
-                  <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:8,marginTop:4}}>
-                    {[[70,'70%','OMV ≤ S$20k'],[60,'60%','OMV > S$20k']].map(([v,l,s]) =>(
-                      <button key={v} onClick={()=>setLoanCap(v)} style={{padding:'9px 12px',borderRadius:C.r,border:`1.5px solid ${loanCap===v?C.accent:C.border}`,background:loanCap===v?C.accentBg:C.surface,cursor:'pointer',textAlign:'left',fontFamily:C.fontBody}}>
-                        <div style={{fontSize:C.sm,fontWeight:700,color:loanCap===v?C.accent:C.primary}}>{l}</div>
-                        <div style={{fontSize:C.xs,color:C.muted}}>{s}</div>
-                      </button>
-                    ))}
-                  </div>
+                  <Label>Most you can borrow</Label>
+                  <div style={{fontSize:C.lg,fontFamily:C.fontMono,fontWeight:700,color:C.primary}}>{loanCap}%</div>
+                  <Hint>{loanCap===70?'The OMV is S$20,000 or less, so':'The OMV is above S$20,000, so'} a loan can cover up to {loanCap}% of the price.</Hint>
                 </div>
                 <Slider id="ror-loan-tenure" label="Loan tenure" value={tenure} onChange={setTenure} min={1} max={7} unit=" years"/>
               </div>
               <details style={{marginTop:14}}>
                 <summary style={{fontSize:C.xs,color:C.muted,cursor:'pointer',userSelect:'none'}}>Add salary & downpayment (for affordability check)</summary>
-                <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:14,marginTop:12}}>
+                <div className="ror-pair" style={{marginTop:12}}>
                   <MoneyInput id="ror-monthly-gross-salary" label="Monthly gross salary" value={salary} onChange={digitsInto(setSalary)}/>
                   <MoneyInput id="ror-downpayment-available" label="Downpayment available" value={downpayment} onChange={digitsInto(setDownpayment)}/>
                 </div>
@@ -414,7 +417,7 @@ export default function RenewOrReplacePage() {
             <div style={{height:20}}/>
             <Card>
               <SectionTitle>Replacement: used car</SectionTitle>
-              <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:18}}>
+              <div className="ror-pair">
                 <MoneyInput id="ror-asking-price" label="Asking price" hint="What the seller is asking" value={usedPrice} onChange={digitsInto(setUsedPrice)}/>
                 <Slider id="ror-age-of-used-car" label="Age of used car" value={usedAge} onChange={setUsedAge} min={1} max={9} unit=" years" hint="How old is the used car?"/>
                 <Slider id="ror-remaining-coe-months" label="Remaining COE months" value={usedMonths} onChange={setUsedMonths} min={1} max={119} unit=" months" hint="Check the car's log card or OneMotoring"/>
@@ -432,12 +435,13 @@ export default function RenewOrReplacePage() {
         )}
 
         <div style={{height:24}}/>
-        <button onClick={calculate}
-          style={{width:'100%',padding:'16px',background:C.ndtm,color:'#fff',border:'none',borderRadius:C.rL,fontSize:C.base,fontWeight:700,cursor:'pointer',fontFamily:C.fontBody,boxShadow:'0 4px 16px rgba(0,0,0,0.35)'}}>
-          Compare options →
+        <button type="button" onClick={calculate} disabled={nothingPicked}
+          style={{opacity:nothingPicked?0.6:1,width:'100%',padding:'16px',background:C.ndtm,color:'#fff',border:'none',borderRadius:C.rL,fontSize:C.base,fontWeight:700,cursor:'pointer',fontFamily:C.fontBody,boxShadow:'0 4px 16px rgba(0,0,0,0.35)'}}>
+          {nothingPicked ? 'Pick at least one option above' : 'Compare options →'}
         </button>
 
         {/* ── RESULTS ── */}
+        <div ref={resultRef} className="result-anchor" tabIndex={-1}>
         {results && (
           <div id="ror-results" style={{marginTop:32,animation:'fadeUp 0.3s ease both'}}>
 
@@ -476,7 +480,7 @@ export default function RenewOrReplacePage() {
             }} />
 
             {/* Result cards grid */}
-            <div style={{display:'grid',gridTemplateColumns:`repeat(${Math.min(results.opts.length,2)}, minmax(0,1fr))`,gap:16,marginBottom:16}}>
+            <div className="ror-pair" style={{gap:16,marginBottom:16}}>
               {results.verdict.sorted.map((opt: any,i: any) =>(
                 <ResultCard key={opt.typeLabel} result={opt} isWinner={i===0}/>
               ))}
@@ -488,7 +492,8 @@ export default function RenewOrReplacePage() {
             </p>
           </div>
         )}
-      </main>
+        </div>
+      </div>
     </div>
   )
 }

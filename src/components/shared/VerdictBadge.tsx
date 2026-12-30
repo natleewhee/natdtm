@@ -6,7 +6,7 @@
 // badges). One component, one typographic treatment.
 export default function VerdictBadge({ label, bg, color, size = 'md' }: { label?: any; bg?: any; color?: any; size?: any; }) {
   const sizes: Record<string, any> = {
-    sm: { padding: '3px 10px', fontSize: 11 },
+    sm: { padding: '3px 10px', fontSize: 12 },
     md: { padding: '4px 14px', fontSize: 14 },
     lg: { padding: '5px 16px', fontSize: 17 },
   }

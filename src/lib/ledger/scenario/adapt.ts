@@ -5,6 +5,7 @@
 // by /ledger and the /ledger/preview slice. Pure — no React, no fetch.
 
 import { buildBaselineState, calcInvestmentCapacity } from '../calc.ts'
+import { calcMonthlyInstalment } from '../../house/calc.ts'
 import { checkFreshness } from '../../shared/freshness.ts'
 import { parseMoney } from '../../shared/money.ts'
 
@@ -39,7 +40,7 @@ export const EMPTY_POSITION = {
   // joint-loan support (src/app/house/page.tsx), for someone typing
   // numbers directly into the planner without having used HouseMuch.
   mortgageSharePct: '',
-  carValue: '', loansMonthly: '', loansYearsLeft: '',
+  carValue: '', carLoan: '', loansMonthly: '', loansYearsLeft: '',
   // Same as mortgageSharePct, for the car/other-loans line.
   carSharePct: '',
 }
@@ -57,9 +58,25 @@ export function positionFromStore(myNumbers: any) {
     mortgageRate: myNumbers?.house?.rate ? String(myNumbers.house.rate) : '',
     mortgageYearsLeft: b.house?.tenureRemaining != null ? String(b.house.tenureRemaining) : '',
     carValue: s(b.car?.carValue),
+    carLoan: s(b.car?.loanOutstanding),
     loansMonthly: s(b.car?.monthlyInstalment),
     loansYearsLeft: b.car?.tenureRemaining != null ? String(b.car.tenureRemaining) : '',
   }
+}
+
+/**
+ * The mortgage instalment to count today. While the loan still shows the
+ * synced figures, this is the instalment you gave, the one the home page
+ * uses; only a loan edited here has its instalment worked out again.
+ */
+export function currentMortgageInstalment(position: Record<string, any>, myNumbers: any): number {
+  const balance = num(position.mortgageBalance) || 0
+  if (balance <= 0) return 0
+  const synced: Record<string, any> = positionFromStore(myNumbers)
+  const given = Number(myNumbers?.house?.monthlyInstalment) || 0
+  const same = ['mortgageBalance', 'mortgageRate', 'mortgageYearsLeft'].every((k) => String(position[k] ?? '') === String(synced[k] ?? ''))
+  if (same && given > 0) return given
+  return calcMonthlyInstalment(balance, num(position.mortgageRate) || DEFAULT_MORTGAGE_RATE, num(position.mortgageYearsLeft) || DEFAULT_MORTGAGE_TENURE)
 }
 
 /**

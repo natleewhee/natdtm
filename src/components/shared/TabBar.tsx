@@ -10,7 +10,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import ToolIcon from './ToolIcon'
-import { TOOLS, getTool, getToolByPath } from '@/lib/shared/tools'
+import { CALCULATORS, getCalculatorByPath, getTool, getToolByPath } from '@/lib/shared/tools'
 
 const PLAN_ID = 'ledger'
 const PLAN_ROUTE = getTool(PLAN_ID)!.route
@@ -64,6 +64,15 @@ export default function TabBar() {
     sheetRef.current?.querySelector('a')?.focus()
     function onKey(e: Record<string, any>) {
       if (e.key === 'Escape') { setSheetOpen(false); toolsBtnRef.current?.focus() }
+      // The sheet covers the page, so Tab goes round inside it instead of
+      // walking off into links nobody can see.
+      if (e.key !== 'Tab') return
+      const links = [...(sheetRef.current?.querySelectorAll('a') ?? [])] as HTMLElement[]
+      if (links.length === 0) return
+      const first = links[0], last = links[links.length - 1]
+      const inside = sheetRef.current.contains(document.activeElement)
+      if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
@@ -71,7 +80,8 @@ export default function TabBar() {
 
   if (pathname?.startsWith('/lab')) return null
 
-  const tools = TOOLS.filter((t) => t.id !== PLAN_ID)
+  const calculators = CALCULATORS.filter((c) => c.toolId !== PLAN_ID)
+  const current = getCalculatorByPath(pathname)
 
   return (
     <>
@@ -82,13 +92,13 @@ export default function TabBar() {
         <div className="tabbar-sheet" role="dialog" aria-modal="true" aria-label="All tools" id="tabbar-sheet" ref={sheetRef}>
           <div className="tabbar-sheet-grip" aria-hidden="true" />
           <ul className="tabbar-sheet-list">
-            {tools.map((t) => (
-              <li key={t.id}>
-                <Link href={t.route} className="tabbar-sheet-item" aria-current={active?.id === t.id ? 'page' : undefined}>
-                  <span className="tabbar-sheet-icon"><ToolIcon id={t.id} size={20} /></span>
+            {calculators.map((t) => (
+              <li key={t.route}>
+                <Link href={t.route} className="tabbar-sheet-item" aria-current={current?.route === t.route ? 'page' : undefined}>
+                  <span className="tabbar-sheet-icon"><ToolIcon id={t.toolId} size={20} /></span>
                   <span>
-                    <span className="tabbar-sheet-name">{t.name}</span>
-                    <span className="tabbar-sheet-eyebrow">{t.question}</span>
+                    <span className="tabbar-sheet-name">{t.question}</span>
+                    <span className="tabbar-sheet-eyebrow">{t.name}</span>
                   </span>
                 </Link>
               </li>

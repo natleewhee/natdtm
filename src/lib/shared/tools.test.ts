@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { TOOLS, TOOL_COUNT, toolCountWord, getTool, getToolByPath, sitemapRoutes } from './tools.ts'
+import { CALCULATORS, getCalculatorByPath, TOOLS, TOOL_COUNT, toolCountWord, getTool, getToolByPath, sitemapRoutes } from './tools.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -84,4 +84,14 @@ test('no shell file hard-codes the tool list', () => {
     const src = readFileSync(join(ROOT, f), 'utf8')
     assert.ok(!literal.test(src), `${f} hard-codes a tool route: ${src.match(literal)?.[0]}`)
   }
+})
+
+test('every calculator is listed once, and a page belongs to the closest one', () => {
+  assert.equal(new Set(CALCULATORS.map((c) => c.route)).size, CALCULATORS.length)
+  for (const t of TOOLS) assert.ok(CALCULATORS.some((c) => c.route === t.route))
+  for (const c of CALCULATORS) assert.ok(existsSync(join(ROOT, 'src/app', c.route, 'page.tsx')), `missing page for ${c.route}`)
+  assert.equal(getCalculatorByPath('/house/afford')!.name, 'Home budget')
+  assert.equal(getCalculatorByPath('/house/the-math')!.name, 'HouseMuch')
+  assert.equal(getCalculatorByPath('/drive/renew-or-replace/the-math')!.route, '/drive/renew-or-replace')
+  assert.equal(getCalculatorByPath('/me'), null)
 })

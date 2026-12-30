@@ -211,3 +211,18 @@ Still open:
 - ~~**Shareable image for individual calculators.**~~ `/me/summary` and every calculator's result (TaxWise, RetireWell, HouseMuch sale and affordability, DriveReady, MyLedger's capacity result, and InsureCheck from its share sheet) have "Save as image" (`SaveResultImage`, `src/lib/shared/resultImage.ts`). DriveReady's compare view, Renew or Replace and MyLedger's scenario comparison are covered too, so every results screen has it.
 - **Vercel dashboard:** delete old deployments; the code fix only stops new
   ones being heavy.
+
+## Ease-of-use pass (2026-12-30)
+
+Shipped: Renew or Replace and Home budget are listed as calculators in their
+own right (`also` in `src/lib/shared/tools.ts`, read through `CALCULATORS`);
+MyLedger's net worth and TDSR match the home page; 12px text floor; 16px
+form fields.
+
+Still open:
+
+- **DriveReady guesses the COE category from OMV.** `omvToLtv` in
+  `src/lib/drive/calc.ts` treats OMV up to S$20,000 as Cat A. The 70%/60% loan
+  cap does follow OMV, but LTA sets the category by engine size and power
+  (Cat A: up to 1,600cc and 97kW, or up to 110kW for a fully electric car), so
+  some cars may be priced with the wrong COE.

@@ -57,7 +57,7 @@ export default function NextPurchase({ saleResult }: { saleResult?: any; }) {
                   <span style={{ fontFamily: C.fontMono, color: C.text, fontWeight: 600 }}>{row.rate}</span>
                 </div>
               ))}
-              <p style={{ fontSize: 10, color: C.faint, marginTop: 8, lineHeight: 1.5 }}>
+              <p style={{ fontSize: 12, color: C.faint, marginTop: 8, lineHeight: 1.5 }}>
                 Reference rates as of {ABSD_AS_OF}, before any remission (e.g. married couples). Doesn&apos;t account for your specific situation. Verify on IRAS and enter your own figure above.
               </p>
             </div>

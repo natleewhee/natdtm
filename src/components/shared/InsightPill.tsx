@@ -25,7 +25,7 @@ export default function InsightPill({ label, value, tone = 'default' }: { label?
         whiteSpace: 'nowrap',
       }}
     >
-      <span style={{ fontSize: 11, color: 'var(--color-muted)', fontWeight: 500, fontFamily: 'var(--font-body)' }}>
+      <span style={{ fontSize: 12, color: 'var(--color-muted)', fontWeight: 500, fontFamily: 'var(--font-body)' }}>
         {label}
       </span>
       <span style={{ fontSize: 13, fontWeight: 700, color: t.color, fontFamily: 'var(--font-mono)' }}>

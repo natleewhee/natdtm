@@ -7,7 +7,7 @@ import Button from '@/components/shared/Button'
 
 export default function LandingPage() {
   return (
-    <main style={{
+    <div style={{
       minHeight: '100vh',
       background: 'var(--color-bg)',
       fontFamily: 'var(--font-body)',
@@ -51,20 +51,6 @@ export default function LandingPage() {
         textAlign: 'center',
       }}>
         <h1 style={{
-          position: 'absolute',
-          width: '1px',
-          height: '1px',
-          padding: 0,
-          margin: '-1px',
-          overflow: 'hidden',
-          clip: 'rect(0,0,0,0)',
-          whiteSpace: 'nowrap',
-          borderWidth: 0,
-        }}>
-          Free Insurance Coverage Checker Singapore · InsureCheck · nat does the math
-        </h1>
-
-        <h2 style={{
           fontFamily: 'var(--font-display)',
           fontSize: 'clamp(30px, 5.5vw, 48px)',
           color: 'var(--color-primary)',
@@ -72,7 +58,7 @@ export default function LandingPage() {
           margin: '0 0 16px',
         }}>
           You&apos;ve probably got insurance. But do you know what it actually covers?
-        </h2>
+        </h1>
 
         <p style={{
           fontSize: '17px',
@@ -88,7 +74,7 @@ export default function LandingPage() {
         </Button>
 
         <div style={{ marginTop: '20px' }}>
-          <TrustBadges items={['No sign-up', 'No data stored', 'Not affiliated with any insurer']} />
+          <TrustBadges items={['No sign-up', 'Answers stay on your device', 'Not affiliated with any insurer']} />
         </div>
       </section>
 
@@ -135,7 +121,7 @@ export default function LandingPage() {
               {
                 step: '1',
                 title: "Tell me what you've got",
-                body: '5 quick questions about your policies. Takes under 3 minutes.',
+                body: '8 short steps about you and your policies. Takes about 3 minutes.',
               },
               {
                 step: '2',
@@ -193,6 +179,6 @@ export default function LandingPage() {
         </p>
       </section>
 
-    </main>
+    </div>
   )
 }
