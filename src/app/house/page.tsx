@@ -13,8 +13,11 @@ import NextPurchase from '@/components/house/NextPurchase'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
+import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
+import FormNote from '@/components/shared/FormNote'
 import CalcButton from '@/components/shared/CalcButton'
 import { useRevealResult } from '@/components/shared/useRevealResult'
+import { knownBasics } from '@/lib/shared/basics'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 import ExploreSection from '@/components/shared/ExploreSection'
 
@@ -94,6 +97,7 @@ export default function HouseMuchPage() {
   const { ref: resultsRef, reveal } = useRevealResult()
 
   const [restoredFromSave, setRestoredFromSave] = useState(false)
+  const [filled, setFilled] = useState(false)
   const [hasRestored, setHasRestored] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
   // Increments on every autosave, unlike the justSaved boolean below —
@@ -149,6 +153,14 @@ export default function HouseMuchPage() {
     // Entered in /start instead: start from it, or calculating would erase it.
     const known = loadSlot('house')?.cpfServicing
     if (!saved?.monthlyCpfServicing && known > 0) setMonthlyCpfServicing(String(Math.round(known)))
+    if (!saved) {
+      const home = loadSlot('house')
+      const kind = knownBasics({ house: home }).propertyType
+      if (kind) setPropertyType(kind)
+      // What setup says it would sell for is the natural first guess here.
+      if (kind && home?.propertyValue > 0) setSalePrice(String(Math.round(home.propertyValue)))
+      setFilled(!!kind)
+    }
     setHasRestored(true)
   }, [])
 
@@ -291,21 +303,14 @@ export default function HouseMuchPage() {
         badges={['CPF accrued interest, done right', 'BSD/SSD auto-computed']}
       />
 
-      {/* Compliance line */}
-      <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
-        <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
-          Educational tool only · Not financial or legal advice · Not affiliated with HDB, CPF Board, or IRAS · <RatesChecked mathRoute="/house/the-math" />
-        </p>
-      </div>
+      <ToolDisclaimer>
+        Educational tool only · Not financial or legal advice · Not affiliated with HDB, CPF Board, or IRAS · <RatesChecked mathRoute="/house/the-math" />
+      </ToolDisclaimer>
 
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: '28px 24px', boxShadow: C.shadow }}>
+      <div className="tool-body">
+        <div className="tool-card">
 
-          {restoredFromSave && (
-            <div style={{ marginBottom: 16, padding: '10px 14px', background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.r, fontSize: C.xs, color: C.accent, fontWeight: 600 }}>
-              Restored what you last saved to this profile. Edit freely.
-            </div>
-          )}
+          <FormNote restored={restoredFromSave} filled={filled} />
 
           <div style={{ marginBottom: 8 }}>
             <div id="property-type-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Property type</div>

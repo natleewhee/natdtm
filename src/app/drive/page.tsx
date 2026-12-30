@@ -10,7 +10,7 @@ import { calcUsed } from '@/lib/drive/used-car'
 import { useDebounce } from '@/lib/drive/hooks'
 import { STORAGE_KEY, serializeToParams, deserializeFromParams, sanitizeState, deserializeFromJSON, mergeRestoredState } from '@/lib/drive/persist'
 import { loadGarage, saveGarage, makeGarageEntry, addEntry, removeEntry, renameEntry, defaultEntryName } from '@/lib/drive/garage'
-import { saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
+import { loadMyNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { SectionDivider, MoneyInput, Segmented, PercentInput } from '@/components/shared/inputs'
 import CalcButton from '@/components/shared/CalcButton'
 import { useRevealResult } from '@/components/shared/useRevealResult'
@@ -24,6 +24,8 @@ import { GaragePanel } from '@/components/drive/GaragePanel'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
+import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
+import { knownBasics } from '@/lib/shared/basics'
 import Button from '@/components/shared/Button'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 
@@ -173,6 +175,8 @@ export default function DriveReadyPage() {
     const fromUrl = deserializeFromParams(new URLSearchParams(window.location.search))
     const restored = mergeRestoredState(fromStorage, fromUrl)
     if (Object.keys(restored).length > 0) applyRestoredState(restored)
+    const knownSalary = knownBasics(loadMyNumbers()).monthlySalary
+    if (!restored.salaryRaw && knownSalary) { setSalaryRaw(knownSalary); setSalary(Number(knownSalary).toLocaleString('en-SG')) }
 
     setHasRestored(true)
   }, [])
@@ -329,15 +333,12 @@ export default function DriveReadyPage() {
         badges={['50+ SG models', 'True cost incl. depreciation']}
       />
 
-      {/* ── MAS disclaimer ── */}
-      <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:'8px 24px',textAlign:'center'}}>
-        <p style={{fontSize: 12,color:C.faint,margin:0}}>
-          Educational tool only · Not financial advice · Not affiliated with any insurer or MAS-licensed entity · <RatesChecked mathRoute="/drive/the-math" />
-        </p>
-      </div>
+      <ToolDisclaimer>
+        Educational tool only · Not financial advice · Not affiliated with any insurer or MAS-licensed entity · <RatesChecked mathRoute="/drive/the-math" />
+      </ToolDisclaimer>
 
       {/* ── MAIN CONTENT ── */}
-      <div style={{flex:1,display:'flex',justifyContent:'center',padding:'32px 16px 80px'}}>
+      <div style={{flex:1,display:'flex',justifyContent:'center',}} className="drive-body">
         <div style={{width:'100%',maxWidth:mode==='compare'?1140:660,transition:'max-width 0.4s ease'}}>
 
           <GaragePanel garage={garage} canSave={calculated && !!rA && canSaveToGarage}

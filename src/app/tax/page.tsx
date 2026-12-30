@@ -11,9 +11,12 @@ import ReliefsOptimiser from '@/components/tax/ReliefsOptimiser'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
+import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
+import FormNote from '@/components/shared/FormNote'
 import CalcButton from '@/components/shared/CalcButton'
 import { useRevealResult } from '@/components/shared/useRevealResult'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
+import { knownBasics, orKnown } from '@/lib/shared/basics'
 import { buildShareUrl, parseShare, shareOrCopy } from '@/lib/shared/share'
 
 const num = parseMoney
@@ -48,7 +51,6 @@ export default function TaxWisePage() {
 
   const [showMoreReliefs, setShowMoreReliefs] = useState(false)
   const [calculated, setCalculated] = useState(false)
-  const [prefilled, setPrefilled] = useState(false)
   // Results come back with the page, but only a press or an edit counts as a
   // fresh check: re-saving on load would reset "Checked 3 months ago".
   const skipHandoff = useRef(false)
@@ -60,6 +62,7 @@ export default function TaxWisePage() {
   const [fromShare, setFromShare] = useState(false)
   const [shareState, setShareState] = useState<any>(null)
   const [restoredFromSave, setRestoredFromSave] = useState(false)
+  const [filled, setFilled] = useState(false)
   const [hasRestored, setHasRestored] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
   // Increments on every autosave — see the matching comment in
@@ -67,10 +70,8 @@ export default function TaxWisePage() {
   // "Saved ✓" showing continuously through a fast typing burst.
   const [savedTick, setSavedTick] = useState(0)
 
-  // Restored inputs (an earlier autosave) take priority over the
-  // cross-tool salary prefill below — if this form has been filled in
-  // here before, that's a stronger signal than a salary borrowed from
-  // another tool.
+  // Restored inputs (an earlier autosave) always win; only blanks are
+  // filled from what the rest of the site knows.
   useEffect(() => {
     const shared = parseShare('tax', new URLSearchParams(window.location.search))
     if (shared && Object.keys(shared).length > 0) {
@@ -116,16 +117,15 @@ export default function TaxWisePage() {
       setRestoredFromSave(true)
     } else {
       setIncomeYear(defaultIncomeYear())
-      // Salary is already known if you've used RetireWell or DriveReady —
-      // no reason to ask a third time. Nothing is sent anywhere; see
-      // src/lib/shared/profile.ts.
-      const { retire, drive } = loadMyNumbers()
-      const knownSalary = retire?.salary || drive?.salary || 0
-      if (knownSalary > 0) {
-        setMonthlySalary(String(Math.round(knownSalary)))
-        setPrefilled(true)
-      }
     }
+    // Anything already given in setup or another tool fills the blanks, so
+    // nobody types their age or salary twice. Nothing is sent anywhere.
+    const known = knownBasics(loadMyNumbers())
+    setAge((v) => orKnown(v, known.age))
+    setMonthlySalary((v) => orKnown(v, known.monthlySalary))
+    setAnnualBonus((v) => orKnown(v, known.annualBonus))
+    if (!saved?.residency && known.residency) setResidency(known.residency)
+    setFilled((!saved?.age && !!known.age) || (!saved?.monthlySalary && !!known.monthlySalary))
     setHasRestored(true)
   }, [])
 
@@ -240,21 +240,14 @@ export default function TaxWisePage() {
         </div>
       )}
 
-      {/* Compliance line */}
-      <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
-        <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
-          Educational tool only · Not tax advice · Not affiliated with IRAS or CPF Board · <RatesChecked mathRoute="/tax/the-math" />
-        </p>
-      </div>
+      <ToolDisclaimer>
+        Educational tool only · Not tax advice · Not affiliated with IRAS or CPF Board · <RatesChecked mathRoute="/tax/the-math" />
+      </ToolDisclaimer>
 
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 20px 80px' }}>
-        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: '28px 24px', boxShadow: C.shadow }}>
+      <div className="tool-body">
+        <div className="tool-card">
 
-          {restoredFromSave && (
-            <div style={{ marginBottom: 16, padding: '10px 14px', background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.r, fontSize: C.xs, color: C.accent, fontWeight: 600 }}>
-              Restored what you last saved to this profile. Edit freely.
-            </div>
-          )}
+          <FormNote restored={restoredFromSave} filled={filled} />
 
           {yearOptions.length > 1 && incomeYear != null ? (
             <div data-testid="tax-year" style={{ margin: '0 0 12px' }}>
@@ -286,15 +279,10 @@ export default function TaxWisePage() {
 
           <SectionDivider label="Income" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-            <MoneyInput id="tax-salary" label="Monthly salary" value={monthlySalary} onChange={(e: any) => { setMonthlySalary(e.target.value); setPrefilled(false) }} />
+            <MoneyInput id="tax-salary" label="Monthly salary" value={monthlySalary} onChange={(e: any) => { setMonthlySalary(e.target.value) }} />
             <MoneyInput id="tax-bonus" label="Annual bonus / AWS" hint="Optional" value={annualBonus} onChange={(e: any) => setAnnualBonus(e.target.value)} />
             <MoneyInput id="tax-other" label="Other taxable income" hint="Rental, freelance, director's fees" value={otherIncome} onChange={(e: any) => setOtherIncome(e.target.value)} />
           </div>
-          {prefilled && (
-            <p style={{ marginTop: 10, fontSize: C.xs, color: C.faint }}>
-              Salary prefilled from another ndtm tool on this browser. Edit it freely.
-            </p>
-          )}
 
           <SectionDivider label="Reliefs worth optimising" />
           <p style={{ marginTop: -8, marginBottom: 16, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>

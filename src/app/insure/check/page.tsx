@@ -3,7 +3,9 @@
 import { useState, useEffect, type ReactPortal, type ReactNode, type ReactElement, type Key, type JSXElementConstructor, type SetStateAction } from 'react'
 import { useRouter } from 'next/navigation'
 import { BENCHMARKS, RISK_PROFILES, getProfileBenchmarks } from '@/lib/insure/calc'
-import { saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
+import { loadMyNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
+import { fillKnown, knownBasics } from '@/lib/shared/basics'
+import FormNote from '@/components/shared/FormNote'
 import ShellHeader from '@/components/shared/ShellHeader'
 import { SGDCompact } from '@/lib/shared/money'
 
@@ -261,6 +263,8 @@ const INITIAL = {
   hasDI: null,
   diMonthlyBenefit: '',
   primaryConcern: null,
+  /** What was filled in from your other numbers, so a later raise can follow. */
+  filledFrom: {} as Record<string, string>,
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -405,6 +409,7 @@ export default function CheckPage() {
   const [step, setStep] = useState(1)
   const [form, setForm] = useState(INITIAL)
   const [restoredFromSave, setRestoredFromSave] = useState(false)
+  const [filled, setFilled] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
 
   useEffect(() => {
@@ -441,6 +446,7 @@ export default function CheckPage() {
           hasDI: parsed.hasDI ?? null,
           diMonthlyBenefit: parsed.diMonthlyBenefit ?? '',
           primaryConcern: parsed.primaryConcern ?? null,
+          filledFrom: loadToolInputs('insure')?.filledFrom ?? {},
         })
         sessionStorage.removeItem('iga_recheck')
       } else {
@@ -448,10 +454,17 @@ export default function CheckPage() {
         // durably saved (scoped to the active profile) the last time
         // this check was submitted.
         const savedInputs = loadToolInputs('insure')
-        if (savedInputs) {
-          setForm({ ...INITIAL, ...savedInputs })
-          setRestoredFromSave(true)
+        const known = knownBasics(loadMyNumbers())
+        const filledFrom = {
+          age: known.age,
+          annualIncome: known.monthlySalary ? String(Number(known.monthlySalary) * 12) : '',
+          outstandingDebt: known.outstandingDebt,
+          monthlyLoanPayments: known.monthlyLoans,
         }
+        const next = fillKnown({ ...INITIAL, ...savedInputs }, filledFrom, savedInputs?.filledFrom)
+        setForm({ ...next.form, filledFrom })
+        setFilled(next.filled)
+        setRestoredFromSave(!!savedInputs)
       }
     } catch {}
     setMounted(true)
@@ -1130,15 +1143,7 @@ export default function CheckPage() {
         width: 'calc(100% - 32px)',
       }}>
         <h1 className="sr-only">InsureCheck: your insurance score, step {step} of {TOTAL_STEPS}</h1>
-        {restoredFromSave && step === 1 && (
-          <div style={{
-            marginBottom: 16, padding: '10px 14px', background: 'var(--color-accent-bg)',
-            border: '1px solid var(--color-accent)', borderRadius: '6px',
-            fontSize: '12px', color: 'var(--color-accent)', fontWeight: 600,
-          }}>
-            Restored what you last had for this profile. Edit freely.
-          </div>
-        )}
+        {step === 1 && <FormNote restored={restoredFromSave} filled={filled} />}
         {renderStep()}
 
         <button
@@ -1154,7 +1159,7 @@ export default function CheckPage() {
           color: justSaved ? 'var(--color-accent)' : 'var(--color-faint)',
           fontWeight: justSaved ? 700 : 400, transition: 'color 0.4s ease',
         }}>
-          {justSaved ? 'Saved to this profile \u2713' : 'Autosaved to this profile as you go \u2014 nothing to press.'}
+          {justSaved ? 'Saved on this device \u2713' : 'Saved on this device as you go.'}
         </p>
 
         {isOptional && (
@@ -1166,7 +1171,7 @@ export default function CheckPage() {
 
       <div style={{ textAlign: 'center', marginTop: '20px' }}>
   <p style={{ ...s.privacyNote, marginBottom: '4px' }}>
-    Your answers stay on your device and are never stored.
+    Your answers stay on this device. Nothing is sent anywhere.
   </p>
   <p style={{ fontSize: '11px', color: 'var(--color-faint)', margin: '0 0 6px' }}>
     Educational tool only · Not affiliated with any insurer or MAS-licensed entity

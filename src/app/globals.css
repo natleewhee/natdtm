@@ -257,6 +257,10 @@ main { min-height: 60vh; }
 
 /* ── tool hero band (src/components/shared/ToolHero.js) ─────────── */
 .tool-hero { background: var(--color-ndtm); padding: 48px 32px 52px; text-align: center; }
+.tool-hero-eyebrow {
+  font-family: var(--font-ndtm); font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.55);
+  letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 14px;
+}
 .tool-hero-title {
   font-family: var(--font-display); font-size: clamp(30px, 5.5vw, 48px);
   color: #fff; margin-bottom: 10px; line-height: 1.2;
@@ -274,6 +278,30 @@ main { min-height: 60vh; }
 .tool-hero--left .tool-hero-lede { max-width: 52ch; }
 @media (min-width: 900px) {
   .tool-hero--left .tool-hero-inner:has(.tool-hero-aside) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+
+.tool-disclaimer {
+  background: var(--color-surface); border-bottom: 1px solid var(--color-border); padding: 8px 24px;
+  text-align: center; font-size: 11px; color: var(--color-faint);
+}
+.tool-body { max-width: 720px; margin: 0 auto; padding: 40px 20px 80px; }
+.tool-body--wide { max-width: 1000px; padding-top: 36px; }
+.drive-body { padding: 32px 16px 80px; }
+.tool-card {
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg, 22px);
+  padding: 28px 24px; box-shadow: var(--shadow-card);
+}
+.form-note { margin-bottom: 14px; font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--color-accent-text); }
+@media (max-width: 640px) {
+  /* The tool opens on the tool: a headline and one line, then the first question. */
+  .tool-hero, .tool-hero--left { padding: 20px 20px 22px; text-align: left; }
+  .tool-hero-eyebrow, .tool-hero-badges { display: none; }
+  .tool-hero-title, .tool-hero--left .tool-hero-title { font-size: 27px; line-height: 1.15; letter-spacing: -0.01em; margin-bottom: 6px; }
+  .tool-hero-lede { font-size: 15px; line-height: 1.4; margin-bottom: 0; color: rgba(255,255,255,0.68); }
+  .tool-disclaimer { padding: 6px 20px; text-align: left; line-height: 1.45; }
+  .tool-body, .tool-body--wide { padding: 16px 14px 64px; }
+  .drive-body { padding: 16px 14px 64px; }
+  .tool-card { padding: 18px 16px 20px; }
 }
 
 /* ── shared header (src/components/shared/ShellHeader.js) ──────────

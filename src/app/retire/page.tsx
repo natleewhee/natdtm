@@ -13,7 +13,10 @@ import RetireResults from '@/components/retire/Results'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
+import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
+import FormNote from '@/components/shared/FormNote'
 import Button from '@/components/shared/Button'
+import { knownBasics, orKnown } from '@/lib/shared/basics'
 import CalcButton from '@/components/shared/CalcButton'
 import { useRevealResult } from '@/components/shared/useRevealResult'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
@@ -84,6 +87,8 @@ export default function RetireWellPage() {
   }
 
   const [restoredFromSave, setRestoredFromSave] = useState(false)
+  const [filled, setFilled] = useState(false)
+  const [spendFromNow, setSpendFromNow] = useState('')
   const [hasRestored, setHasRestored] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
   // Increments on every autosave — see the matching comment in
@@ -93,7 +98,8 @@ export default function RetireWellPage() {
 
   useEffect(() => {
     const saved = loadToolInputs('retire')
-    setResidency(saved?.residency ?? loadToolInputs('tax')?.residency ?? 'citizen')
+    const known = knownBasics(loadMyNumbers())
+    setResidency(saved?.residency ?? (known.residency || 'citizen'))
     if (saved) {
       setCurrentAge(saved.currentAge ?? '')
       setRetirementAge(saved.retirementAge ?? '65')
@@ -122,6 +128,13 @@ export default function RetireWellPage() {
       if (saved.calculated) { skipHandoff.current = true; setCalculated(true) }
       setRestoredFromSave(true)
     }
+    // Blanks only: what you typed here always wins.
+    setCurrentAge((v) => orKnown(v, known.age))
+    setSalary((v) => orKnown(v, known.monthlySalary))
+    setAnnualBonus((v) => orKnown(v, known.annualBonus))
+    setDesiredMonthlyWithdrawal((v) => orKnown(v, known.monthlySpend))
+    setSpendFromNow(known.monthlySpend)
+    setFilled((!saved?.currentAge && !!known.age) || (!saved?.salary && !!known.monthlySalary))
     setHasRestored(true)
   }, [])
 
@@ -232,14 +245,11 @@ export default function RetireWellPage() {
         badges={['CPF contribution rates modeled', 'Depletion-tested, not just the 3% rule']}
       />
 
-      {/* Compliance line */}
-      <div style={{ background: C.surface, borderBottom: `1px solid ${C.border}`, padding: '8px 24px', textAlign: 'center' }}>
-        <p style={{ fontSize: 11, color: C.faint, margin: 0 }}>
-          Educational tool only · Not financial advice · Not affiliated with CPF Board or MAS · <RatesChecked mathRoute="/retire/the-math" />
-        </p>
-      </div>
+      <ToolDisclaimer>
+        Educational tool only · Not financial advice · Not affiliated with CPF Board or MAS · <RatesChecked mathRoute="/retire/the-math" />
+      </ToolDisclaimer>
 
-      <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 20px 80px' }}>
+      <div className="tool-body">
         {houseNumbers && !houseApplied && !houseDismissed && (
           <div style={{ background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.rL, padding: '14px 18px', marginBottom: 20, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
             <div>
@@ -262,13 +272,9 @@ export default function RetireWellPage() {
           </div>
         )}
 
-        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: '28px 24px', boxShadow: C.shadow }}>
+        <div className="tool-card">
 
-          {restoredFromSave && (
-            <div style={{ marginBottom: 16, padding: '10px 14px', background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.r, fontSize: C.xs, color: C.accent, fontWeight: 600 }}>
-              Restored what you last saved to this profile. Edit freely.
-            </div>
-          )}
+          <FormNote restored={restoredFromSave} filled={filled} />
 
           <SectionDivider label="You" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
@@ -411,7 +417,7 @@ export default function RetireWellPage() {
             Checked against your combined portfolio at retirement: investments plus CPF Ordinary and Special Account (MediSave excluded, since it&apos;s earmarked for healthcare, not withdrawals).
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-            <MoneyInput id="desired-withdrawal" label="Desired monthly withdrawal" hint="In today's dollars. I'll escalate it for inflation" value={desiredMonthlyWithdrawal} onChange={(e: any) => setDesiredMonthlyWithdrawal(e.target.value)} />
+            <MoneyInput id="desired-withdrawal" label="Desired monthly withdrawal" hint={spendFromNow !== '' && desiredMonthlyWithdrawal === spendFromNow ? 'What you spend now, excluding loans. In today\'s dollars; I\'ll add inflation' : 'In today\'s dollars. I\'ll add inflation'} value={desiredMonthlyWithdrawal} onChange={(e: any) => setDesiredMonthlyWithdrawal(e.target.value)} />
             <PercentInput id="inflation-rate" label="Inflation assumption" value={inflationRate} onChange={(e: any) => setInflationRate(e.target.value)} />
             <PercentInput id="swr" label="Safe withdrawal rate" hint="3% is a conservative default (see the math)" value={swr} onChange={(e: any) => setSwr(e.target.value)} />
           </div>
