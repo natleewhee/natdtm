@@ -45,8 +45,10 @@ export default function SaleResults({
     yourSharePct, yourCashProceeds, yourTrueProfitLoss,
     personBSharePct, personBCashProceeds, personBTrueProfitLoss,
     personBCpfPrincipalComputed, personBCpfAccruedInterestComputed,
-    cashProceedsSplitMode,
+    cashProceedsSplitMode, cpfServicingMonthly, cpfServicingCapped, monthlyInstalment,
   } = result
+  // The commonest way to misread this page: CPF pays the loan, but nobody said so.
+  const askServicing = loanTaken > 0 && !(cpfServicingMonthly > 0) && !cpfPrincipalOverride && !personBCpfPrincipalOverride
   const isJoint = yourSharePct != null && yourSharePct !== 100
 
   return (
@@ -180,6 +182,21 @@ export default function SaleResults({
         <Row label="− Outstanding loan payoff" value={`−${SGD(outstandingBalance)}`} tone="red" indent />
         <Row label="− CPF refund (principal + accrued interest)" value={`−${SGD(totalCPFRefund)}`} tone="blue" indent />
         <Row label="Cash proceeds" value={SGD(cashProceeds)} bold tone={cashProceeds >= 0 ? 'green' : 'red'} />
+        {askServicing && (
+          <p data-testid="ask-cpf-servicing" style={{ fontSize: C.xs, color: C.amberText, background: C.amberBg, border: `1px solid ${C.amber}44`, borderRadius: C.r, lineHeight: 1.6, padding: '10px 12px', margin: '10px 0' }}>
+            <strong>Did CPF pay any of your instalments?</strong> This assumes you paid them all in cash. If not, fill in &quot;Instalments paid from CPF, per month&quot; above: that money goes back to your CPF with interest, so your cash would be lower than this.
+          </p>
+        )}
+        {cpfServicingCapped && (
+          <p style={{ fontSize: C.xs, color: C.amberText, lineHeight: 1.6, margin: '8px 0' }}>
+            The CPF you entered is more than the {SGD(monthlyInstalment)} monthly instalment, so only that much is counted.
+          </p>
+        )}
+        {cashProceeds < 0 && (
+          <p data-testid="negative-cash" style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6, margin: '8px 0' }}>
+            The sale doesn&apos;t cover the loan, the costs and the full CPF refund. If you sell at market value, CPF Board takes back only what is left after the loan, and you don&apos;t top up the CPF shortfall in cash. If you sell below market value, you do.
+          </p>
+        )}
         {isJoint && (
           <Row label={`Your share (${yourSharePct}%)`} value={SGD(yourCashProceeds)} indent tone={yourCashProceeds >= 0 ? 'green' : 'red'} />
         )}
@@ -220,14 +237,14 @@ export default function SaleResults({
           <OverrideField
             id="ov-cpf-principal" label="CPF principal today"
             computedValue={cpfPrincipalComputed}
-            computedHint="Defaults to your CPF used at purchase (+ any grant), assuming it hasn't grown since. If you've been servicing your mortgage via CPF OA, your CPF portal's Property panel shows today's real refundable principal; enter it here."
+            computedHint="CPF used at purchase (+ any grant), plus the monthly CPF you entered for every month since. Your CPF portal's Property panel shows today's real refundable principal; enter it here."
             overrideValue={cpfPrincipalOverride} onOverrideChange={onCpfPrincipalOverride}
             formatValue={SGD}
           />
           <OverrideField
             id="ov-cpf" label="CPF accrued interest today"
             computedValue={cpfAccruedInterestComputed}
-            computedHint="Estimated at a flat 2.5% p.a. compounded since purchase. CPF Board computes this per-withdrawal from each withdrawal's own date. Your CPF portal's Property panel has today's exact figure."
+            computedHint="Estimated at a flat 2.5% p.a.: from purchase for the CPF used then, and from each month for instalments. CPF Board computes this per-withdrawal from each withdrawal's own date. Your CPF portal's Property panel has today's exact figure."
             overrideValue={cpfInterestOverride} onOverrideChange={onCpfInterestOverride}
             formatValue={SGD}
           />
@@ -245,7 +262,7 @@ export default function SaleResults({
               <OverrideField
                 id="ov-b-cpf-principal" label="Person B's CPF principal today"
                 computedValue={personBCpfPrincipalComputed}
-                computedHint="Defaults to Person B's CPF used at purchase, assuming it hasn't grown since. If they've been servicing the mortgage via their own CPF OA, their CPF portal's Property panel shows today's real refundable principal."
+                computedHint="Person B's CPF used at purchase, plus the monthly CPF entered for them. Their CPF portal's Property panel shows today's real refundable principal."
                 overrideValue={personBCpfPrincipalOverride} onOverrideChange={onPersonBCpfPrincipalOverride}
                 formatValue={SGD}
               />
@@ -288,7 +305,7 @@ export default function SaleResults({
           <div style={{ height: 10 }} />
           <Row label="CPF used at purchase (incl. any grant)" value={SGD(cpfPrincipalAtPurchase)} />
           {cpfPrincipalTotal !== cpfPrincipalAtPurchase && (
-            <Row label="CPF principal to refund (your override)" value={SGD(cpfPrincipalTotal)} indent />
+            <Row label="+ CPF used for instalments" value={`${cpfPrincipalTotal >= cpfPrincipalAtPurchase ? '+' : '−'}${SGD(Math.abs(cpfPrincipalTotal - cpfPrincipalAtPurchase))}`} indent />
           )}
           <Row label="+ Accrued interest" value={`+${SGD(cpfAccruedInterest)}`} indent />
           <Row label="Total CPF refund due" value={SGD(totalCPFRefund)} bold />
