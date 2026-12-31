@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import { BENCHMARKS, RISK_PROFILES, getProfileBenchmarks } from '@/lib/insure/calc'
 import { loadMyNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { fillKnown, knownBasics } from '@/lib/shared/basics'
+import MoreDetail from '@/components/shared/MoreDetail'
+import { hasAmount, listOf } from '@/lib/shared/moreDetail'
 import FormNote from '@/components/shared/FormNote'
 import ShellHeader from '@/components/shared/ShellHeader'
 import { SGDCompact } from '@/lib/shared/money'
@@ -396,7 +398,10 @@ function ECITooltip() {
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
-const TOTAL_STEPS = 8
+// The score needs five short steps. Loans, premiums and disability cover sharpen
+// it, so they are offered after the fifth instead of standing in the way.
+const CORE_STEPS = 5
+const ALL_STEPS = 8
 
 export default function CheckPage() {
   const router = useRouter()
@@ -482,7 +487,14 @@ export default function CheckPage() {
   if (!mounted) return null
 
   const set = (key: string, val: string|number|boolean|null) => setForm(f => ({ ...f, [key]: val }))
-  const progress = (step / TOTAL_STEPS) * 100
+  const totalSteps = step > CORE_STEPS ? ALL_STEPS : CORE_STEPS
+  const progress = (step / totalSteps) * 100
+  // Still counted when the extra steps are not opened, so say so.
+  const alreadyCounted = [
+    hasAmount(form.outstandingDebt) || hasAmount(form.monthlyLoanPayments) ? 'loans' : null,
+    hasAmount(form.monthlyPremium) || hasAmount(form.yearlyPremium) ? 'premiums' : null,
+    form.hasDI === 'yes' ? 'disability cover' : null,
+  ].filter((x): x is string => x !== null)
   const inc = parseNum(form.annualIncome)
   const profileBenchmarks = getProfileBenchmarks(form.riskProfile)
 
@@ -573,7 +585,7 @@ export default function CheckPage() {
   }
 
   function next() {
-    if (step < TOTAL_STEPS) setStep(s => s + 1)
+    if (step !== CORE_STEPS && step < ALL_STEPS) setStep(s => s + 1)
     else handleSubmit()
   }
 
@@ -764,8 +776,10 @@ export default function CheckPage() {
             ))}
           </div>
 
-          <hr style={s.divider} />
-
+          <MoreDetail
+            title="How cautious to be"
+            fields={[{ name: `${RISK_PROFILES[form.riskProfile as keyof typeof RISK_PROFILES]?.label ?? ''} risk setting`, changed: form.riskProfile !== 'balanced', assume: 'the balanced setting most planners use' }]}
+          >
           <label id="ic-q-risk" style={s.label}>How would you describe your risk tolerance?</label>
           <p style={s.hint}>
             This scales the coverage benchmarks up or down. &quot;Balanced&quot; is the
@@ -796,6 +810,7 @@ export default function CheckPage() {
               </button>
             ))}
           </div>
+          </MoreDetail>
         </>
       )
 
@@ -1103,7 +1118,7 @@ export default function CheckPage() {
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
-  const isLastStep = step === TOTAL_STEPS
+  const isLastStep = step === CORE_STEPS || step === ALL_STEPS
   const isOptional = step === 3 || step === 6 || step === 7 || step === 8
   const disabled = !canProceed() && !isOptional
 
@@ -1112,7 +1127,7 @@ export default function CheckPage() {
 
 <ShellHeader
   onBack={back}
-  step={`${step} of ${TOTAL_STEPS}`}
+  step={`${step} of ${totalSteps}`}
   below={(
     <div style={{ padding: '0 24px 12px' }}>
       <div style={s.progressTrack}>
@@ -1137,7 +1152,7 @@ export default function CheckPage() {
         marginTop: '24px',
         width: 'calc(100% - 32px)',
       }}>
-        <h1 className="sr-only">InsureCheck: your insurance score, step {step} of {TOTAL_STEPS}</h1>
+        <h1 className="sr-only">InsureCheck: your insurance score, step {step} of {totalSteps}</h1>
         {step === 1 && <FormNote restored={restoredFromSave} filled={filled} />}
         {renderStep()}
 
@@ -1161,6 +1176,16 @@ export default function CheckPage() {
           <button style={s.skipLink} onClick={next}>
             Skip this question
           </button>
+        )}
+        {step === CORE_STEPS && !disabled && (
+          <>
+            <button style={s.skipLink} onClick={() => setStep(CORE_STEPS + 1)}>
+              Sharpen it first: loans, premiums and disability cover (3 optional steps)
+            </button>
+            {alreadyCounted.length > 0 && (
+              <p style={{ ...s.hint, margin: '8px 0 0', textAlign: 'center' }}>Already counting your {listOf(alreadyCounted)}.</p>
+            )}
+          </>
         )}
       </div>
 

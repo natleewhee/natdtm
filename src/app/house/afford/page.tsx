@@ -18,7 +18,8 @@ import ShellHeader from '@/components/shared/ShellHeader'
 import ToolHero from '@/components/shared/ToolHero'
 import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
 import RatesChecked from '@/components/shared/RatesChecked'
-import ExploreSection from '@/components/shared/ExploreSection'
+import MoreDetail from '@/components/shared/MoreDetail'
+import { differs } from '@/lib/shared/moreDetail'
 import SaveResultImage from '@/components/shared/SaveResultImage'
 
 const num = parseMoney
@@ -162,17 +163,21 @@ export default function AffordPage() {
             <MoneyInput id="aff-debt" label="Monthly loan repayments today" hint="Car, personal, education and other loans" value={debt} onChange={(e: any) => setDebt(e.target.value)} />
             <MoneyInput id="aff-cash" label="Cash you can put in" value={cash} onChange={(e: any) => setCash(e.target.value)} />
             <MoneyInput id="aff-cpf" label="CPF Ordinary Account you can use" hint="Combined, for joint buyers" value={cpf} onChange={(e: any) => setCpf(e.target.value)} />
-          </div>
-
-          <SectionDivider label="The loan" />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-            <PercentInput id="aff-rate" label="Interest rate you expect (p.a.)" hint={loanSource === 'hdb' ? 'HDB loan: 0.1% above the CPF OA rate' : 'Your bank’s package rate'} value={rate} onChange={(e: any) => setRate(e.target.value)} />
-            <NumberInput id="aff-tenure" label="Loan tenure" suffix="years" hint="Up to 35; banks and HDB set their own caps by age" value={tenure} onChange={(e: any) => setTenure(e.target.value)} />
             <PercentInput id="aff-absd" label="Additional Buyer’s Stamp Duty (ABSD)" hint="0% for a citizen’s first home; see the table under The Math" value={absd} onChange={(e: any) => setAbsd(e.target.value)} />
           </div>
 
-          <div style={{ marginTop: 20 }}>
-            <ExploreSection title="Lending assumptions you can change" defaultOpen={false}>
+          <MoreDetail
+            title="Loan terms and lending rules"
+            fields={[
+              { name: 'interest rate', changed: differs(rate, loanSource === 'hdb' ? 2.6 : 3.5), assume: `a ${loanSource === 'hdb' ? '2.6' : '3.5'}% interest rate` },
+              { name: 'loan tenure', changed: differs(tenure, 25), assume: 'a 25-year loan' },
+              { name: 'lending limits', changed: differs(stress, AFFORD_DEFAULTS.bankStressPct) || differs(ltv, AFFORD_DEFAULTS.ltvPct) || (kind !== 'private' && differs(msr, AFFORD_DEFAULTS.msrPct)) || (loanSource === 'bank' && differs(minCash, AFFORD_DEFAULTS.minCashPct)), assume: 'cautious lending limits' },
+            ]}
+          >
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 18 }}>
+            <PercentInput id="aff-rate" label="Interest rate you expect (p.a.)" hint={loanSource === 'hdb' ? 'HDB loan: 0.1% above the CPF OA rate' : 'Your bank’s package rate'} value={rate} onChange={(e: any) => setRate(e.target.value)} />
+            <NumberInput id="aff-tenure" label="Loan tenure" suffix="years" hint="Up to 35; banks and HDB set their own caps by age" value={tenure} onChange={(e: any) => setTenure(e.target.value)} />
+              </div>
               <p style={{ margin: '0 0 14px', fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
                 The 55% TDSR limit is fixed here. These others are published rules that change, and this tool has not re-checked them against MAS and HDB. Defaults lean cautious: confirm each with your bank or HDB.
               </p>
@@ -182,8 +187,7 @@ export default function AffordPage() {
                 {(kind === 'hdb' || kind === 'ec') && <PercentInput id="aff-msr" label="MSR cap" hint="Home loan as % of gross income" value={msr} onChange={(e: any) => setMsr(e.target.value)} />}
                 {loanSource === 'bank' && <PercentInput id="aff-mincash" label="Minimum cash share" hint="Part of the price that must be cash, not CPF" value={minCash} onChange={(e: any) => setMinCash(e.target.value)} />}
               </div>
-            </ExploreSection>
-          </div>
+          </MoreDetail>
         </div>
 
         <section aria-labelledby="afford-result" style={{ ...card, marginTop: 24 }}>

@@ -21,9 +21,16 @@ export async function openDetails(page) {
   while (await closed.count()) await closed.first().click()
 }
 
+/** Opens the optional parts of a form, so every field in it can be filled or checked. */
+export async function openMore(page) {
+  await page.waitForLoadState('networkidle')
+  const closed = page.locator('[data-more][aria-expanded="false"]')
+  while (await closed.count()) await closed.first().click()
+}
+
 async function fillAll(page, inputs) {
   // Typing before the page is interactive is lost, and the button then rightly asks for it again.
-  await page.waitForLoadState('networkidle')
+  await openMore(page)
   for (const [label, value] of Object.entries(inputs)) {
     await page.getByLabel(label, { exact: true }).fill(value)
   }
@@ -135,6 +142,7 @@ export const RESULT_SCREENS = [
     route: '/ledger',
     async reach(page) {
       await page.goto('/ledger')
+      await openMore(page)
       await page.locator('#a-age').fill('40')
       await page.locator('#a-retire').fill('65')
       await page.locator('#a-life').fill('90')

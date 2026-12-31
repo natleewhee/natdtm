@@ -12,6 +12,8 @@ import { STORAGE_KEY, serializeToParams, deserializeFromParams, sanitizeState, d
 import { loadGarage, saveGarage, makeGarageEntry, addEntry, removeEntry, renameEntry, defaultEntryName } from '@/lib/drive/garage'
 import { loadMyNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { SectionDivider, MoneyInput, Segmented, PercentInput } from '@/components/shared/inputs'
+import MoreDetail from '@/components/shared/MoreDetail'
+import { hasAmount } from '@/lib/shared/moreDetail'
 import CalcButton from '@/components/shared/CalcButton'
 import { useRevealResult } from '@/components/shared/useRevealResult'
 import { CarPicker } from '@/components/drive/CarPicker'
@@ -371,7 +373,14 @@ export default function DriveReadyPage() {
                 <MoneyInput grouped id="down-input" label="Cash Downpayment" value={down} onChange={handleDown}
                   hint="More cash above the minimum means a smaller loan and less interest"/>
               </div>
-              <div style={{marginTop:18}}>
+              <MoreDetail
+                title="Other loans or a joint loan"
+                fields={[
+                  { name: 'other loan payments', changed: hasAmount(existingDebtRaw), assume: 'no other loans' },
+                  { name: 'joint loan', changed: isJointCarLoan, assume: 'the loan is only in your name' },
+                ]}
+              >
+              <div>
                 <MoneyInput grouped id="debt-input" label="Existing Monthly Debt Payments (optional)" value={existingDebt} onChange={handleExistingDebt}
                   hint="Other loans, credit cards and so on. They count against the bank's 55% TDSR limit alongside this car's instalment."/>
               </div>
@@ -418,6 +427,7 @@ export default function DriveReadyPage() {
                   </div>
                 )}
               </div>
+              </MoreDetail>
 
               <SectionDivider align="center" label="Your budget range"/>
               <AffordabilityCeilingCard salary={dSalary} down={dDown} tenure={dTenure} existingDebt={dExistingDebt} mySharePct={carSharePct}/>

@@ -121,7 +121,7 @@ export default function LandingPage() {
               {
                 step: '1',
                 title: "Tell me what you've got",
-                body: '8 short steps about you and your policies. Takes about 3 minutes.',
+                body: '5 short steps about you and your policies, plus 3 optional ones. Takes about 3 minutes.',
               },
               {
                 step: '2',

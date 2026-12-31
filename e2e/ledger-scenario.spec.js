@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openMore } from './results-screens.js'
 
 // The rebuilt /ledger scenario planner (plan U8). Build a path with two
 // moves, see a band + a verdict, reload and confirm the moves persisted,
@@ -12,6 +13,7 @@ function trackPageErrors(page) {
 }
 
 async function fillAssumptions(page) {
+  await openMore(page)
   await page.locator('#a-age').fill('40')
   await page.locator('#a-retire').fill('65')
   await page.locator('#a-life').fill('90')

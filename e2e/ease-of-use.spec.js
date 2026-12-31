@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openMore } from './results-screens.js'
 
 // Finding every calculator, the same figures on every page, and pages that
 // fit a phone and a keyboard.
@@ -60,10 +61,10 @@ test.describe('on a phone', () => {
     await page.goto('/drive/renew-or-replace')
     const clipped = await page.locator('main').evaluate((main) => [...main.querySelectorAll('div, button')].filter((e) => !e.closest('.shell-header') && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 40)))
     expect(clipped).toEqual([])
+    await openMore(page)
     await expect(page.getByText(/up to 60% of the price/)).toBeVisible()
     await page.locator('#ror-car-omv-2').fill('18000')
     await expect(page.getByText(/up to 70% of the price/)).toBeVisible()
-    await page.getByText('Add salary & downpayment').click()
     await expect(page.locator('#ror-monthly-gross-salary')).toHaveValue('9,000')
     await page.getByRole('button', { name: /Compare options/ }).click()
     await expect(page.getByText('Our assessment')).toBeInViewport()
@@ -86,7 +87,7 @@ test.describe('on a phone', () => {
   test('no field is small enough to make an iPhone zoom in', async ({ page }) => {
     for (const route of ['/start', '/tax', '/house', '/drive', '/drive/renew-or-replace', '/ledger', '/insure/check']) {
       await page.goto(route)
-      await page.waitForLoadState('networkidle')
+      await openMore(page)
       const small = await page.evaluate(() => [...document.querySelectorAll('input:not([type=range]):not([type=checkbox]):not([type=file]), select, textarea')].filter((e) => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.id || e.placeholder))
       expect(small, route).toEqual([])
     }

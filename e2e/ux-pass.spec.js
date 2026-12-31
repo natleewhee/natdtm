@@ -84,15 +84,16 @@ test('typing over a filled money field replaces it', async ({ page }) => {
 
 test('home confirms an update once, and an empty setup saves nothing', async ({ page }) => {
   await page.goto('/start')
-  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Skip' }).click()
   await page.getByRole('button', { name: 'Save and see my picture' }).click()
   await expect(page.getByText(/Nothing to save yet/)).toBeVisible()
+  await page.getByRole('checkbox', { name: /Savings, investments and spending/ }).check()
+  await page.getByRole('button', { name: 'Next' }).click()
   await page.getByLabel('Cash in the bank').fill('10000')
   await page.getByLabel('Cash in the bank').press('Enter') // Enter works like the button
   await expect(page.getByText('Saved. Here is your money on one screen.')).toBeVisible()
 
   await page.getByRole('link', { name: 'Update my numbers' }).click()
-  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('button', { name: 'Next' }).click()
   await page.getByLabel('Cash in the bank').fill('15000')
   await page.getByRole('button', { name: 'Save and see my picture' }).click()
   await expect(page.getByText('Saved. Your net worth is up S$5,000.')).toBeVisible()

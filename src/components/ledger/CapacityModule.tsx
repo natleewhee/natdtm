@@ -14,6 +14,8 @@ import { buildMonthlyFlow, quickLivingExpenses, detailedLivingExpenses, backSolv
 import { loadMyNumbers, saveFlowNumbers, saveFlowInputs, loadFlowInputs } from '@/lib/shared/profile'
 import { MoneyInput, NumberInput, PercentInput, SectionDivider, Segmented, Toggle } from '@/components/shared/inputs'
 import CapacityResults from './CapacityResults'
+import MoreDetail from '@/components/shared/MoreDetail'
+import { hasAmount, differs } from '@/lib/shared/moreDetail'
 import CalcButton from '@/components/shared/CalcButton'
 import { useRevealResult } from '@/components/shared/useRevealResult'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
@@ -469,51 +471,6 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
         </>
       )}
 
-      <SectionDivider label="Insurance" />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 20 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-            <span id="flow-insurance-freq-label" style={{ fontSize: C.sm, fontWeight: 600, color: C.primary }}>Life & CI premiums (cash)</span>
-            <Segmented labelledBy="flow-insurance-freq-label" value={insuranceFrequency} onChange={setInsuranceFrequency} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'annual', label: 'Annual' }]} />
-          </div>
-          <MoneyInput
-            id="flow-insurance" label={insuranceFrequency === 'annual' ? 'Annual amount' : 'Monthly amount'}
-            hint={insuranceFrequency === 'annual' && num(insurancePremium) > 0 ? `≈ ${SGD(num(insurancePremium) / 12)}/month` : undefined}
-            value={insurancePremium} onChange={(e: any) => setInsurancePremium(e.target.value)}
-          />
-        </div>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-            <span id="flow-ma-health-freq-label" style={{ fontSize: C.sm, fontWeight: 600, color: C.primary }}>Health insurance (from MediSave)</span>
-            <Segmented labelledBy="flow-ma-health-freq-label" value={maHealthFrequency} onChange={setMaHealthFrequency} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'annual', label: 'Annual' }]} />
-          </div>
-          <MoneyInput
-            id="flow-ma-health" label={maHealthFrequency === 'annual' ? 'Annual amount' : 'Monthly amount'}
-            hint={maHealthFrequency === 'annual' && num(maHealthPremium) > 0 ? `≈ ${SGD(num(maHealthPremium) / 12)}/month` : "An estimate. Most Integrated Shield Plan premiums are paid from MediSave, not cash"}
-            value={maHealthPremium} onChange={(e: any) => setMaHealthPremium(e.target.value)}
-          />
-        </div>
-      </div>
-      {insuranceSource === 'auto' && (
-        <p style={{ marginTop: 8, fontSize: C.xs, color: C.faint }}>Cash premium synced from InsureCheck. Edit freely.</p>
-      )}
-
-      <SectionDivider label="Investing" />
-      <div style={{ maxWidth: 260 }}>
-        <MoneyInput id="flow-invest" label="Monthly DCA / investing" value={investMonthly} onChange={(e: any) => setInvestMonthly(e.target.value)} />
-      </div>
-
-      <SectionDivider label="Income tax" />
-      {taxSource === 'auto' ? (
-        <p style={{ fontSize: C.sm, color: C.muted, lineHeight: 1.6 }}>
-          Using your exact figure from TaxWise ({SGD(num(annualTax))}/yr). <a href="/tax" style={{ color: C.accent }}>Update it there</a> if your income has changed.
-        </p>
-      ) : (
-        <p style={{ fontSize: C.sm, color: C.muted, lineHeight: 1.6 }}>
-          No TaxWise figure found. <a href="/tax" style={{ color: C.accent }}>Run TaxWise</a> for your exact tax, or this will estimate it from your salary and age with no reliefs applied.
-        </p>
-      )}
-
       <SectionDivider label="Living expenses" />
       <Segmented
         ariaLabel="Living expenses"
@@ -573,6 +530,61 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       <div style={{ maxWidth: 260 }}>
         <MoneyInput id="flow-liquid" label="Liquid cash savings" hint="Not CPF, not invested. Money you could spend today" value={liquidSavings} onChange={(e: any) => setLiquidSavings(e.target.value)} />
       </div>
+
+      <MoreDetail
+        title="Insurance, investing, tax and one-off bills"
+        fields={[
+          { name: 'insurance premiums', changed: hasAmount(insurancePremium), assume: 'no life or critical illness premiums' },
+          { name: 'health insurance', changed: differs(maHealthPremium, DEFAULT_MA_HEALTH_PREMIUM) || maHealthFrequency !== 'monthly', assume: `S$${DEFAULT_MA_HEALTH_PREMIUM} a month of health insurance from MediSave` },
+          { name: 'monthly investing', changed: hasAmount(investMonthly), assume: 'no monthly investing' },
+          { name: 'tax from TaxWise', changed: taxSource === 'auto', assume: 'tax with no reliefs' },
+          { name: 'one-off bills and bonuses', changed: lumpyItems.length > 0, assume: 'no one-off bills' },
+        ]}
+      >
+      <SectionDivider label="Insurance" />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 20 }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+            <span id="flow-insurance-freq-label" style={{ fontSize: C.sm, fontWeight: 600, color: C.primary }}>Life & CI premiums (cash)</span>
+            <Segmented labelledBy="flow-insurance-freq-label" value={insuranceFrequency} onChange={setInsuranceFrequency} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'annual', label: 'Annual' }]} />
+          </div>
+          <MoneyInput
+            id="flow-insurance" label={insuranceFrequency === 'annual' ? 'Annual amount' : 'Monthly amount'}
+            hint={insuranceFrequency === 'annual' && num(insurancePremium) > 0 ? `≈ ${SGD(num(insurancePremium) / 12)}/month` : undefined}
+            value={insurancePremium} onChange={(e: any) => setInsurancePremium(e.target.value)}
+          />
+        </div>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+            <span id="flow-ma-health-freq-label" style={{ fontSize: C.sm, fontWeight: 600, color: C.primary }}>Health insurance (from MediSave)</span>
+            <Segmented labelledBy="flow-ma-health-freq-label" value={maHealthFrequency} onChange={setMaHealthFrequency} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'annual', label: 'Annual' }]} />
+          </div>
+          <MoneyInput
+            id="flow-ma-health" label={maHealthFrequency === 'annual' ? 'Annual amount' : 'Monthly amount'}
+            hint={maHealthFrequency === 'annual' && num(maHealthPremium) > 0 ? `≈ ${SGD(num(maHealthPremium) / 12)}/month` : "An estimate. Most Integrated Shield Plan premiums are paid from MediSave, not cash"}
+            value={maHealthPremium} onChange={(e: any) => setMaHealthPremium(e.target.value)}
+          />
+        </div>
+      </div>
+      {insuranceSource === 'auto' && (
+        <p style={{ marginTop: 8, fontSize: C.xs, color: C.faint }}>Cash premium synced from InsureCheck. Edit freely.</p>
+      )}
+
+      <SectionDivider label="Investing" />
+      <div style={{ maxWidth: 260 }}>
+        <MoneyInput id="flow-invest" label="Monthly DCA / investing" value={investMonthly} onChange={(e: any) => setInvestMonthly(e.target.value)} />
+      </div>
+
+      <SectionDivider label="Income tax" />
+      {taxSource === 'auto' ? (
+        <p style={{ fontSize: C.sm, color: C.muted, lineHeight: 1.6 }}>
+          Using your exact figure from TaxWise ({SGD(num(annualTax))}/yr). <a href="/tax" style={{ color: C.accent }}>Update it there</a> if your income has changed.
+        </p>
+      ) : (
+        <p style={{ fontSize: C.sm, color: C.muted, lineHeight: 1.6 }}>
+          No TaxWise figure found. <a href="/tax" style={{ color: C.accent }}>Run TaxWise</a> for your exact tax, or this will estimate it from your salary and age with no reliefs applied.
+        </p>
+      )}
 
       <SectionDivider label="The twelve-month plan" />
       <p style={{ marginTop: -8, marginBottom: 16, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
@@ -659,6 +671,7 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
         background: 'none', border: `1.5px dashed ${C.border}`, borderRadius: C.r, padding: '9px 14px',
         fontSize: C.xs, fontWeight: 700, color: C.muted, cursor: 'pointer', fontFamily: C.fontBody,
       }}>+ Add a lumpy item</button>
+      </MoreDetail>
 
       <div style={{ marginTop: 24 }}>
         <CalcButton missing={missing} onCalc={() => { setCalculated(true); reveal() }}>Show me where it goes</CalcButton>

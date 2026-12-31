@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { openDetails } from './results-screens.js'
+import { openDetails, openMore } from './results-screens.js'
 
 // Types real numbers into HouseMuch, RetireWell and DriveReady and checks the
 // figures on screen. e2e/fixtures/expectations.json is kept engine-true by
@@ -16,6 +16,7 @@ test.beforeEach(async ({ page }) => {
 const row = (page, label) => page.getByText(label, { exact: true }).first().locator('..')
 
 async function fillAll(page, inputs) {
+  await openMore(page)
   for (const [label, value] of Object.entries(inputs)) {
     await page.getByLabel(label, { exact: true }).fill(value)
   }

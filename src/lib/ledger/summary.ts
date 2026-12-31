@@ -96,7 +96,10 @@ export function summarise(myNumbers: Record<string, any>, now: number = Date.now
   // Net worth — anything with a balance contributes.
   const worthSources = ['house', 'drive', 'retire'].filter((k) => filled[k])
   if (state.cashSavings > 0) worthSources.push('flow')
-  if (worthSources.length) {
+  // A salary alone is not a balance: net worth is unknown then, not S$0.
+  const hasBalance = [state.house?.propertyValue, state.house?.outstandingBalance, state.car?.carValue, state.car?.loanOutstanding,
+    state.cpf?.oa, state.cpf?.sa, state.cpf?.ma, state.investmentBalance, state.cashSavings].some((v) => Number(v) > 0)
+  if (worthSources.length && hasBalance) {
     const nw = calcNetWorth(state)
     const parts = [
       nw.propertyEquity ? 'property' : null,

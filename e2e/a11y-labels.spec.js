@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { openDetails } from './results-screens.js'
+import { openDetails, openMore } from './results-screens.js'
 
 // Every toggle group and form question is named for screen readers.
 
@@ -36,17 +36,15 @@ test('/house names its toggle groups', async ({ page }) => {
   await expectNamedGroups(page, { min: 2 })
 })
 
-test('/start names Residency and the home and car questions', async ({ page }) => {
+test('/start names Residency, the things to add and the kind of home', async ({ page }) => {
   await page.goto('/start')
+  await openMore(page)
   await expect(page.getByRole('group', { name: 'Residency' })).toBeVisible()
+  await expect(page.getByRole('group', { name: /Anything to add/ })).toBeVisible()
   await expectNamedGroups(page)
-  await page.getByRole('button', { name: 'Skip' }).click() // income
-  await page.getByRole('button', { name: 'Skip' }).click() // CPF
-  await page.getByRole('button', { name: 'Skip' }).click() // home
-  await expect(page.getByRole('group', { name: 'Do you own a home?' })).toBeVisible()
-  await expectNamedGroups(page)
-  await page.getByRole('button', { name: 'Skip' }).click() // car
-  await expect(page.getByRole('group', { name: 'Do you own a car?' })).toBeVisible()
+  await page.getByRole('checkbox', { name: /A home I own/ }).check()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByRole('group', { name: 'What kind of home?' })).toBeVisible()
   await expectNamedGroups(page)
 })
 
@@ -58,6 +56,7 @@ test('/tax results name the optimiser priority group', async ({ page }) => {
 
 test('/drive names the joint-loan share group', async ({ page }) => {
   await page.goto('/drive')
+  await openMore(page)
   await page.getByRole('button', { name: /This is a joint car loan/ }).click()
   await expect(page.getByRole('group', { name: 'Your share' })).toBeVisible()
   await expectNamedGroups(page)
@@ -65,6 +64,7 @@ test('/drive names the joint-loan share group', async ({ page }) => {
 
 test('/retire names the top-up frequency group', async ({ page }) => {
   await page.goto('/retire')
+  await openMore(page)
   await page.getByRole('button', { name: /topping up my Special Account/ }).click()
   await expect(page.getByRole('group', { name: 'RSTU top-up frequency' })).toBeVisible()
   await expectNamedGroups(page)
@@ -74,6 +74,7 @@ test('/ledger names its toggle groups', async ({ page }) => {
   await page.goto('/ledger')
   await expect(page.getByText('Your current position')).toBeVisible()
   await page.getByRole('button', { name: /how much you can actually invest/ }).click()
+  await openMore(page)
   await page.getByRole('button', { name: 'I have a mortgage' }).click()
   await page.getByRole('button', { name: /This is a joint loan/ }).click()
   await expectNamedGroups(page, { min: 5 })
