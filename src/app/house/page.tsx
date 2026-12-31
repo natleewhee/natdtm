@@ -15,6 +15,8 @@ import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
 import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
 import FormNote from '@/components/shared/FormNote'
+import MoreDetail from '@/components/shared/MoreDetail'
+import { hasAmount, differs } from '@/lib/shared/moreDetail'
 import CalcButton from '@/components/shared/CalcButton'
 import { useRevealResult } from '@/components/shared/useRevealResult'
 import { knownBasics } from '@/lib/shared/basics'
@@ -332,20 +334,7 @@ export default function HouseMuchPage() {
             <MoneyInput id="purchase-price" label="Purchase price" value={purchasePrice} onChange={(e: any) => setPurchasePrice(e.target.value)} />
             <DateInput id="purchase-date" label="Purchase date" value={purchaseDate} onChange={(e: any) => setPurchaseDate(e.target.value)} />
             <MoneyInput id="cpf-outlay" label={isJointLoan ? "Person A's CPF used at purchase" : 'CPF used at purchase'} hint="The full amount withdrawn at the time of purchase: down payment plus any fees paid via CPF (stamp duty, legal, valuation). CPF that pays your monthly instalments goes in its own field below" value={cpfOutlay} onChange={(e: any) => setCpfOutlay(e.target.value)} />
-            <MoneyInput
-              id="cpf-interest-known" label={isJointLoan ? "Person A's CPF accrued interest today" : 'CPF accrued interest today'} hint="Optional. Your CPF portal's Property panel shows this live, right now, regardless of when you bought. Leave blank to estimate."
-              value={cpfInterestOverride} onChange={(e: any) => setCpfInterestOverride(e.target.value)}
-            />
             <MoneyInput id="loan-taken" label="Loan taken" value={loanTaken} onChange={(e: any) => setLoanTaken(e.target.value)} />
-            <PercentInput id="mortgage-rate" label="Mortgage rate (p.a.)" value={mortgageRate} onChange={(e: any) => setMortgageRate(e.target.value)} />
-            <NumberInput id="loan-tenure" label="Loan tenure" value={loanTenure} onChange={(e: any) => setLoanTenure(e.target.value)} suffix="years" />
-            <MoneyInput id="legal-fees-purchase" label="Legal fees at purchase" value={legalFeesAtPurchase} onChange={(e: any) => setLegalFeesAtPurchase(e.target.value)} />
-            <FeeInput
-              id="agent-fees-purchase" label="Agent fees at purchase" hint="Often S$0, since buyers don't usually pay an agent in SG"
-              base={num(purchasePrice)} mode={agentFeeAtPurchaseMode} onModeChange={setAgentFeeAtPurchaseMode}
-              value={agentFeeAtPurchaseRaw} onChange={(e: any) => setAgentFeeAtPurchaseRaw(e.target.value)}
-            />
-            <MoneyInput id="sunk-cost" label="Renovation / sunk costs" hint="Optional" value={sunkCost} onChange={(e: any) => setSunkCost(e.target.value)} />
             <MoneyInput
               id="monthly-cpf-servicing" label={isJointLoan ? "Person A's instalments paid from CPF, per month" : 'Instalments paid from CPF, per month'} hint="The average since you bought. It goes back to your CPF when you sell, with interest, so it lowers the cash you get. Leave blank if you pay in cash."
               value={monthlyCpfServicing} onChange={(e: any) => setMonthlyCpfServicing(e.target.value)}
@@ -453,6 +442,33 @@ export default function HouseMuchPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <MoneyInput id="sale-price" label="Sale price" value={salePrice} onChange={(e: any) => setSalePrice(e.target.value)} />
             <DateInput id="sale-date" label="Sale date" hint="Or your expected date" value={saleDate} onChange={(e: any) => setSaleDate(e.target.value)} />
+          </div>
+
+          <MoreDetail
+            title="Loan terms, fees and renovation"
+            fields={[
+              { name: 'CPF accrued interest', changed: cpfInterestOverride !== '' },
+              { name: 'mortgage rate', changed: differs(mortgageRate, 2.6), assume: 'a 2.6% mortgage' },
+              { name: 'loan tenure', changed: differs(loanTenure, 25), assume: 'a 25-year loan' },
+              { name: 'selling agent commission', changed: agentFeeAtSaleMode !== '1pct', assume: '1% to your selling agent' },
+              { name: 'other fees', changed: hasAmount(legalFeesAtPurchase) || hasAmount(legalFeesAtSale) || agentFeesAtPurchase > 0, assume: 'no legal or buying-agent fees' },
+              { name: 'renovation', changed: hasAmount(sunkCost), assume: 'no renovation' },
+            ]}
+          >
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+            <MoneyInput
+              id="cpf-interest-known" label={isJointLoan ? "Person A's CPF accrued interest today" : 'CPF accrued interest today'} hint="Optional. Your CPF portal's Property panel shows this live, right now, regardless of when you bought. Leave blank to estimate."
+              value={cpfInterestOverride} onChange={(e: any) => setCpfInterestOverride(e.target.value)}
+            />
+            <PercentInput id="mortgage-rate" label="Mortgage rate (p.a.)" value={mortgageRate} onChange={(e: any) => setMortgageRate(e.target.value)} />
+            <NumberInput id="loan-tenure" label="Loan tenure" value={loanTenure} onChange={(e: any) => setLoanTenure(e.target.value)} suffix="years" />
+            <MoneyInput id="legal-fees-purchase" label="Legal fees at purchase" value={legalFeesAtPurchase} onChange={(e: any) => setLegalFeesAtPurchase(e.target.value)} />
+            <FeeInput
+              id="agent-fees-purchase" label="Agent fees at purchase" hint="Often S$0, since buyers don't usually pay an agent in SG"
+              base={num(purchasePrice)} mode={agentFeeAtPurchaseMode} onModeChange={setAgentFeeAtPurchaseMode}
+              value={agentFeeAtPurchaseRaw} onChange={(e: any) => setAgentFeeAtPurchaseRaw(e.target.value)}
+            />
+            <MoneyInput id="sunk-cost" label="Renovation / sunk costs" hint="Optional" value={sunkCost} onChange={(e: any) => setSunkCost(e.target.value)} />
             <FeeInput
               id="agent-commission" label="Selling agent commission" hint="Typically 1–2% of sale price"
               base={num(salePrice)} mode={agentFeeAtSaleMode} onModeChange={setAgentFeeAtSaleMode}
@@ -460,6 +476,7 @@ export default function HouseMuchPage() {
             />
             <MoneyInput id="legal-fees-sale" label="Legal fees at sale" value={legalFeesAtSale} onChange={(e: any) => setLegalFeesAtSale(e.target.value)} />
           </div>
+          </MoreDetail>
 
           <div style={{ marginTop: 24 }}>
             <CalcButton missing={missing} onCalc={handleCalc}>Calculate my true profit/loss</CalcButton>

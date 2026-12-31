@@ -20,6 +20,6 @@ test('net worth leads and at most four other filled tiles follow, in a fixed ord
 
 test('tiles without a value are left off', () => {
   const { hero, rest } = pickCardTiles(summarise({ retire: { salary: 9000, savedAt: Date.now() } }).tiles)
-  assert.ok(hero)
-  assert.ok(rest.every((t) => t.value != null))
+  assert.equal(hero, null) // a salary alone says nothing about net worth
+  assert.ok(rest.length > 0 && rest.every((t) => t.value != null))
 })

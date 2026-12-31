@@ -13,6 +13,8 @@ import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
 import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
 import FormNote from '@/components/shared/FormNote'
+import MoreDetail from '@/components/shared/MoreDetail'
+import { hasAmount } from '@/lib/shared/moreDetail'
 import CalcButton from '@/components/shared/CalcButton'
 import { useRevealResult } from '@/components/shared/useRevealResult'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
@@ -49,7 +51,6 @@ export default function TaxWisePage() {
   // one, so the server-rendered page never commits to a date.
   const [incomeYear, setIncomeYear] = useState<number | null>(null)
 
-  const [showMoreReliefs, setShowMoreReliefs] = useState(false)
   const [calculated, setCalculated] = useState(false)
   // Results come back with the page, but only a press or an edit counts as a
   // fresh check: re-saving on load would reset "Checked 3 months ago".
@@ -87,7 +88,6 @@ export default function TaxWisePage() {
       for (const [k, v] of Object.entries(shared)) setters[k]?.(v)
       // A shared year only counts if it is one of the years offered today.
       setIncomeYear(pickIncomeYear(shared.incomeYear))
-      if (['srsContribution', 'rstuSelf', 'rstuFamily', 'childCount', 'parentLivingWith', 'parentNotLivingWith', 'handicappedParentLivingWith', 'handicappedParentNotLivingWith', 'parentSharePct', 'otherReliefs'].some((k) => shared[k])) setShowMoreReliefs(true)
       setFromShare(true)
       setCalculated(true)
       setHasRestored(true)
@@ -112,7 +112,6 @@ export default function TaxWisePage() {
       setParentSharePct(saved.parentSharePct ?? '')
       setOtherReliefs(saved.otherReliefs ?? '')
       setIncomeYear(pickIncomeYear(saved.incomeYear))
-      setShowMoreReliefs(!!saved.showMoreReliefs)
       if (saved.calculated) { skipHandoff.current = true; setCalculated(true) }
       setRestoredFromSave(true)
     } else {
@@ -136,7 +135,7 @@ export default function TaxWisePage() {
     const ok = saveToolInputs('tax', {
       age, residency, monthlySalary, annualBonus, otherIncome,
       srsContribution, rstuSelf, rstuFamily, nsmanStatus,
-      childCount, parentLivingWith, parentNotLivingWith, otherReliefs, showMoreReliefs,
+      childCount, parentLivingWith, parentNotLivingWith, otherReliefs,
       handicappedParentLivingWith: handicappedLivingWith, handicappedParentNotLivingWith: handicappedNotLivingWith, parentSharePct,
       incomeYear: incomeYear == null ? '' : String(incomeYear),
       calculated,
@@ -151,7 +150,7 @@ export default function TaxWisePage() {
   }, [
     hasRestored, fromShare, age, residency, monthlySalary, annualBonus, otherIncome,
     srsContribution, rstuSelf, rstuFamily, nsmanStatus,
-    childCount, parentLivingWith, parentNotLivingWith, otherReliefs, showMoreReliefs,
+    childCount, parentLivingWith, parentNotLivingWith, otherReliefs,
     handicappedLivingWith, handicappedNotLivingWith, parentSharePct, incomeYear, calculated,
   ])
 
@@ -219,6 +218,7 @@ export default function TaxWisePage() {
   // Re-read each render so the options follow the (injectable) clock.
   const yearOptions = incomeYearOptions()
 
+  const isForeigner = residency === 'foreigner'
   const srsCap = residency === 'foreigner' ? SRS_CAP_FOREIGNER : SRS_CAP_CITIZEN_PR
 
   return (
@@ -272,7 +272,7 @@ export default function TaxWisePage() {
                 options={[{ value: 'citizen', label: 'Citizen / PR' }, { value: 'foreigner', label: 'Foreigner' }]}
               />
               <p style={{ marginTop: 8, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
-                Affects your SRS cap ({SGD(srsCap)}). Foreigners pay no CPF, so the CPF deduction and CPF top-up relief are left out. This tool assumes you&apos;re a tax resident either way.
+                Foreigners pay no CPF. This tool assumes you&apos;re a tax resident either way.
               </p>
             </div>
           </div>
@@ -281,14 +281,22 @@ export default function TaxWisePage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <MoneyInput id="tax-salary" label="Monthly salary" value={monthlySalary} onChange={(e: any) => { setMonthlySalary(e.target.value) }} />
             <MoneyInput id="tax-bonus" label="Annual bonus / AWS" hint="Optional" value={annualBonus} onChange={(e: any) => setAnnualBonus(e.target.value)} />
-            <MoneyInput id="tax-other" label="Other taxable income" hint="Rental, freelance, director's fees" value={otherIncome} onChange={(e: any) => setOtherIncome(e.target.value)} />
           </div>
 
-          <SectionDivider label="Reliefs worth optimising" />
-          <p style={{ marginTop: -8, marginBottom: 16, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
-            Your own CPF contributions and Earned Income Relief are added automatically, so there is no need to enter them. These are the ones you actively choose.
+          <p style={{ marginTop: 16, marginBottom: 0, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
+            That&apos;s enough for an answer. {isForeigner ? 'Earned Income Relief is' : 'Your own CPF contributions and Earned Income Relief are'} added for you.
           </p>
+
+          <MoreDetail
+            title="Other income, SRS and CPF top-ups"
+            fields={[
+              { name: 'other income', changed: hasAmount(otherIncome), assume: 'no other income' },
+              { name: 'SRS contributions', changed: hasAmount(srsContribution), assume: 'no SRS' },
+              ...(isForeigner ? [] : [{ name: 'CPF top-ups', changed: hasAmount(rstuSelf) || hasAmount(rstuFamily), assume: 'no CPF top-ups' }]),
+            ]}
+          >
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+            <MoneyInput id="tax-other" label="Other taxable income" hint="Rental, freelance, director's fees" value={otherIncome} onChange={(e: any) => setOtherIncome(e.target.value)} />
             <MoneyInput id="tax-srs" label="SRS contributions this year" hint={`Capped at ${SGD(srsCap)}`} value={srsContribution} onChange={(e: any) => setSrsContribution(e.target.value)} />
             {residency !== 'foreigner' && (
               <MoneyInput id="tax-rstu-self" label="CPF top-up: your own account" hint={`Capped at ${SGD(RSTU_RELIEF_CAP_SELF)}`} value={rstuSelf} onChange={(e: any) => setRstuSelf(e.target.value)} />
@@ -302,21 +310,18 @@ export default function TaxWisePage() {
               Foreigners have no CPF account, so CPF cash top-up relief doesn&apos;t apply.
             </p>
           )}
+          </MoreDetail>
 
-          <div style={{ marginTop: 16 }}>
-            <button
-              type="button" onClick={() => setShowMoreReliefs(s => !s)} aria-pressed={showMoreReliefs}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 8, padding: '9px 14px',
-                background: showMoreReliefs ? C.accentBg : C.bg, border: `1.5px solid ${showMoreReliefs ? C.accent : C.border}`,
-                borderRadius: 100, cursor: 'pointer', fontSize: C.xs, fontWeight: 700,
-                color: showMoreReliefs ? C.accent : C.muted, fontFamily: C.fontBody,
-              }}
-            >
-              {showMoreReliefs ? '− ' : '+ '} Other reliefs (NSman, children, parents)
-            </button>
-            {showMoreReliefs && (
-              <div style={{ marginTop: 14 }}>
+          <MoreDetail
+            title="Other reliefs (NSman, children, parents)"
+            fields={[
+              { name: 'NSman relief', changed: nsmanStatus !== 'none', assume: 'no NSman relief' },
+              { name: 'children', changed: hasAmount(childCount), assume: 'no children' },
+              { name: 'parent relief', changed: [parentLivingWith, parentNotLivingWith, handicappedLivingWith, handicappedNotLivingWith].some(hasAmount), assume: 'no parent relief' },
+              { name: 'other reliefs', changed: hasAmount(otherReliefs) },
+            ]}
+          >
+              <div>
                 <div style={{ marginBottom: 14 }}>
                   <label id="tax-nsman-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>NSman status</label>
                   <div role="group" aria-labelledby="tax-nsman-label" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -357,8 +362,7 @@ export default function TaxWisePage() {
                   {result?.reliefs.parentCountCapped && ` You entered more than ${PARENT_RELIEF_MAX_DEPENDANTS}, so only the ${PARENT_RELIEF_MAX_DEPENDANTS} with the largest relief are counted.`}
                 </p>
               </div>
-            )}
-          </div>
+          </MoreDetail>
 
           <div style={{ marginTop: 24 }}>
             <CalcButton missing={missing} onCalc={() => { setCalculated(true); setCalcTick(t => t + 1); reveal() }}>Work out my tax</CalcButton>

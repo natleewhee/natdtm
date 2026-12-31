@@ -17,6 +17,8 @@ import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
 import FormNote from '@/components/shared/FormNote'
 import Button from '@/components/shared/Button'
 import { knownBasics, orKnown } from '@/lib/shared/basics'
+import MoreDetail from '@/components/shared/MoreDetail'
+import { hasAmount, differs } from '@/lib/shared/moreDetail'
 import CalcButton from '@/components/shared/CalcButton'
 import { useRevealResult } from '@/components/shared/useRevealResult'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
@@ -280,27 +282,8 @@ export default function RetireWellPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <NumberInput id="current-age" label="Current age" value={currentAge} onChange={(e: any) => setCurrentAge(e.target.value)} />
             <NumberInput id="retirement-age" label="Envisioned retirement age" value={retirementAge} onChange={(e: any) => setRetirementAge(e.target.value)} />
-            <NumberInput id="life-expectancy" label="Plan until age" hint="For the depletion stress-test. Life expectancy is a median, not a ceiling, so this defaults conservatively higher" value={lifeExpectancy} onChange={(e: any) => setLifeExpectancy(e.target.value)} />
-          </div>
-
-          <div style={{ marginTop: 16 }}>
-            <span id="retire-residency-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Residency</span>
-            <Segmented
-              labelledBy="retire-residency-label" value={residency} onChange={setResidency}
-              options={[{ value: 'citizen', label: 'Citizen / PR' }, { value: 'foreigner', label: 'Foreigner' }]}
-            />
-            {isForeigner && (
-              <p style={{ marginTop: 8, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
-                CPF contributions are only made for citizens and PRs, so none are added to this projection.
-              </p>
-            )}
-          </div>
-
-          <SectionDivider label="Income & CPF" />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <MoneyInput id="salary" label="Monthly salary" value={salary} onChange={(e: any) => setSalary(e.target.value)} />
-            <PercentInput id="salary-growth" label="Annual salary growth" hint="Long-run SG wage growth is roughly 3%" value={salaryGrowthRate} onChange={(e: any) => setSalaryGrowthRate(e.target.value)} />
-            <MoneyInput id="annual-bonus" label="Annual bonus / AWS" hint="Optional, capped by the CPF annual wage ceiling" value={annualBonus} onChange={(e: any) => setAnnualBonus(e.target.value)} />
+            <MoneyInput id="desired-withdrawal" label="Desired monthly withdrawal" hint={spendFromNow !== '' && desiredMonthlyWithdrawal === spendFromNow ? 'What you spend now, excluding loans. In today\'s dollars; I\'ll add inflation' : 'In today\'s dollars. I\'ll add inflation'} value={desiredMonthlyWithdrawal} onChange={(e: any) => setDesiredMonthlyWithdrawal(e.target.value)} />
           </div>
 
           {cpfPreview && (
@@ -317,10 +300,57 @@ export default function RetireWellPage() {
             </div>
           )}
 
-          <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+          <SectionDivider label="What you have so far" />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <MoneyInput id="starting-oa" label="Current CPF Ordinary Account" value={startingOA} onChange={(e: any) => setStartingOA(e.target.value)} />
             <MoneyInput id="starting-sa" label="Current CPF Special Account" value={startingSA} onChange={(e: any) => setStartingSA(e.target.value)} />
+            <MoneyInput id="investment-start" label="Current portfolio value" hint="Money you have invested outside CPF" value={investmentStart} onChange={(e: any) => setInvestmentStart(e.target.value)} />
+            <MoneyInput id="investment-monthly" label="Monthly contribution" hint="What you invest each month" value={investmentMonthly} onChange={(e: any) => setInvestmentMonthly(e.target.value)} />
+          </div>
+          <p style={{ marginTop: 10, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
+            Leave a box blank if you have none. Blank counts as S$0. Your plan is checked against investments plus CPF Ordinary and Special Account; MediSave is left out because it&apos;s for healthcare.
+          </p>
+
+          {driveNumbers && (
+            <p style={{ marginTop: 10, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
+              From your car{driveNumbers.carLabel ? `, the ${driveNumbers.carLabel}` : ''}: you&apos;re committing {SGD(driveNumbers.monthlyInstalment)}/month to a car loan.
+              {num(investmentMonthly) > 0 && ` That's ${(driveNumbers.monthlyInstalment / (num(investmentMonthly) || 1)).toFixed(1)}× your planned monthly investment, which is worth weighing against each other.`}
+            </p>
+          )}
+
+          <MoreDetail
+            title="Fine-tune the plan"
+            fields={[
+              { name: 'foreigner status', changed: isForeigner, assume: "you're a citizen or PR" },
+              { name: 'annual bonus', changed: hasAmount(annualBonus), assume: 'no bonus' },
+              { name: 'MediSave balance', changed: hasAmount(startingMA) },
+              { name: 'OA used for a mortgage', changed: hasHousingDraw && hasAmount(housingOaMonthly), assume: 'no CPF going to a mortgage' },
+              { name: 'Special Account top-ups', changed: hasRstu && hasAmount(rstuAmount) },
+              { name: 'SRS account', changed: hasSrs && (hasAmount(srsBalance) || hasAmount(srsMonthly)) },
+              { name: 'plan-until age', changed: differs(lifeExpectancy, 95), assume: 'money that has to last to age 95' },
+              { name: 'salary growth', changed: differs(salaryGrowthRate, 3) },
+              { name: 'investment return', changed: differs(investmentReturn, 3), assume: '3% investment returns' },
+              { name: 'inflation rate', changed: differs(inflationRate, 2.5), assume: '2.5% inflation' },
+              { name: 'safe withdrawal rate', changed: differs(swr, 3) },
+            ]}
+          >
+          <SectionDivider label="Income & CPF" />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+            <PercentInput id="salary-growth" label="Annual salary growth" hint="Long-run SG wage growth is roughly 3%" value={salaryGrowthRate} onChange={(e: any) => setSalaryGrowthRate(e.target.value)} />
+            <MoneyInput id="annual-bonus" label="Annual bonus / AWS" hint="Optional, capped by the CPF annual wage ceiling" value={annualBonus} onChange={(e: any) => setAnnualBonus(e.target.value)} />
             <MoneyInput id="starting-ma" label="Current CPF MediSave Account" value={startingMA} onChange={(e: any) => setStartingMA(e.target.value)} />
+          </div>
+          <div style={{ marginTop: 16 }}>
+            <span id="retire-residency-label" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 10 }}>Residency</span>
+            <Segmented
+              labelledBy="retire-residency-label" value={residency} onChange={setResidency}
+              options={[{ value: 'citizen', label: 'Citizen / PR' }, { value: 'foreigner', label: 'Foreigner' }]}
+            />
+            {isForeigner && (
+              <p style={{ marginTop: 8, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
+                CPF contributions are only made for citizens and PRs, so none are added to this projection.
+              </p>
+            )}
           </div>
 
           <div style={{ marginTop: 16 }}>
@@ -373,20 +403,6 @@ export default function RetireWellPage() {
             )}
           </div>
 
-          <SectionDivider label="Investments (money market funds)" />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-            <MoneyInput id="investment-start" label="Current portfolio value" value={investmentStart} onChange={(e: any) => setInvestmentStart(e.target.value)} />
-            <MoneyInput id="investment-monthly" label="Monthly contribution" value={investmentMonthly} onChange={(e: any) => setInvestmentMonthly(e.target.value)} />
-            <PercentInput id="investment-return" label="Assumed annual return" hint="Money market funds typically track short-term rates" value={investmentReturn} onChange={(e: any) => setInvestmentReturn(e.target.value)} />
-          </div>
-
-          {driveNumbers && (
-            <p style={{ marginTop: 10, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
-              From your car{driveNumbers.carLabel ? `, the ${driveNumbers.carLabel}` : ''}: you&apos;re committing {SGD(driveNumbers.monthlyInstalment)}/month to a car loan.
-              {num(investmentMonthly) > 0 && ` That's ${(driveNumbers.monthlyInstalment / (num(investmentMonthly) || 1)).toFixed(1)}× your planned monthly investment, which is worth weighing against each other.`}
-            </p>
-          )}
-
           <div style={{ marginTop: 20 }}>
             <button
               type="button" onClick={() => setHasSrs(h => !h)} aria-pressed={hasSrs}
@@ -412,15 +428,14 @@ export default function RetireWellPage() {
             )}
           </div>
 
-          <SectionDivider label="Retirement target" />
-          <p style={{ marginTop: -8, marginBottom: 16, fontSize: C.xs, color: C.muted, lineHeight: 1.5 }}>
-            Checked against your combined portfolio at retirement: investments plus CPF Ordinary and Special Account (MediSave excluded, since it&apos;s earmarked for healthcare, not withdrawals).
-          </p>
+          <SectionDivider label="Assumptions" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-            <MoneyInput id="desired-withdrawal" label="Desired monthly withdrawal" hint={spendFromNow !== '' && desiredMonthlyWithdrawal === spendFromNow ? 'What you spend now, excluding loans. In today\'s dollars; I\'ll add inflation' : 'In today\'s dollars. I\'ll add inflation'} value={desiredMonthlyWithdrawal} onChange={(e: any) => setDesiredMonthlyWithdrawal(e.target.value)} />
+            <NumberInput id="life-expectancy" label="Plan until age" hint="For the depletion stress-test. Life expectancy is a median, not a ceiling, so this defaults conservatively higher" value={lifeExpectancy} onChange={(e: any) => setLifeExpectancy(e.target.value)} />
+            <PercentInput id="investment-return" label="Assumed annual return" hint="Money market funds typically track short-term rates" value={investmentReturn} onChange={(e: any) => setInvestmentReturn(e.target.value)} />
             <PercentInput id="inflation-rate" label="Inflation assumption" value={inflationRate} onChange={(e: any) => setInflationRate(e.target.value)} />
             <PercentInput id="swr" label="Safe withdrawal rate" hint="3% is a conservative default (see the math)" value={swr} onChange={(e: any) => setSwr(e.target.value)} />
           </div>
+          </MoreDetail>
 
           <div style={{ marginTop: 24 }}>
             <CalcButton missing={missing} onCalc={handleCalc}>Check my retirement readiness</CalcButton>

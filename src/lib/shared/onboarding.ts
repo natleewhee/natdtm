@@ -1,5 +1,5 @@
 // src/lib/shared/onboarding.ts
-// "Set up my numbers" (/start, super-app plan U9): turns six short
+// "Set up my numbers" (/start, super-app plan U9): turns a few short
 // answers into writes for every tool slot, so each calculator opens
 // already filled in. Pure — planOnboarding() returns the writes and
 // applyOnboarding() performs them through the profile store.

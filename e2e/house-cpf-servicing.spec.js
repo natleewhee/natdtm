@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openMore } from './results-screens.js'
 
 test('/house: instalments paid from CPF lower the cash, not the profit', async ({ page }) => {
   await page.goto('/house')
@@ -7,6 +8,7 @@ test('/house: instalments paid from CPF lower the cash, not the profit', async (
     'Purchase price': '500000', 'Purchase date': '2016-01-01', 'CPF used at purchase': '60000', 'Loan taken': '400000',
     'Mortgage rate (p.a.)': '2.6', 'Loan tenure': '25', 'Sale price': '700000', 'Sale date': '2026-01-01',
   }
+  await openMore(page)
   for (const [label, value] of Object.entries(inputs)) await page.getByLabel(label, { exact: true }).fill(value)
   await page.getByRole('button', { name: 'Calculate my true profit/loss' }).click()
   const cash = page.getByText('Cash proceeds', { exact: true }).locator('..')

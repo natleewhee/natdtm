@@ -11,6 +11,8 @@ import { MoneyInput, Slider, SelectInput } from '@/components/shared/inputs'
 import { C } from '@/lib/drive/theme'
 import { loadMyNumbers } from '@/lib/shared/profile'
 import { knownBasics } from '@/lib/shared/basics'
+import MoreDetail from '@/components/shared/MoreDetail'
+import { hasAmount } from '@/lib/shared/moreDetail'
 import { useRevealResult } from '@/components/shared/useRevealResult'
 import SaveResultImage from '@/components/shared/SaveResultImage'
 
@@ -306,7 +308,6 @@ export default function RenewOrReplacePage() {
           <div className="ror-pair">
             <Slider id="ror-car-age" label="Car age" value={carAge} onChange={setCarAge} min={1} max={15} unit=" years" hint="How old is your car now?"/>
             <Slider id="ror-months-remaining-on-coe" label="Months remaining on COE" value={monthsLeft} onChange={setMonthsLeft} min={1} max={120} unit=" months"/>
-            <BrandSelect id="ror-brand-1" value={brandKey} onChange={setBrandKey}/>
             <MoneyInput id="ror-car-omv" label="Car OMV" hint="Check via OneMotoring vehicle enquiry" value={omvRaw} onChange={digitsInto(setOmvRaw)}/>
             <div>
               <Label>COE Category</Label>
@@ -315,17 +316,6 @@ export default function RenewOrReplacePage() {
                   <button key={v} type="button" aria-pressed={coeType===v} onClick={()=>setCoeType(v)} style={{padding:'9px 12px',borderRadius:C.r,border:`1.5px solid ${coeType===v?C.accent:C.border}`,background:coeType===v?C.accentBg:C.surface,cursor:'pointer',textAlign:'left',fontFamily:C.fontBody}}>
                     <div style={{fontSize:C.sm,fontWeight:700,color:coeType===v?C.accent:C.primary}}>{l}</div>
                     <div style={{fontSize:C.xs,color:C.muted}}>{s}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <Label>Electric vehicle?</Label>
-              <Hint>Changes the PARF rebate you get back</Hint>
-              <div className="ror-options" role="group" aria-label="Is your current car electric?">
-                {[['yes','Yes, plug-in'],['no','No, petrol or hybrid']].map(([v,l]) =>(
-                  <button key={v} type="button" aria-pressed={isEVCurrent===(v==='yes')} onClick={()=>setIsEVCurrent(v==='yes')} style={{padding:'9px 12px',borderRadius:C.r,border:`1.5px solid ${isEVCurrent===(v==='yes')?C.accent:C.border}`,background:isEVCurrent===(v==='yes')?C.accentBg:C.surface,cursor:'pointer',fontFamily:C.fontBody,fontSize:C.sm,fontWeight:700,color:isEVCurrent===(v==='yes')?C.accent:C.primary}}>
-                    {l}
                   </button>
                 ))}
               </div>
@@ -365,14 +355,35 @@ export default function RenewOrReplacePage() {
                 <div style={{fontFamily:C.fontMono,fontWeight:700,color:C.primary,fontSize:C.base}}>{absSGD(activePQP)}</div>
               </div>
             </div>
-            <details style={{marginTop:10}}>
-              <summary style={{fontSize: '12px',color:C.muted,cursor:'pointer',userSelect:'none'}}>Override PQP or maintenance estimate</summary>
+          </div>
+          <MoreDetail
+            title="Brand, electric, or your own cost figures"
+            fields={[
+              { name: 'brand', changed: brandKey !== 'toyota', assume: 'Toyota maintenance costs' },
+              { name: 'electric car', changed: isEVCurrent, assume: 'petrol or hybrid' },
+              { name: 'renewal price', changed: hasAmount(pqpOverride) },
+              { name: 'maintenance figure', changed: hasAmount(maintOverride) },
+            ]}
+          >
+          <div className="ror-pair">
+            <BrandSelect id="ror-brand-1" value={brandKey} onChange={setBrandKey}/>
+            <div>
+              <Label>Electric vehicle?</Label>
+              <Hint>Changes the PARF rebate you get back</Hint>
+              <div className="ror-options" role="group" aria-label="Is your current car electric?">
+                {[['yes','Yes, plug-in'],['no','No, petrol or hybrid']].map(([v,l]) =>(
+                  <button key={v} type="button" aria-pressed={isEVCurrent===(v==='yes')} onClick={()=>setIsEVCurrent(v==='yes')} style={{padding:'9px 12px',borderRadius:C.r,border:`1.5px solid ${isEVCurrent===(v==='yes')?C.accent:C.border}`,background:isEVCurrent===(v==='yes')?C.accentBg:C.surface,cursor:'pointer',fontFamily:C.fontBody,fontSize:C.sm,fontWeight:700,color:isEVCurrent===(v==='yes')?C.accent:C.primary}}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
               <div className="ror-pair" style={{marginTop:10}}>
                 <MoneyInput id="ror-override-pqp" label="Override PQP" hint="Leave blank to use live LTA value" value={pqpOverride} onChange={digitsInto(setPqpOverride)}/>
                 <MoneyInput id="ror-annual-maintenance-override" label="Annual maintenance override" hint={`Our estimate: ${absSGD(getAnnualMaintenance(brandKey,carAge))}/yr`} value={maintOverride} onChange={digitsInto(setMaintOverride)}/>
               </div>
-            </details>
-          </div>
+          </MoreDetail>
         </Card>
 
         {/* New car section */}
@@ -384,6 +395,18 @@ export default function RenewOrReplacePage() {
               <div className="ror-pair">
                 <MoneyInput id="ror-car-price-incl-coe" label="Car price (incl. COE)" hint="Enter the price the dealer quoted you" value={newPrice} onChange={digitsInto(setNewPrice)}/>
                 <MoneyInput id="ror-car-omv-2" label="Car OMV" hint="From the dealer's price breakdown" value={newOmvRaw} onChange={digitsInto(setNewOmvRaw)}/>
+              </div>
+              <MoreDetail
+                title="Loan, brand and affordability"
+                fields={[
+                  { name: 'brand', changed: newBrand !== 'toyota', assume: 'Toyota maintenance costs' },
+                  { name: 'electric car', changed: newIsEV, assume: 'petrol or hybrid' },
+                  { name: 'loan tenure', changed: tenure !== 7, assume: 'a 7-year loan' },
+                  { name: 'salary', changed: hasAmount(salary) },
+                  { name: 'downpayment', changed: hasAmount(downpayment), assume: 'the smallest downpayment allowed' },
+                ]}
+              >
+                <div className="ror-pair">
                 <BrandSelect id="ror-brand-2" value={newBrand} onChange={setNewBrand}/>
                 <div>
                   <Label>Electric vehicle?</Label>
@@ -399,14 +422,10 @@ export default function RenewOrReplacePage() {
                   <Hint>{loanCap===70?'The OMV is S$20,000 or less, so':'The OMV is above S$20,000, so'} a loan can cover up to {loanCap}% of the price.</Hint>
                 </div>
                 <Slider id="ror-loan-tenure" label="Loan tenure" value={tenure} onChange={setTenure} min={1} max={7} unit=" years"/>
-              </div>
-              <details style={{marginTop:14}}>
-                <summary style={{fontSize:C.xs,color:C.muted,cursor:'pointer',userSelect:'none'}}>Add salary & downpayment (for affordability check)</summary>
-                <div className="ror-pair" style={{marginTop:12}}>
                   <MoneyInput id="ror-monthly-gross-salary" label="Monthly gross salary" value={salary} onChange={digitsInto(setSalary)}/>
                   <MoneyInput id="ror-downpayment-available" label="Downpayment available" value={downpayment} onChange={digitsInto(setDownpayment)}/>
                 </div>
-              </details>
+              </MoreDetail>
             </Card>
           </>
         )}
@@ -421,8 +440,6 @@ export default function RenewOrReplacePage() {
                 <MoneyInput id="ror-asking-price" label="Asking price" hint="What the seller is asking" value={usedPrice} onChange={digitsInto(setUsedPrice)}/>
                 <Slider id="ror-age-of-used-car" label="Age of used car" value={usedAge} onChange={setUsedAge} min={1} max={9} unit=" years" hint="How old is the used car?"/>
                 <Slider id="ror-remaining-coe-months" label="Remaining COE months" value={usedMonths} onChange={setUsedMonths} min={1} max={119} unit=" months" hint="Check the car's log card or OneMotoring"/>
-                <Slider id="ror-mileage" label="Mileage" value={usedMileage} onChange={setUsedMileage} min={10000} max={200000} step={5000} unit=" km" hint="Higher mileage = higher maintenance estimate"/>
-                <BrandSelect id="ror-brand-3" value={usedBrand} onChange={setUsedBrand}/>
                 <MoneyInput id="ror-car-omv-3" label="Car OMV" hint="For PARF recovery calculation" value={usedOmvRaw} onChange={digitsInto(setUsedOmvRaw)}/>
               </div>
               <div style={{marginTop:14,padding:'10px 14px',background:C.bg,borderRadius:C.r,border:`1px solid ${C.border}`,fontSize:C.xs,color:C.muted,lineHeight:1.6}}>
@@ -430,6 +447,18 @@ export default function RenewOrReplacePage() {
                 Car will be <strong style={{color:C.primary}}>{(usedAge + usedMonths/12).toFixed(1)} years old</strong> at expiry ·
                 {(usedAge + usedMonths/12) <= 10 ? ' PARF rebate available at expiry' : ' No PARF, car will be over 10 years old at expiry'}
               </div>
+              <MoreDetail
+                title="Mileage and brand"
+                fields={[
+                  { name: 'mileage', changed: usedMileage !== 60000, assume: '60,000 km on the clock' },
+                  { name: 'brand', changed: usedBrand !== 'toyota', assume: 'Toyota maintenance costs' },
+                ]}
+              >
+                <div className="ror-pair">
+                <Slider id="ror-mileage" label="Mileage" value={usedMileage} onChange={setUsedMileage} min={10000} max={200000} step={5000} unit=" km" hint="Higher mileage = higher maintenance estimate"/>
+                <BrandSelect id="ror-brand-3" value={usedBrand} onChange={setUsedBrand}/>
+                </div>
+              </MoreDetail>
             </Card>
           </>
         )}

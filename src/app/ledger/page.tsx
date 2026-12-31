@@ -27,6 +27,8 @@ import RatesChecked from '@/components/shared/RatesChecked'
 import ToolHero from '@/components/shared/ToolHero'
 import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
 import { knownBasics, orKnown } from '@/lib/shared/basics'
+import MoreDetail from '@/components/shared/MoreDetail'
+import { hasAmount, differs } from '@/lib/shared/moreDetail'
 import ExploreSection from '@/components/shared/ExploreSection'
 import Button from '@/components/shared/Button'
 import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
@@ -350,8 +352,11 @@ export default function MyLedgerPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }}>
             <NumberInput id="a-age" label="Current age" value={assumptions.currentAge} onChange={setField('currentAge')} />
             <NumberInput id="a-retire" label="Retirement age" value={assumptions.retirementAge} onChange={setField('retirementAge')} />
-            <NumberInput id="a-life" label="Plan until age" value={assumptions.lifeExpectancy} onChange={setField('lifeExpectancy')} />
             <MoneyInput id="a-salary" label="Monthly salary" value={assumptions.salary} onChange={setField('salary')} hint={myNumbers?.retire?.salary ? `RetireWell has S$${Math.round(myNumbers.retire.salary).toLocaleString('en-SG')}` : undefined} />
+            <MoneyInput
+              id="a-ref" label="Monthly spend in retirement" value={assumptions.reference} onChange={setField('reference')}
+              hint={referenceInfo.source === 'flow' ? `You spend S$${Math.round(referenceInfo.reference).toLocaleString('en-SG')} a month now` : referenceInfo.source === 'none' ? 'Needed for the enough / tight / short verdict' : undefined}
+            />
             <div>
               <label htmlFor="a-contrib" style={{ display: 'block', fontSize: C.sm, fontWeight: 600, color: C.primary, marginBottom: 7 }}>Monthly invested (computed)</label>
               <div id="a-contrib" style={{
@@ -375,13 +380,21 @@ export default function MyLedgerPage() {
                 <p style={{ marginTop: 5, fontSize: C.xs, color: C.faint, lineHeight: 1.5 }}>Computed from take-home minus obligations minus living expenses.</p>
               )}
             </div>
+          </div>
+          <MoreDetail
+            title="Fine-tune the assumptions"
+            fields={[
+              { name: 'plan-until age', changed: differs(assumptions.lifeExpectancy, 90), assume: 'money that has to last to age 90' },
+              { name: 'salary growth', changed: differs(assumptions.salaryGrowthRate, 2), assume: '2% salary growth' },
+              { name: 'safe withdrawal rate', changed: differs(assumptions.swr, 3), assume: 'a 3% withdrawal rate' },
+            ]}
+          >
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }}>
+            <NumberInput id="a-life" label="Plan until age" value={assumptions.lifeExpectancy} onChange={setField('lifeExpectancy')} />
             <PercentInput id="a-growth" label="Salary growth" value={assumptions.salaryGrowthRate} onChange={setField('salaryGrowthRate')} />
             <PercentInput id="a-swr" label="Safe withdrawal rate" value={assumptions.swr} onChange={setField('swr')} />
-            <MoneyInput
-              id="a-ref" label="Monthly spend in retirement" value={assumptions.reference} onChange={setField('reference')}
-              hint={referenceInfo.source === 'flow' ? `You spend S$${Math.round(referenceInfo.reference).toLocaleString('en-SG')} a month now` : referenceInfo.source === 'none' ? 'Needed for the enough / tight / short verdict' : undefined}
-            />
-          </div>
+            </div>
+          </MoreDetail>
         </div>
 
         <div style={{ marginTop: 16 }}>

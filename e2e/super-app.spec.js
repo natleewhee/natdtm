@@ -28,16 +28,15 @@ test('onboarding fills the dashboard and pre-fills the tools', async ({ page }) 
   // (covered in year-end-reliefs.spec.js).
   await page.clock.setFixedTime('2026-06-15T10:00:00+08:00')
   await page.goto('/start')
-  await expect(page.getByText('Step 1 of 6')).toBeVisible()
-  await fillStep(page, { Age: '34' })
+  await expect(page.getByText('Just this page')).toBeVisible()
+  await fillStep(page, { Age: '34', 'Monthly gross salary': '8000' })
+  await page.getByRole('checkbox', { name: /A home I own/ }).check()
+  await page.getByRole('checkbox', { name: /Savings, investments and spending/ }).check()
+  await expect(page.getByText('Step 1 of 3')).toBeVisible()
   await page.getByRole('button', { name: 'Next' }).click()
-  await fillStep(page, { 'Monthly gross salary': '8000' })
-  await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('button', { name: 'Skip' }).click() // CPF
   await page.getByRole('button', { name: 'HDB' }).click()
   await fillStep(page, { 'What it would sell for today': '650000', 'Loan still outstanding': '300000', 'Monthly instalment (optional)': '1400' })
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('button', { name: 'Skip' }).click() // car
   await fillStep(page, { 'Invested today (stocks, ETFs, funds)': '40000' })
   await page.getByRole('button', { name: 'Save and see my picture' }).click()
 
@@ -82,10 +81,7 @@ test('a TaxWise share link opens view-only and does not touch the visitor\'s pro
 
 test('Send to my phone: the link restores the numbers on another device, and the payload never reaches the server', async ({ page, browser }) => {
   await page.goto('/start')
-  await page.getByRole('button', { name: 'Next' }).click()
   await fillStep(page, { 'Monthly gross salary': '9100' })
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Skip' }).click()
-  await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Save and see my picture' }).click()
   await expect(page).toHaveURL(/\/$/)
 
@@ -164,10 +160,10 @@ test('privacy mode masks every figure on the dashboard and is remembered', async
 
 test('the one-page summary lists the key figures; the retirement notice shows once', async ({ page }) => {
   await page.goto('/start')
-  await page.getByRole('button', { name: 'Next' }).click()
   await fillStep(page, { 'Monthly gross salary': '9100' })
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Skip' }).click()
+  await page.getByRole('checkbox', { name: /CPF balances/ }).check()
   await page.getByRole('button', { name: 'Next' }).click()
+  await fillStep(page, { 'Ordinary Account (OA)': '50000' })
   await page.getByRole('button', { name: 'Save and see my picture' }).click()
   await expect(page).toHaveURL(/\/$/)
 

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { openMore } from './results-screens.js'
 
 // The flows behind "your money" staying true: pricing a car, re-running
 // setup, cash and CPF-paid mortgages, and retiring before CPF unlocks.
@@ -64,18 +65,17 @@ test('Update my numbers: a raise reaches TaxWise, a sold car goes, cash counts',
   await page.goto('/start')
   const next = () => page.getByRole('button', { name: 'Next' }).click()
   const fill = (label, v) => page.getByLabel(label, { exact: true }).fill(v)
-  await fill('Age', '34'); await next()
-  await fill('Monthly gross salary', '7000'); await next(); await next(); await next()
-  await page.getByRole('button', { name: 'Yes' }).click()
+  const tick = (name) => page.getByRole('checkbox', { name })
+  await fill('Age', '34'); await fill('Monthly gross salary', '7000')
+  await tick(/A car I own/).check(); await tick(/Savings, investments/).check(); await next()
   await fill('What it is worth today', '80000'); await fill('Car loan outstanding', '30000'); await fill('Monthly car instalment', '900'); await next()
   await fill('Invested today (stocks, ETFs, funds)', '40000')
   await page.getByRole('button', { name: 'Save and see my picture' }).click()
   await expect(heroWorth(page)).toContainText('S$90,000')
 
   await page.getByRole('link', { name: 'Update my numbers' }).click()
-  await next()
-  await fill('Monthly gross salary', '9000'); await next(); await next(); await next()
-  await page.getByRole('button', { name: 'No', exact: true }).click()
+  await fill('Monthly gross salary', '9000')
+  await tick(/A car I own/).uncheck()
   await expect(page.getByText('Saving will remove the car and car loan from your numbers.')).toBeVisible()
   await next()
   await fill('Cash in the bank', '25k')
@@ -106,6 +106,7 @@ test('retiring at 45 on mostly CPF is not "On track", and says when spendable mo
     'Current CPF Ordinary Account': '200000', 'Current CPF Special Account': '150000', 'Current CPF MediSave Account': '50000',
     'Current portfolio value': '20000', 'Monthly contribution': '600', 'Assumed annual return': '4', 'Desired monthly withdrawal': '1500',
   }
+  await openMore(page)
   for (const [label, value] of Object.entries(inputs)) await page.getByLabel(label, { exact: true }).fill(value)
   await page.getByRole('button', { name: 'Check my retirement readiness' }).click()
   await expect(page.getByText('CPF locked', { exact: true })).toBeVisible()

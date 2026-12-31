@@ -99,3 +99,11 @@ test('the tax tile names the Year of Assessment when TaxWise saved one, else kee
   const empty = byId(summarise({ version: 7 }, NOW))
   assert.equal(empty.tax.label, 'Income tax this year')
 })
+
+test('a salary with no balances leaves net worth unknown, not S$0', () => {
+  const s = summarise({ retire: { salary: 5000, savedAt: 1 } }, 2)
+  assert.equal(s.hasData, true)
+  assert.equal(s.tiles.find((t) => t.id === 'netWorth')!.value, null)
+  const owing = summarise({ house: { propertyValue: 500000, outstandingBalance: 500000, savedAt: 1 } }, 2)
+  assert.equal(owing.tiles.find((t) => t.id === 'netWorth')!.value, 0)
+})

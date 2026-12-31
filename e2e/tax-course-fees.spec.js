@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { openDetails } from './results-screens.js'
+import { openDetails, openMore } from './results-screens.js'
 
 test('TaxWise no longer offers Course Fees Relief and names its toggle groups', async ({ page }) => {
   await page.goto('/tax?shared=1&a=34&s=10000&cf=5000')
@@ -28,6 +28,7 @@ test('Residency is exactly one named group containing the Foreigner button', asy
 
 test('Foreigner hides the CPF top-up fields and Citizen / PR restores their values', async ({ page }) => {
   await page.goto('/tax?shared=1&a=35&s=10000&rs=4000&rf=2000')
+  await openMore(page)
   const self = page.locator('#tax-rstu-self')
   const family = page.locator('#tax-rstu-family')
   await expect(self).toBeVisible()

@@ -124,12 +124,13 @@ function NewVisitorHero() {
         <p className="dash-pitch-tag">Free · no account · stays in your browser</p>
         <h1 id="dash-start-title" className="dash-pitch-title">Your whole Singapore money picture, on one screen.</h1>
         <p className="dash-pitch-copy">
-          Answer six quick questions once. See your net worth, how much a bank will still lend you,
-          your insurance gaps and your tax bill, and what changes when you buy a car or a home.
+          Start with your age and salary to see your take-home pay and tax. Add your home, CPF
+          or savings when you want your net worth and debt limit too. Only have one question?
+          Go straight to a calculator.
         </p>
         <div className="dash-pitch-actions">
-          <Link href="/start" className="dash-start-btn">Set up my numbers · 2 min</Link>
-          <a href="#tools" className="dash-pitch-skip">Or jump to a calculator ↓</a>
+          <Link href="/start" className="dash-start-btn">Set up my numbers</Link>
+          <a href="#tools" className="dash-pitch-skip">Just answer one question ↓</a>
         </div>
       </div>
       <div className="dash-sample" role="group" aria-labelledby="dash-sample-title">
@@ -211,7 +212,7 @@ export default function HomeDashboard() {
       {carToCheck && <CarCheck label={carToCheck.label} />}
       <div className="dash-hero">
         {netWorth && (
-          <Link href={history.length >= 2 ? '/me/history' : getTool(netWorth.toolId)!.route} className="dash-hero-worth">
+          <Link href={netValue == null ? '/start' : history.length >= 2 ? '/me/history' : getTool(netWorth.toolId)!.route} className="dash-hero-worth">
             <span className="dash-hero-label">{netWorth.label}</span>
             {netValue != null
               ? <span className="dash-hero-value">{mask(netValue)}</span>
