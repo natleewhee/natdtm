@@ -77,7 +77,7 @@ export default function SaleResults({
         }
         sentence={`${cashProceeds >= 0 && totalCPFRefund > 0 ? `Another ${SGD(totalCPFRefund)} goes back into CPF. It's still yours, just not to spend today. ` : ''}Counting every cost and the interest you paid, this home ${isProfit ? 'made' : 'lost'} you the amount below.`}
         valueLabel={isProfit ? 'Overall profit' : 'Overall loss'}
-        value={`${isProfit ? '+' : '−'}${SGD(Math.abs(trueProfitLoss))}`}
+        value={`${isProfit ? '+' : '−'}${SGD(Math.abs(trueProfitLoss))}`} amount={trueProfitLoss}
       />
 
       {askServicing && (

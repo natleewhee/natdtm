@@ -12,6 +12,7 @@ import { suggestAdjustments } from '@/lib/drive/solve'
 import VerdictBadge from '@/components/shared/VerdictBadge'
 import ExploreSection from '@/components/shared/ExploreSection'
 import SaveResultImage from '@/components/shared/SaveResultImage'
+import KopiConverter from '@/components/shared/KopiConverter'
 import { calc } from '@/lib/drive/calc'
 import { calcUsed } from '@/lib/drive/used-car'
 
@@ -106,6 +107,7 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
         </p>
       </div>
       <div style={{padding:slim?'14px 18px 22px':'18px 24px 26px'}}>
+        <div className="drive-kopi"><KopiConverter amount={car.price} what="The price of this car" /></div>
         {tdsrExceeded && (
           <div style={{background:C.redBg,border:`1px solid ${C.red}44`,borderRadius:C.r,padding:'14px 16px',marginBottom:16,opacity:metricsIn?1:0,transition:'opacity 0.5s'}}>
             <div style={{fontSize:C.xs,fontWeight:700,color:C.redText,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:5}}>⚠ Exceeds MAS TDSR limit</div>

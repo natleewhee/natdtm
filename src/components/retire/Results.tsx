@@ -79,6 +79,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
           </>
         }
         valueLabel={onTrack ? 'To spare at retirement' : locked ? 'More investments needed' : 'Short at retirement'} value={headline}
+        amount={locked ? extraAtRetirement : gap}
       />
 
       {shortfallAge != null && (

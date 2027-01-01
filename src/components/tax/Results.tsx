@@ -52,7 +52,7 @@ export default function TaxResults({ result, children }: { result?: any; childre
             ? `That's ${(effectiveRate * 100).toFixed(1)}% of what you earn. After ${isForeigner ? 'tax' : 'CPF and tax'}, about ${SGD(monthlyTakeHome)} a month is yours to use.`
             : `Your reliefs bring your taxable income below S$20,000, where tax starts. ${isForeigner ? 'All of it' : `After CPF, about ${SGD(monthlyTakeHome)} a month`} is yours to use.`
         }
-        valueLabel="Tax for the year" value={SGD(tax)}
+        valueLabel="Tax for the year" value={SGD(tax)} amount={tax}
       />
 
       {reliefs.cappedOut && (

@@ -21,6 +21,13 @@ at the bottom.
 
 ---
 
+## Everyday prices — `src/lib/shared/kopi.ts` (not statutory; for the Kopi converter only)
+
+| Item | Value | Source | Checked |
+|---|---|---|---|
+| Kopi with condensed milk, chicken rice | S$1.45, S$4.25 (average retail prices, October 2026) | SingStat table [M213761](https://tablebuilder.singstat.gov.sg/table/TS/M213761), read through a [third-party copy](https://tripcabinet.com/blog/singapore-food-prices-in-rupees) because the table needs a browser; a [second copy](https://themoneybees.co/calculators/eating-out-vs-cooking) of the August 2026 figures gives S$1.44 and S$4.23 | 2027-01-02 |
+| Short MRT ride | S$1.40 (adult card fare, up to 3.2 km, from 26 December 2026) | [Public Transport Council](https://www.ptc.gov.sg/fares/public-transport-fares-and-passes/) | 2027-01-02 |
+
 ## Income tax — `src/lib/tax/calc.ts` (`TAX_RATES_AS_OF = '2026-01-01'`)
 
 | Constant | Value | Source | Verified |
