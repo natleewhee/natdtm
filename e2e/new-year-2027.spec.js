@@ -38,9 +38,12 @@ test('car catalogue: prices quoted for an earlier year carry today\'s VES and EE
   const { cars } = await res.json()
   expect(cars.length).toBeGreaterThan(0)
   for (const c of cars) expect(c.price).toBe(c.listPrice + c.priceAdjust)
-  // A 2026-priced EV in the top rebate band is dearer from 2027: no EEAI, a smaller rebate.
+  // A 2026-priced EV in the top rebate band is never cheaper from 2027 (no EEAI, a smaller
+  // rebate). One with a small OMV stays level: its ARF was already rebated to zero both years.
   if (new Date() >= new Date('2027-01-01')) {
-    const evs2026 = cars.filter((c) => !c.pricedFor && c.vesBand === 'A' && (c.rateTier === 'tesla' || /Electric/.test(c.type) && !/Hybrid|PHEV|e-Power/i.test(c.type)))
-    for (const c of evs2026) expect(c.priceAdjust).toBeGreaterThan(0)
+    const evs2026 = cars.filter((c) => !c.pricedFor && c.vesBand === 'A' && (c.rateTier === 'tesla' || (/Electric/.test(c.type) && !/Hybrid|PHEV|e-Power/i.test(c.type))))
+    for (const c of evs2026) expect(c.priceAdjust).toBeGreaterThanOrEqual(0)
+    const bigEvs = evs2026.filter((c) => c.omv > 25_000)
+    for (const c of bigEvs) expect(c.priceAdjust).toBeGreaterThan(0)
   }
 })
