@@ -222,3 +222,27 @@ Still open:
   cap does follow OMV, but LTA sets the category by engine size and power
   (Cat A: up to 1,600cc and 97kW, or up to 110kW for a fully electric car), so
   some cars may be priced with the wrong COE.
+
+## New-year pass (2027-01-01)
+
+Shipped (#80 to #88 and this PR): MAS and HDB lending limits, HDB grants
+(families and singles) and HDB's loan income ceiling on `/house/afford`;
+CPF LIFE estimated, counted in RetireWell's verdict and MyLedger's planner,
+with a start age from 65 to 70; the Retirement Account formed at 55;
+retirement age, plan-until age and spending shared between RetireWell and
+MyLedger; upfront car taxes registered and the COE explainer fed from the
+catalogue; 2026 list prices moved to 2027's VES and EEAI; the visual check
+repaired and its baselines regenerated.
+
+Still open:
+
+- **Half grants for a first-timer and second-timer couple** are not
+  modelled. CPF Board says only that the Enhanced grant's income ceiling is
+  halved (S$4,500); HDB's own grant pages render in the browser only, so
+  the amounts weren't confirmed from a primary source.
+- **Catalogue prices carry the COE of the month they were quoted.** The
+  VES and EEAI part is now moved to today; the COE part is not, because
+  the catalogue doesn't record which bidding each price used. A dealer
+  quote typed in the car picker replaces both.
+- **CPF LIFE's Basic and Escalating plans** aren't modelled; RetireWell
+  uses the Standard Plan only.

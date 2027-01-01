@@ -49,3 +49,28 @@ test('depreciation and government costs agree on every new car\'s net ARF, befor
     t.mock.timers.reset()
   }
 })
+
+test('incentiveRepricing: a 2026 catalogue price moves to 2027 VES and EEAI', async () => {
+  const { incentiveRepricing, repriceForToday, calcARF } = await import('./calc.ts')
+  const model3 = { id: 'model3', type: 'Electric Sedan', rateTier: 'tesla', price: 187_999, omv: 32_000, vesBand: 'A', ves: 22_500 }
+  // Gross ARF S$36,800. 2026: minus S$22,500 VES, minus EEAI 45% of S$14,300 (S$6,435) = S$7,865.
+  // 2027: minus S$20,000 VES, no EEAI = S$16,800. The price rises by the difference.
+  assert.equal(calcARF(32_000), 36_800)
+  assert.equal(incentiveRepricing(model3, '2027-01-15'), 16_800 - 7_865)
+  // Same year as the quote: no change.
+  assert.equal(incentiveRepricing(model3, '2026-12-20'), 0)
+  // A car quoted for 2027 registrations stays as quoted in 2027.
+  assert.equal(incentiveRepricing({ ...model3, pricedFor: '2027-01' }, '2027-03-01'), 0)
+  // A C1 petrol car pays the larger 2027 surcharge (S$7,500 → S$15,000); band B is unchanged.
+  const petrol = { id: 'x', type: 'Sedan', rateTier: 'ice', price: 150_000, omv: 25_000, vesBand: 'C1', ves: -7_500 }
+  assert.equal(incentiveRepricing(petrol, '2027-02-01'), 7_500)
+  assert.equal(incentiveRepricing({ ...petrol, vesBand: 'B', ves: 0 }, '2027-02-01'), 0)
+  // repriceForToday keeps the quoted figure beside the moved one.
+  const r = repriceForToday(model3, '2027-01-15')
+  assert.equal(r.listPrice, 187_999)
+  assert.equal(r.priceAdjust, 8_935)
+  assert.equal(r.price, 187_999 + 8_935)
+  // No price or OMV: left alone.
+  assert.equal(repriceForToday({ ...model3, price: 0 }, '2027-01-15').priceAdjust, 0)
+  assert.equal(incentiveRepricing({ ...model3, omv: 0 }, '2027-01-15'), 0)
+})

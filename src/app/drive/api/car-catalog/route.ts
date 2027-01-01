@@ -18,6 +18,7 @@
 
 import { getSupabaseReadClient } from '@/lib/shared/supabase'
 import { dbRowToCar } from '@/lib/drive/carCatalog'
+import { repriceForToday } from '@/lib/drive/calc'
 import bundledCars from '../../../../../public/data/cars.json'
 
 export const runtime = 'edge'
@@ -30,6 +31,8 @@ function latestOf(dates: any[]) {
   return new Date(Math.max(...valid.map((d) => d.getTime()))).toISOString()
 }
 
+const pricedForById = new Map<string, string | undefined>(bundledCars.cars.map((c: Record<string, any>) => [c.id, c.pricedFor]))
+
 export async function GET() {
   const supabase = getSupabaseReadClient()
 
@@ -37,7 +40,7 @@ export async function GET() {
     return Response.json({
       source: 'bundled-json',
       detail: 'Supabase is not configured (SUPABASE_URL/SUPABASE_ANON_KEY missing). Serving the bundled snapshot.',
-      cars: bundledCars.cars,
+      cars: bundledCars.cars.map((c) => repriceForToday(c)),
       updatedAt: bundledCars._meta?.updated ?? null,
       checkedAt: new Date().toISOString(),
     })
@@ -50,7 +53,7 @@ export async function GET() {
     return Response.json({
       source: 'bundled-json',
       detail: `Supabase query failed (${error.message}). Serving the bundled snapshot.`,
-      cars: bundledCars.cars,
+      cars: bundledCars.cars.map((c) => repriceForToday(c)),
       updatedAt: bundledCars._meta?.updated ?? null,
       checkedAt: new Date().toISOString(),
     })
@@ -60,7 +63,7 @@ export async function GET() {
     return Response.json({
       source: 'bundled-json',
       detail: 'Supabase returned zero cars. Table likely not seeded yet. Serving the bundled snapshot.',
-      cars: bundledCars.cars,
+      cars: bundledCars.cars.map((c) => repriceForToday(c)),
       updatedAt: bundledCars._meta?.updated ?? null,
       checkedAt: new Date().toISOString(),
     })
@@ -68,7 +71,9 @@ export async function GET() {
 
   return Response.json({
     source: 'supabase',
-    cars: data.map(dbRowToCar),
+    // The table has no column for the month a price was quoted for, so it
+    // comes from the bundled snapshot, which the same refresh job writes.
+    cars: data.map((row) => repriceForToday({ ...dbRowToCar(row), pricedFor: pricedForById.get(row.id) })),
     updatedAt: latestOf(data.map(row => row.updated_at)),
     checkedAt: new Date().toISOString(),
   })
