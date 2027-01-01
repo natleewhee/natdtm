@@ -8,7 +8,7 @@ import { monthlyCpfContribution, CPF_OW_CEILING } from '@/lib/retire/cpf'
 import { projectSrsBalance, compareSrsWithdrawalPlans, SRS_RETIREMENT_AGE } from '@/lib/retire/srs'
 import { needsOwnerCheck } from '@/lib/drive/owned'
 import { loadMyNumbers, saveRetireNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
-import { MoneyInput, PercentInput, NumberInput, SectionDivider, Segmented } from '@/components/shared/inputs'
+import { MoneyInput, PercentInput, NumberInput, SelectInput, SectionDivider, Segmented } from '@/components/shared/inputs'
 import RetireResults from '@/components/retire/Results'
 import ShellHeader from '@/components/shared/ShellHeader'
 import RatesChecked from '@/components/shared/RatesChecked'
@@ -29,6 +29,7 @@ export default function RetireWellPage() {
   const [currentAge, setCurrentAge] = useState('')
   const [retirementAge, setRetirementAge] = useState('65')
   const [lifeExpectancy, setLifeExpectancy] = useState('95')
+  const [cpfLifeStartAge, setCpfLifeStartAge] = useState('65')
 
   const [residency, setResidency] = useState('citizen')
   const [salary, setSalary] = useState('')
@@ -106,6 +107,7 @@ export default function RetireWellPage() {
       setCurrentAge(saved.currentAge ?? '')
       setRetirementAge(saved.retirementAge ?? '65')
       setLifeExpectancy(saved.lifeExpectancy ?? '95')
+      setCpfLifeStartAge(saved.cpfLifeStartAge ?? '65')
       setSalary(saved.salary ?? '')
       setSalaryGrowthRate(saved.salaryGrowthRate ?? '3.0')
       setAnnualBonus(saved.annualBonus ?? '')
@@ -145,7 +147,7 @@ export default function RetireWellPage() {
   useEffect(() => {
     if (!hasRestored) return
     const ok = saveToolInputs('retire', {
-      currentAge, retirementAge, lifeExpectancy, residency,
+      currentAge, retirementAge, lifeExpectancy, cpfLifeStartAge, residency,
       salary, salaryGrowthRate, annualBonus, startingOA, startingSA, startingMA,
       hasHousingDraw, housingOaMonthly, housingOaUntilAge,
       hasRstu, rstuAmount, rstuFrequency,
@@ -158,7 +160,7 @@ export default function RetireWellPage() {
       setSavedTick(t => t + 1)
     }
   }, [
-    hasRestored, currentAge, retirementAge, lifeExpectancy, residency,
+    hasRestored, currentAge, retirementAge, lifeExpectancy, cpfLifeStartAge, residency,
     salary, salaryGrowthRate, annualBonus, startingOA, startingSA, startingMA,
     hasHousingDraw, housingOaMonthly, housingOaUntilAge,
     hasRstu, rstuAmount, rstuFrequency,
@@ -188,7 +190,7 @@ export default function RetireWellPage() {
   const salaryIsCapped = num(salary) > CPF_OW_CEILING
 
   const result = calculated && isReady ? calcRetirement({
-    currentAge: num(currentAge), retirementAge: num(retirementAge), lifeExpectancy: num(lifeExpectancy) || 95, isForeigner,
+    currentAge: num(currentAge), retirementAge: num(retirementAge), lifeExpectancy: num(lifeExpectancy) || 95, cpfLifeStartAge: num(cpfLifeStartAge) || 65, isForeigner,
     salary: num(salary), salaryGrowthRate: num(salaryGrowthRate), annualBonus: num(annualBonus),
     startingOA: num(startingOA), startingSA: num(startingSA), startingMA: num(startingMA),
     housingOaMonthly: hasHousingDraw ? num(housingOaMonthly) : 0,
@@ -328,6 +330,7 @@ export default function RetireWellPage() {
               { name: 'Special Account top-ups', changed: hasRstu && hasAmount(rstuAmount) },
               { name: 'SRS account', changed: hasSrs && (hasAmount(srsBalance) || hasAmount(srsMonthly)) },
               { name: 'plan-until age', changed: differs(lifeExpectancy, 95), assume: 'money that has to last to age 95' },
+              ...(isForeigner ? [] : [{ name: 'CPF LIFE start age', changed: differs(cpfLifeStartAge, 65), assume: 'CPF LIFE payouts from 65' }]),
               { name: 'salary growth', changed: differs(salaryGrowthRate, 3) },
               { name: 'investment return', changed: differs(investmentReturn, 3), assume: '3% investment returns' },
               { name: 'inflation rate', changed: differs(inflationRate, 2.5), assume: '2.5% inflation' },
@@ -431,6 +434,10 @@ export default function RetireWellPage() {
           <SectionDivider label="Assumptions" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
             <NumberInput id="life-expectancy" label="Plan until age" hint="For the depletion stress-test. Life expectancy is a median, not a ceiling, so this defaults conservatively higher" value={lifeExpectancy} onChange={(e: any) => setLifeExpectancy(e.target.value)} />
+            {!isForeigner && (
+              <SelectInput id="cpf-life-start" label="Start CPF LIFE at" hint="Any age from 65 to 70. Each year you wait raises the payout by about 6%" value={cpfLifeStartAge} onChange={(e: any) => setCpfLifeStartAge(e.target.value)}
+                options={[65, 66, 67, 68, 69, 70].map((a) => ({ value: String(a), label: `Age ${a}` }))} />
+            )}
             <PercentInput id="investment-return" label="Assumed annual return" hint="Money market funds typically track short-term rates" value={investmentReturn} onChange={(e: any) => setInvestmentReturn(e.target.value)} />
             <PercentInput id="inflation-rate" label="Inflation assumption" value={inflationRate} onChange={(e: any) => setInflationRate(e.target.value)} />
             <PercentInput id="swr" label="Safe withdrawal rate" hint="3% is a conservative default (see the math)" value={swr} onChange={(e: any) => setSwr(e.target.value)} />

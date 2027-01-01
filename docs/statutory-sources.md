@@ -68,6 +68,7 @@ RetireWell counts the CPF LIFE estimate in its verdict: the money that buys CPF 
 |---|---|---|---|
 | `CPF_LIFE_TABLE_2026` | Standard Plan, male, members turning 55 in 2026. RA at 55 → monthly payout from 65 / from 70: BRS S$110,200 → S$950 / S$1,280; FRS S$220,400 → S$1,780 / S$2,380; ERS S$440,800 → S$3,440 / S$4,580 | [CPFB — How much CPF payouts can I get every month?](https://www.cpf.gov.sg/service/article/how-much-cpf-payouts-can-i-get-every-month) (last updated 16 Jun 2026) | 2027-01-01 ✓ |
 | `CPF_LIFE_RA_GROWTH_55_TO_65` | 330,100 ÷ 220,400: CPF's own projection of the FRS from 55 to 65 in the same table, used to read a 55-to-64-year-old's current RA back to 55 | same | 2027-01-01 ✓ |
+| `payoutAtStartAge` / `CPF_LIFE_START_AGE_MIN` / `_MAX` | Payouts can start at any age from 65 to 70. Between the table's from-65 and from-70 figures the app steps by the same ratio each year (about 6% a year for the Full Retirement Sum: (2,380 ÷ 1,780)^(1/5)); this in-between step is the app's own reading, not a CPF figure | same | 2027-01-01 ✓ |
 
 ## SRS withdrawal — `src/lib/retire/srs.ts` (`SRS_AS_OF = '2026-01-01'`)
 

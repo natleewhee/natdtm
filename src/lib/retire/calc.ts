@@ -7,7 +7,7 @@
 
 import { fvAnnuityFactor } from '../shared/loan.ts'
 import { calcCpfAccess, type CpfAccess } from './access.ts'
-import { estimateCpfLife, projectRaAt55, type CpfLifeEstimate } from './cpfLife.ts'
+import { estimateCpfLife, projectRaAt55, payoutAtStartAge, CPF_LIFE_START_AGE_MIN, CPF_LIFE_START_AGE_MAX, type CpfLifeEstimate } from './cpfLife.ts'
 import {
   monthlyCpfContribution, monthlyCpfInterest, splitContribution, creditWithMaOverflow,
   formRetirementAccount, creditAfter55,
@@ -322,8 +322,14 @@ export function simulateDepletion(inputs: Record<string, any>, startingBalance: 
  *   The combined accumulation, target, depletion and CPF-access results.
  */
 export type CpfLifeResult = CpfLifeEstimate & {
-  /** The desired withdrawal at 65, in that year's dollars, for comparison. */
-  withdrawalAt65: number
+  /** Age payouts start: 65 to 70 (`inputs.cpfLifeStartAge`, default 65). */
+  startAge: number
+  /** Calendar year payouts start. */
+  yearStart: number
+  /** Estimated monthly payout from `startAge`, in that year's dollars. */
+  monthlyAtStart: number
+  /** The desired withdrawal at the start age, in that year's dollars, for comparison. */
+  withdrawalAtStart: number
   /** Share of that withdrawal the Standard Plan payout would cover, 0 to 1+. */
   shareOfWithdrawal: number
   /** The OA + SA (or RA) at retirement that goes into CPF LIFE, so isn't in the drawdown pot. */
@@ -337,9 +343,9 @@ export type CpfLifeResult = CpfLifeEstimate & {
 }
 
 /**
- * CPF LIFE from 65, estimated from CPF Board's published table (see
- * cpfLife.ts). Shown beside the verdict, not counted in it: the nest-egg and
- * drawdown checks still treat OA + SA as a self-managed pot.
+ * CPF LIFE from the chosen start age (65 to 70), estimated from CPF Board's
+ * published table (see cpfLife.ts). Counted in the verdict: the money that
+ * buys it leaves the drawdown pot and its payout covers part of the need.
  */
 export function calcCpfLifeFor(inputs: Record<string, any>, accumulation: Record<string, any>): CpfLifeResult | null {
   const { currentAge = 0, retirementAge = 0, currentYear = new Date().getFullYear(), inflationRate = 2.5, desiredMonthlyWithdrawal = 0 } = inputs
@@ -356,8 +362,10 @@ export function calcCpfLifeFor(inputs: Record<string, any>, accumulation: Record
   })
   if (!ra || !(ra.raAt55 > 0)) return null
   const est = estimateCpfLife(ra.raAt55, ra.year55)
+  const startAge = Math.min(CPF_LIFE_START_AGE_MAX, Math.max(CPF_LIFE_START_AGE_MIN, Math.round(Number(inputs.cpfLifeStartAge) || CPF_LIFE_START_AGE_MIN)))
+  const monthlyAtStart = payoutAtStartAge(est.monthlyFrom65, est.monthlyFrom70, startAge)
   const infl = 1 + (Number(inflationRate) || 0) / 100
-  const withdrawalAt65 = (Number(desiredMonthlyWithdrawal) || 0) * Math.pow(infl, Math.max(0, 65 - currentAge))
+  const withdrawalAtStart = (Number(desiredMonthlyWithdrawal) || 0) * Math.pow(infl, Math.max(0, startAge - currentAge))
 
   // Retiring at 55 or later, the RA (held in `sa`) is what CPF LIFE is bought
   // with. Retiring earlier, the part of OA + SA that will form it at 55, taken
@@ -368,18 +376,20 @@ export function calcCpfLifeFor(inputs: Record<string, any>, accumulation: Record
     : Math.min(oaSa, ra.raAt55 / Math.pow(1.04, 55 - retirementAge))
 
   // The payout in retirement-year dollars, then its average real value over the
-  // years it pays (from 65 or retirement, whichever is later, to plan-until age).
+  // years it pays (from the start age or retirement, whichever is later, to
+  // the plan-until age).
   const lifeExpectancy = Number(inputs.lifeExpectancy) || 90
-  const startAge = Math.max(65, retirementAge)
-  const inRetirementDollars = est.monthlyFrom65 / Math.pow(infl, Math.max(0, 65 - retirementAge))
-  const years = Math.max(1, Math.round(lifeExpectancy - startAge))
+  const paysFrom = Math.max(startAge, retirementAge)
+  const inRetirementDollars = monthlyAtStart / Math.pow(infl, Math.max(0, startAge - retirementAge))
+  const years = Math.max(1, Math.round(lifeExpectancy - paysFrom))
   let avg = 0
   for (let t = 0; t < years; t++) avg += 1 / Math.pow(infl, t)
   avg /= years
-  // Deferred until 65 from an earlier retirement: it also covers fewer years of the plan.
-  const share = retirementAge < 65 ? Math.max(0, lifeExpectancy - 65) / Math.max(1, lifeExpectancy - retirementAge) : 1
+  // Starting after retirement: it also covers fewer years of the plan.
+  const share = retirementAge < startAge ? Math.max(0, lifeExpectancy - startAge) / Math.max(1, lifeExpectancy - retirementAge) : 1
   return {
-    ...est, withdrawalAt65, shareOfWithdrawal: withdrawalAt65 > 0 ? est.monthlyFrom65 / withdrawalAt65 : 0,
+    ...est, startAge, yearStart: ra.year55 + (startAge - 55), monthlyAtStart,
+    withdrawalAtStart, shareOfWithdrawal: withdrawalAtStart > 0 ? monthlyAtStart / withdrawalAtStart : 0,
     committedAtRetirement, valueInRetirementDollars: inRetirementDollars * avg * share,
   }
 }
@@ -402,7 +412,7 @@ export function calcRetirement(inputs: Record<string, any>): {currentAge: number
     { retirementAge, lifeExpectancy, inflationRate: inputs.inflationRate, investmentReturn: inputs.investmentReturn },
     target.projectedPortfolio,
     target.inflatedMonthlyWithdrawal,
-    cpfLife ? { monthly: cpfLife.monthlyFrom65, fromAge: 65 } : null,
+    cpfLife ? { monthly: cpfLife.monthlyAtStart, fromAge: cpfLife.startAge } : null,
   )
 
   const access = calcCpfAccess(
