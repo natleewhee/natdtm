@@ -7,6 +7,7 @@
 
 import { projectSegmented } from './project.ts'
 import { solveSustainableWithdrawal } from './solve.ts'
+import { cpfLifeFromRetirementBalances } from '../../retire/cpfLife.ts'
 import { projectProperty } from './property.ts'
 import { resolveMove } from './moves.ts'
 
@@ -165,7 +166,14 @@ export function runScenario(baseState: Record<string, any> = {}, scenario: Recor
     if (proj.minInvestment < worstMinInvestment) worstMinInvestment = proj.minInvestment
     const residualCash = Math.max(0, proj.cashFinal)
     const liquidBase = proj.oaFinal + proj.saFinal + proj.investmentFinal + residualCash
-    const { monthly } = solveSustainableWithdrawal(liquidBase, {
+    // CPF LIFE, as in RetireWell's verdict: the RA that buys it leaves the pot,
+    // and its payout is income from 65.
+    const life = retireAssumptions.isForeigner ? null : cpfLifeFromRetirementBalances({
+      currentAge: projAssumptions.currentAge, retirementAge: projAssumptions.retirementAge, currentYear: projAssumptions.currentYear,
+      oa: proj.oaFinal, sa: proj.saFinal, ma: proj.maFinal,
+    })
+    const { monthly } = solveSustainableWithdrawal(Math.max(0, liquidBase - (life?.committed ?? 0)), {
+      cpfLifeMonthly: life?.monthlyFrom65 ?? 0,
       currentAge: retireAssumptions.currentAge || 0,
       retirementAge: retireAssumptions.retirementAge || 0,
       lifeExpectancy: retireAssumptions.lifeExpectancy ?? 90,

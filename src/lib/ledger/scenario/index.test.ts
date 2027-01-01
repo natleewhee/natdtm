@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runScenario } from './index.ts'
 import { simulateAccumulation } from '../../retire/calc.ts'
+import { cpfLifeFromRetirementBalances } from '../../retire/cpfLife.ts'
 import { solveSustainableWithdrawal } from './solve.ts'
 
 const RETIRE = {
@@ -57,9 +58,15 @@ test('R17 — the baseline band.base reconciles with a direct unsplit accumulati
   })
   void months
   const liquid = accum.oaFinal + accum.saFinal + accum.investmentFinal + BASE_STATE.startingCash
-  const direct = solveSustainableWithdrawal(liquid, {
+  // Same CPF LIFE treatment as the planner: the RA leaves the pot, its payout is income from 65.
+  const life = cpfLifeFromRetirementBalances({
+    currentAge: RETIRE.currentAge, retirementAge: RETIRE.retirementAge, currentYear: RETIRE.currentYear,
+    oa: accum.oaFinal, sa: accum.saFinal, ma: accum.maFinal,
+  })
+  const direct = solveSustainableWithdrawal(liquid - (life?.committed ?? 0), {
     currentAge: RETIRE.currentAge, retirementAge: RETIRE.retirementAge, lifeExpectancy: RETIRE.lifeExpectancy,
     inflationRate: BUNDLES.base.inflation, investmentReturn: BUNDLES.base.equityReturn,
+    cpfLifeMonthly: life?.monthlyFrom65 ?? 0,
   }).monthly
   const r = baseline()
   assert.ok(Math.abs(r.band.base - direct) <= 50, `planner ${r.band.base} vs direct ${direct}`)
