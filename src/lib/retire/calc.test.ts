@@ -432,3 +432,11 @@ assert('Orchestrator\'s depletion simulation starts from the combined portfolio,
 console.log(`\n${'─'.repeat(40)}`)
 console.log(`Results: ${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
+
+// CPF LIFE income in the drawdown: a level payout from its start age slows depletion.
+{
+  const base = simulateDepletion({ retirementAge: 60, lifeExpectancy: 90, inflationRate: 2.5, investmentReturn: 3 }, 500_000, 3_000)
+  const withLife = simulateDepletion({ retirementAge: 60, lifeExpectancy: 90, inflationRate: 2.5, investmentReturn: 3 }, 500_000, 3_000, { monthly: 1_500, fromAge: 65 })
+  assert('depletion without CPF LIFE runs out earlier', base.depletedAtAge != null && (withLife.depletedAtAge == null || withLife.depletedAtAge > base.depletedAtAge))
+  assert('no CPF LIFE income before its start age', withLife.rows[3].balance === base.rows[3].balance)
+}

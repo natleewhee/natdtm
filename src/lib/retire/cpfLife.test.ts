@@ -59,3 +59,35 @@ test('calcRetirement reports CPF LIFE beside the verdict and leaves the verdict 
   assert.ok(r.cpfLife!.raAt55 <= r.cpfLife!.frs + 1)
   assert.equal(calcRetirement({ ...inputs, isForeigner: true, startingOA: 0, startingSA: 0, startingMA: 0 }).cpfLife, null)
 })
+
+test('the verdict counts CPF LIFE: a smaller nest egg on a pot without the RA', () => {
+  const i = {
+    currentAge: 45, retirementAge: 60, lifeExpectancy: 90, currentYear: 2027,
+    salary: 10_000, salaryGrowthRate: 2, startingOA: 150_000, startingSA: 180_000, startingMA: 60_000,
+    investmentStart: 0, investmentMonthly: 0, investmentReturn: 3,
+    desiredMonthlyWithdrawal: 4_000, inflationRate: 2.5, swr: 3,
+  }
+  const r = calcRetirement(i)
+  const life = r.cpfLife!
+  const a = r.accumulation
+  // The RA that buys CPF LIFE leaves the pot you draw down.
+  assert.ok(Math.abs(r.target.projectedPortfolio - (a.investmentFinal + a.oaFinal + a.saFinal - life.committedAtRetirement)) < 1)
+  assert.equal(life.committedAtRetirement, a.saFinal)
+  // Its value after inflation comes off the withdrawal before sizing the nest egg.
+  assert.ok(life.valueInRetirementDollars > 0 && life.valueInRetirementDollars < life.monthlyFrom65)
+  assert.ok(Math.abs(r.target.netMonthlyWithdrawal - (r.target.inflatedMonthlyWithdrawal - life.valueInRetirementDollars)) < 1e-6)
+  assert.ok(Math.abs(r.target.requiredNestEgg - r.target.netMonthlyWithdrawal * 12 / 0.03) < 1e-6)
+})
+
+test('retiring before 55, only the part that will form the RA is set aside', () => {
+  const r = calcRetirement({
+    currentAge: 40, retirementAge: 50, lifeExpectancy: 90, currentYear: 2027,
+    salary: 12_000, startingOA: 150_000, startingSA: 120_000, startingMA: 60_000,
+    investmentStart: 800_000, investmentMonthly: 3_000, investmentReturn: 3,
+    desiredMonthlyWithdrawal: 4_000, inflationRate: 2.5, swr: 3,
+  })
+  const a = r.accumulation
+  assert.ok(r.cpfLife!.committedAtRetirement > 0)
+  assert.ok(r.cpfLife!.committedAtRetirement < a.oaFinal + a.saFinal)
+  assert.ok(Math.abs(r.cpfLife!.committedAtRetirement - r.cpfLife!.raAt55 / Math.pow(1.04, 5)) < 1)
+})
