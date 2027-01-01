@@ -1,12 +1,14 @@
 'use client'
 
-import { useState, useEffect, useCallback, type ReactPortal, type ReactNode, type ReactElement, type Key, type JSXElementConstructor, type SetStateAction } from 'react'
+import { useState, useEffect, useMemo, type ReactPortal, type ReactNode, type ReactElement, type Key, type JSXElementConstructor, type SetStateAction } from 'react'
 import Link from 'next/link'
 import { calcRenewOption, calcBuyNewOption, calcBuyUsedOption, getVerdict, calcARF, calcPARF, calcCOERebate, getAnnualMaintenance, calcEEAI, parfRegimeForAge, registrationDateForAge, MAINTENANCE_BY_BRAND } from './renew-math'
 import { COE_FALLBACK, omvToLtv } from '@/lib/drive/calc'
-import { COE_ENDPOINT } from '@/lib/drive/endpoints'
+import { pqpFor, coePaidFor, sgMonth } from '@/lib/drive/coe-history'
+import { useCoeHistory } from '@/components/drive/useCoeHistory'
+import CalcButton from '@/components/shared/CalcButton'
 import ShellHeader from '@/components/shared/ShellHeader'
-import { SGD } from '@/lib/shared/money'
+import { SGD, parseMoney } from '@/lib/shared/money'
 import { MoneyInput, Slider, SelectInput } from '@/components/shared/inputs'
 import { C } from '@/lib/drive/theme'
 import { loadMyNumbers } from '@/lib/shared/profile'
@@ -14,6 +16,7 @@ import { knownBasics } from '@/lib/shared/basics'
 import MoreDetail from '@/components/shared/MoreDetail'
 import { hasAmount } from '@/lib/shared/moreDetail'
 import { useRevealResult } from '@/components/shared/useRevealResult'
+import Button from '@/components/shared/Button'
 import SaveResultImage from '@/components/shared/SaveResultImage'
 
 // Magnitudes only: signs are carried by the surrounding copy.
@@ -29,8 +32,8 @@ const BRAND_OPTIONS = Object.entries(MAINTENANCE_BY_BRAND)
 // Form fields come from the shared kit (components/shared/inputs.tsx); the
 // layout pieces below are this page's own.
 
-// The money fields here keep digits only (no k/m shorthand), as before.
-const digitsInto = (set: (v: string) => void) => (e: any) => set(e.target.value.replace(/[^0-9]/g, ''))
+const into = (set: (v: string) => void) => (e: any) => set(e.target.value)
+const num = parseMoney
 
 function BrandSelect({ id, value, onChange }: { id?: any; value?: any; onChange?: any; }) {
   return (
@@ -58,6 +61,11 @@ function SectionTitle({ children }: { children?: any; }) {
 }
 
 // ─── RESULT CARD ─────────────────────────────────────────────────────────────
+const yearsText = (r: any) => {
+  const n = Number(r.renewYears || r.usefulYears || r.years)
+  return `${Number.isInteger(n) ? n : n.toFixed(1)} ${n === 1 ? 'year' : 'years'}`
+}
+
 function ResultCard({ result, isWinner }: { result?: any; isWinner?: any; }) {
   const LABELS = { renew:'Renew', new:'Buy New', used:'Buy Used' }
   const ICONS = { renew:'↻', new:'🚗', used:'🔄' }
@@ -79,7 +87,7 @@ function ResultCard({ result, isWinner }: { result?: any; isWinner?: any; }) {
         </div>
         {/* Total cost secondary */}
         <div style={{display:'flex',justifyContent:'space-between',marginBottom:10,paddingBottom:10,borderBottom:`1px solid ${C.border}`}}>
-          <span style={{fontSize:C.xs,color:C.muted}}>Total over {result.renewYears || result.usefulYears?.toFixed(0) || result.years} years</span>
+          <span style={{fontSize:C.xs,color:C.muted}}>Total over {yearsText(result)}</span>
           <span style={{fontSize:C.sm,fontFamily:C.fontMono,fontWeight:700,color:C.text}}>{absSGD(result.totalCost)}</span>
         </div>
         {/* Breakdown */}
@@ -88,18 +96,18 @@ function ResultCard({ result, isWinner }: { result?: any; isWinner?: any; }) {
             <Row k={`COE renewal (${result.renewYears===5?'50%':'100%'} of PQP)`} v={absSGD(result.breakdown.renewalCost)} />
             <Row k="Scrap value given up" v={absSGD(result.breakdown.opportunityCost)} />
             <Row k={`Maintenance (${result.renewYears}yr)`} v={absSGD(result.breakdown.maintenance)} />
-            <Row k="Recovery at end (PARF)" v={`−${absSGD(result.breakdown.recoveryAtEnd)}`} positive />
+            <Row k="Recovery at end (PARF)" v={recovered(result)} positive />
           </>}
           {result.type === 'new' && <>
             <Row k="Downpayment" v={absSGD(result.breakdown.downpayment)} />
             <Row k="Loan + interest" v={absSGD(result.breakdown.instalments)} />
             <Row k={`Maintenance (${result.years}yr)`} v={absSGD(result.breakdown.maintenance)} />
-            <Row k="Recovery at end (PARF+COE)" v={`−${absSGD(result.breakdown.recoveryAtEnd)}`} positive />
+            <Row k="Recovery at end (PARF+COE)" v={recovered(result)} positive />
           </>}
           {result.type === 'used' && <>
             <Row k="Purchase price" v={absSGD(result.breakdown.purchasePrice)} />
             <Row k={`Maintenance (${result.usefulYears?.toFixed(0)}yr)`} v={absSGD(result.breakdown.maintenance)} />
-            <Row k="Recovery at end (PARF)" v={`−${absSGD(result.breakdown.recoveryAtEnd)}`} positive />
+            <Row k="Recovery at end (PARF)" v={recovered(result)} positive />
             <div style={{marginTop:6,padding:'7px 10px',background:C.blueBg,borderRadius:C.r,fontSize:C.xs,color:C.blueText}}>
               Cost per remaining COE year: <strong>{absSGD(result.costPerCOEYear)}/yr</strong>
             </div>
@@ -125,6 +133,8 @@ function ResultCard({ result, isWinner }: { result?: any; isWinner?: any; }) {
     </div>
   )
 }
+const recovered = (r: any) => (r.breakdown.recoveryAtEnd > 0 ? `−${absSGD(r.breakdown.recoveryAtEnd)}` : 'S$0')
+
 function Row({ k, v, positive }: { k?: any; v?: any; positive?: any; }) {
   return (
     <div style={{display:'flex',justifyContent:'space-between',fontSize:C.xs}}>
@@ -136,8 +146,7 @@ function Row({ k, v, positive }: { k?: any; v?: any; positive?: any; }) {
 
 // ─── MAIN PAGE ────────────────────────────────────────────────────────────────
 export default function RenewOrReplacePage() {
-  const [pqp, setPqp]         = useState<Record<string, number>>(PQP_FALLBACK)
-  const [pqpLive, setPqpLive] = useState(false)
+  const history = useCoeHistory()
 
   // Current car
   const [carAge,       setCarAge]       = useState(7)
@@ -175,35 +184,46 @@ export default function RenewOrReplacePage() {
 
   const [results, setResults] = useState<any>(null)
   const { ref: resultRef, reveal } = useRevealResult()
+  // The renewal price for this month, averaged from the last three months of
+  // bids. Without them, the last premium on record, labelled as an estimate.
+  const livePqp = useMemo(() => (history ? pqpFor(history, sgMonth(new Date())) : null), [history])
+  const bidsTo = livePqp?.months.at(-1)
+  const pqpBasis = `average of 3 months of bids to ${bidsTo}`
+  const pqp: Record<string, number> = livePqp ? { catA: livePqp.catA, catB: livePqp.catB } : PQP_FALLBACK
   const nothingPicked = !showRenew5 && !showRenew10 && !showNew && !showUsed
   // The loan limit is a rule set by the car's OMV, not a choice.
-  const loanCap = omvToLtv(parseInt(newOmvRaw || '27000', 10)).loanCap
+  const loanCap = omvToLtv(num(newOmvRaw)).loanCap
 
   // Your salary is already known from setup or another tool.
   useEffect(() => { setSalary(knownBasics(loadMyNumbers()).monthlySalary) }, [])
 
-  useEffect(() => {
-    fetch(COE_ENDPOINT).then(r=>r.json()).then(d=>{
-      if (d.catA && d.catB) { setPqp({ catA:d.catA.premium, catB:d.catB.premium }); setPqpLive(true) }
-    }).catch(()=>{})
-  }, [])
-
-  const activePQP = pqpOverride ? parseInt(pqpOverride,10) : pqp[coeType]
-  const omv = parseInt(omvRaw||'0', 10)
+  const activePQP = num(pqpOverride) > 0 ? num(pqpOverride) : pqp[coeType]
+  // The rebate for unused months is a share of what this car's COE cost, not of today's price.
+  const coePaid = history ? coePaidFor(history, { monthsRemaining: monthsLeft, ageYears: carAge }) : null
+  const coePaidNow = coePaid ? coePaid[coeType as 'catA' | 'catB'] : activePQP
+  const omv = num(omvRaw)
   const arf = calcARF(omv)
   const eeai = isEVCurrent ? calcEEAI(arf, registrationDateForAge(carAge)) : 0
   const netArf = Math.max(0, arf - eeai)
   const parfNow = calcPARF(netArf, carAge, parfRegimeForAge(carAge))
-  const coeRebateNow = calcCOERebate(activePQP, monthsLeft)
-  const customMaint = maintOverride ? parseInt(maintOverride,10) : null
+  const coeRebateNow = calcCOERebate(coePaidNow, monthsLeft)
+  const customMaint = maintOverride.trim() !== '' ? num(maintOverride) : null
+
+  const missing = [
+    ...((showRenew5 || showRenew10) && !(omv > 0) ? [{ id: 'ror-car-omv', label: "your car's OMV" }] : []),
+    ...(showNew && !(num(newPrice) > 0) ? [{ id: 'ror-car-price-incl-coe', label: "the new car's price" }] : []),
+    ...(showNew && !(num(newOmvRaw) > 0) ? [{ id: 'ror-car-omv-2', label: "the new car's OMV" }] : []),
+    ...(showUsed && !(num(usedPrice) > 0) ? [{ id: 'ror-asking-price', label: 'the asking price' }] : []),
+    ...(showUsed && !(num(usedOmvRaw) > 0) ? [{ id: 'ror-car-omv-3', label: "the used car's OMV" }] : []),
+  ]
 
   const comparisionYears = 10 // align all options to 10-year horizon where possible
 
-  const calculate = useCallback(() => {
+  const calculate = () => {
     const opts = []
 
     const baseRenewInputs = {
-      carAge, monthsRemaining: monthsLeft, pqp: activePQP,
+      carAge, monthsRemaining: monthsLeft, pqp: activePQP, coePaid: coePaidNow,
       omv, ves: 0, isEV: isEVCurrent, brandKey, customMaintenance: customMaint,
     }
 
@@ -214,11 +234,11 @@ export default function RenewOrReplacePage() {
       const rateTier = newIsEV ? (newBrand==='tesla'?'tesla':'green') : 'ice'
       opts.push({
         ...calcBuyNewOption({
-          price: parseInt(newPrice||'200000',10),
-          omv: parseInt(newOmvRaw||'27000',10),
+          price: num(newPrice),
+          omv: num(newOmvRaw),
           ves: 0, isEV: newIsEV,
-          salary: parseInt(salary||'0',10),
-          downpayment: parseInt(downpayment||'0',10),
+          salary: num(salary),
+          downpayment: num(downpayment),
           tenure, loanCap, rateTier,
           brandKey: newBrand, years: comparisionYears,
           customMaintenance: customMaint,
@@ -230,10 +250,10 @@ export default function RenewOrReplacePage() {
     if (showUsed) {
       opts.push({
         ...calcBuyUsedOption({
-          price: parseInt(usedPrice||'80000',10),
+          price: num(usedPrice),
           carAge: usedAge, monthsRemaining: usedMonths,
           mileage: usedMileage,
-          omv: parseInt(usedOmvRaw||'27000',10),
+          omv: num(usedOmvRaw),
           brandKey: usedBrand, customMaintenance: customMaint,
         }),
         typeLabel: 'Buy used',
@@ -244,10 +264,7 @@ export default function RenewOrReplacePage() {
     const verdict = getVerdict(opts)
     setResults({ opts, verdict })
     reveal()
-  }, [carAge, monthsLeft, activePQP, omv, isEVCurrent, brandKey, customMaint,
-      showRenew5, showRenew10, showNew, showUsed,
-      newPrice, newOmvRaw, newIsEV, newBrand, salary, downpayment, tenure, loanCap,
-      usedPrice, usedAge, usedMonths, usedMileage, usedBrand, usedOmvRaw, reveal])
+  }
 
   return (
     <div style={{minHeight:'100vh',display:'flex',flexDirection:'column',background:C.bg,fontFamily:C.fontBody}}>
@@ -268,13 +285,13 @@ export default function RenewOrReplacePage() {
         <div style={{textAlign:'center',marginBottom:32}}>
           <h1 style={{fontFamily:C.fontDisplay,fontSize:'clamp(26px,5vw,40px)',color:C.primary,margin:'0 0 10px',lineHeight:1.2}}>Renew or Replace?</h1>
           <p style={{fontSize:C.base,color:C.muted,maxWidth:540,margin:'0 auto 12px',lineHeight:1.7}}>Compare every option by annual cost: renewing your COE for 5 or 10 years, buying a new car, or buying used.</p>
-          {pqpLive ? (
+          {livePqp ? (
             <div style={{display:'inline-flex',alignItems:'center',gap:8,padding:'5px 14px',background:C.accentBg,borderRadius:100,border:`1px solid ${C.accent}33`,fontSize:C.xs,color:C.accentText}}>
-              Live COE · Cat A: <strong>{absSGD(pqp.catA)}</strong> · Cat B: <strong>{absSGD(pqp.catB)}</strong> · via data.gov.sg
+              Renewal price (PQP) · Cat A: <strong>{absSGD(pqp.catA)}</strong> · Cat B: <strong>{absSGD(pqp.catB)}</strong> · {pqpBasis}
             </div>
           ) : (
             <div style={{display:'inline-flex',alignItems:'center',gap:8,padding:'5px 14px',background:C.amberBg,borderRadius:100,border:`1px solid ${C.amber}33`,fontSize:C.xs,color:C.amberText}}>
-              Using fallback COE rates because LTA live data is unavailable
+              Renewal prices are estimates: COE bidding results could not be loaded
             </div>
           )}
         </div>
@@ -308,7 +325,7 @@ export default function RenewOrReplacePage() {
           <div className="ror-pair">
             <Slider id="ror-car-age" label="Car age" value={carAge} onChange={setCarAge} min={1} max={15} unit=" years" hint="How old is your car now?"/>
             <Slider id="ror-months-remaining-on-coe" label="Months remaining on COE" value={monthsLeft} onChange={setMonthsLeft} min={1} max={120} unit=" months"/>
-            <MoneyInput id="ror-car-omv" label="Car OMV" hint="Check via OneMotoring vehicle enquiry" value={omvRaw} onChange={digitsInto(setOmvRaw)}/>
+            <MoneyInput id="ror-car-omv" label="Car OMV" hint="Check via OneMotoring vehicle enquiry" value={omvRaw} onChange={into(setOmvRaw)}/>
             <div>
               <Label>COE Category</Label>
               <div className="ror-options" role="group" aria-label="COE category">
@@ -337,12 +354,18 @@ export default function RenewOrReplacePage() {
             ))}
           </div>
 
+          {coePaid && (
+            <p style={{margin:'8px 0 0',fontSize:C.xs,color:C.muted,lineHeight:1.5}}>
+              The COE rebate is a share of what this COE cost when it started in {coePaid.month}: about {SGD(coePaid.fiveYear ? coePaidNow / 2 : coePaidNow)}{coePaid.fiveYear ? ', as a 5-year renewal. A car on a 5-year renewal can’t renew again, so check its log card before comparing renewals' : coePaid.renewed ? ', as a renewal' : ''}.
+            </p>
+          )}
+
           {/* PQP display + override */}
           <div style={{marginTop:14,padding:'10px 14px',background:C.bg,borderRadius:C.r,border:`1px solid ${C.border}`}}>
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
               <div style={{fontSize:C.xs,color:C.muted}}>
                 COE renewal price (PQP, {coeType==='catA'?'Cat A':'Cat B'}): <strong style={{color:C.primary}}>{absSGD(activePQP)}</strong>
-                {pqpLive && !pqpOverride && <span style={{color:C.accent,marginLeft:6,fontSize: '12px'}}>· live from LTA</span>}
+                {livePqp && !pqpOverride && <span style={{color:C.accent,marginLeft:6,fontSize: '12px'}}>· {pqpBasis}</span>}
               </div>
             </div>
             <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:10}}>
@@ -380,8 +403,8 @@ export default function RenewOrReplacePage() {
             </div>
           </div>
               <div className="ror-pair" style={{marginTop:10}}>
-                <MoneyInput id="ror-override-pqp" label="Override PQP" hint="Leave blank to use live LTA value" value={pqpOverride} onChange={digitsInto(setPqpOverride)}/>
-                <MoneyInput id="ror-annual-maintenance-override" label="Annual maintenance override" hint={`Our estimate: ${absSGD(getAnnualMaintenance(brandKey,carAge))}/yr`} value={maintOverride} onChange={digitsInto(setMaintOverride)}/>
+                <MoneyInput id="ror-override-pqp" label="Override PQP" hint="Leave blank to use this month's average" value={pqpOverride} onChange={into(setPqpOverride)}/>
+                <MoneyInput id="ror-annual-maintenance-override" label="Annual maintenance override" hint={`Our estimate: ${absSGD(getAnnualMaintenance(brandKey,carAge))}/yr`} value={maintOverride} onChange={into(setMaintOverride)}/>
               </div>
           </MoreDetail>
         </Card>
@@ -393,8 +416,8 @@ export default function RenewOrReplacePage() {
             <Card>
               <SectionTitle>Replacement: new car</SectionTitle>
               <div className="ror-pair">
-                <MoneyInput id="ror-car-price-incl-coe" label="Car price (incl. COE)" hint="Enter the price the dealer quoted you" value={newPrice} onChange={digitsInto(setNewPrice)}/>
-                <MoneyInput id="ror-car-omv-2" label="Car OMV" hint="From the dealer's price breakdown" value={newOmvRaw} onChange={digitsInto(setNewOmvRaw)}/>
+                <MoneyInput id="ror-car-price-incl-coe" label="Car price (incl. COE)" hint="Enter the price the dealer quoted you" value={newPrice} onChange={into(setNewPrice)}/>
+                <MoneyInput id="ror-car-omv-2" label="Car OMV" hint="From the dealer's price breakdown" value={newOmvRaw} onChange={into(setNewOmvRaw)}/>
               </div>
               <MoreDetail
                 title="Loan, brand and affordability"
@@ -422,8 +445,8 @@ export default function RenewOrReplacePage() {
                   <Hint>{loanCap===70?'The OMV is S$20,000 or less, so':'The OMV is above S$20,000, so'} a loan can cover up to {loanCap}% of the price.</Hint>
                 </div>
                 <Slider id="ror-loan-tenure" label="Loan tenure" value={tenure} onChange={setTenure} min={1} max={7} unit=" years"/>
-                  <MoneyInput id="ror-monthly-gross-salary" label="Monthly gross salary" value={salary} onChange={digitsInto(setSalary)}/>
-                  <MoneyInput id="ror-downpayment-available" label="Downpayment available" value={downpayment} onChange={digitsInto(setDownpayment)}/>
+                  <MoneyInput id="ror-monthly-gross-salary" label="Monthly gross salary" value={salary} onChange={into(setSalary)}/>
+                  <MoneyInput id="ror-downpayment-available" label="Downpayment available" value={downpayment} onChange={into(setDownpayment)}/>
                 </div>
               </MoreDetail>
             </Card>
@@ -437,10 +460,10 @@ export default function RenewOrReplacePage() {
             <Card>
               <SectionTitle>Replacement: used car</SectionTitle>
               <div className="ror-pair">
-                <MoneyInput id="ror-asking-price" label="Asking price" hint="What the seller is asking" value={usedPrice} onChange={digitsInto(setUsedPrice)}/>
+                <MoneyInput id="ror-asking-price" label="Asking price" hint="What the seller is asking" value={usedPrice} onChange={into(setUsedPrice)}/>
                 <Slider id="ror-age-of-used-car" label="Age of used car" value={usedAge} onChange={setUsedAge} min={1} max={9} unit=" years" hint="How old is the used car?"/>
                 <Slider id="ror-remaining-coe-months" label="Remaining COE months" value={usedMonths} onChange={setUsedMonths} min={1} max={119} unit=" months" hint="Check the car's log card or OneMotoring"/>
-                <MoneyInput id="ror-car-omv-3" label="Car OMV" hint="For PARF recovery calculation" value={usedOmvRaw} onChange={digitsInto(setUsedOmvRaw)}/>
+                <MoneyInput id="ror-car-omv-3" label="Car OMV" hint="For PARF recovery calculation" value={usedOmvRaw} onChange={into(setUsedOmvRaw)}/>
               </div>
               <div style={{marginTop:14,padding:'10px 14px',background:C.bg,borderRadius:C.r,border:`1px solid ${C.border}`,fontSize:C.xs,color:C.muted,lineHeight:1.6}}>
                 Useful life: <strong style={{color:C.primary}}>{(usedMonths/12).toFixed(1)} years</strong> of remaining COE ·
@@ -464,10 +487,9 @@ export default function RenewOrReplacePage() {
         )}
 
         <div style={{height:24}}/>
-        <button type="button" onClick={calculate} disabled={nothingPicked}
-          style={{opacity:nothingPicked?0.6:1,width:'100%',padding:'16px',background:C.ndtm,color:'#fff',border:'none',borderRadius:C.rL,fontSize:C.base,fontWeight:700,cursor:'pointer',fontFamily:C.fontBody,boxShadow:'0 4px 16px rgba(0,0,0,0.35)'}}>
-          {nothingPicked ? 'Pick at least one option above' : 'Compare options →'}
-        </button>
+        {nothingPicked
+          ? <Button type="button" fullWidth disabled>Pick at least one option above</Button>
+          : <CalcButton missing={missing} onCalc={calculate}>Compare options</CalcButton>}
 
         {/* ── RESULTS ── */}
         <div ref={resultRef} className="result-anchor" tabIndex={-1}>
@@ -488,7 +510,7 @@ export default function RenewOrReplacePage() {
                   ))}
                 </div>
               )}
-              {results.verdict.pctDearer > 0 && (
+              {results.verdict.pctDearer >= 5 && (
                 <div style={{marginTop:14,padding:'10px 14px',background:'rgba(255,255,255,0.07)',borderRadius:C.r,fontSize:C.xs,color:'rgba(255,255,255,0.6)'}}>
                   The next cheapest option costs <strong style={{color:'#fff'}}>{results.verdict.pctDearer.toFixed(0)}% more per year</strong>, equivalent to <strong style={{color:'#fff'}}>{absSGD(results.verdict.diff)}/year</strong> extra.
                 </div>

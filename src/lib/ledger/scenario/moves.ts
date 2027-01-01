@@ -121,7 +121,8 @@ function resolveCar(move: Record<string, any>) {
   const d = emptyDelta()
   const inp = move.inputs || {}
   const loan = calcCarLoan(inp.salary, inp.down, inp.tenure, inp.car, inp.liveCOE ?? null, inp.existingDebt ?? 0)
-  if (!loan) {
+  // No down payment entered yet: unfinished, not a purchase with none.
+  if (!loan || !(Number(inp.down) > 0)) {
     d.warning = 'car-inputs-incomplete'
     return d
   }

@@ -63,9 +63,9 @@ export default function RenewOrReplaceTheMath() {
           ['5 years', '50% of PQP', 'No, car must be deregistered after', 'Only allowed once for Cat A/B cars'],
           ['10 years', '100% of PQP', 'Yes, indefinitely', 'Full flexibility for ongoing ownership'],
         ]} />
-        <P><strong>COE renewal cost (LTA official rules):</strong> The Prevailing Quota Premium (PQP) is the 3-month moving average of successful COE bids. LTA publishes it monthly. To renew for <strong>5 years, you pay 50% of PQP</strong>. To renew for <strong>10 years, you pay 100% of PQP</strong>. Source: onemotoring.lta.gov.sg/coe-renewal.</P>
+        <P><strong>COE renewal cost (LTA official rules):</strong> The Prevailing Quota Premium (PQP) is the 3-month moving average of successful COE bids. LTA publishes it monthly; we work it out the same way, from the bids of the last three months. To renew for <strong>5 years, you pay 50% of PQP</strong>. To renew for <strong>10 years, you pay 100% of PQP</strong>. Source: onemotoring.lta.gov.sg/coe-renewal.</P>
         <P><strong>Critical LTA rule for Cars (Cat A/B):</strong> The 5-year renewal can only be done <strong>once</strong>. After the 5-year renewal expires, the car must be deregistered. You cannot renew again. The 10-year renewal can be repeated indefinitely in 10-year blocks.</P>
-        <P><strong>Opportunity cost:</strong> By renewing, you give up the PARF rebate and COE rebate you would have received by scrapping now. These are real money you forgo, so we count them as a cost of renewal.</P>
+        <P><strong>Opportunity cost:</strong> By renewing, you give up the PARF rebate and COE rebate you would have received by scrapping now. These are real money you forgo, so we count them as a cost of renewal. The COE rebate is the unused share of the premium your car paid, which we look up from the month its COE started, not of today&apos;s price.</P>
         <P><strong>Recovery at end:</strong> At the end of the renewal period, any remaining PARF value (if car is under 10 years old) is deducted from total cost. The renewed COE is fully consumed so there is no COE rebate at the end.</P>
 
         <H2>PARF Rebate Calculation</H2>

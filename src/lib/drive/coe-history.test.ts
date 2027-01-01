@@ -111,3 +111,40 @@ test('entryToDbRow: round-trips back to the DB shape (minus recorded_at, a DB-as
   const { recorded_at, ...expected } = DB_ROW
   assert.deepEqual(row, expected)
 })
+
+// ── PQP and the premium paid ─────────────────────────────────────────────
+import bundled from '../../../public/data/coe-history.json' with { type: 'json' }
+import { pqpFor, coePaidFor, sgMonth } from './coe-history.ts'
+
+test('pqpFor reproduces the PQP LTA published', () => {
+  // LTA M11, "COE Results 2025 2026", read 1 Jan 2027.
+  const published: Record<string, [number, number]> = {
+    '2026-05': [112_324, 114_577], '2026-08': [125_646, 127_835], '2026-10': [128_715, 131_616],
+    '2026-11': [129_883, 131_819], '2026-12': [132_668, 131_323], '2027-01': [129_150, 123_155],
+  }
+  for (const [month, [catA, catB]] of Object.entries(published)) {
+    const p = pqpFor(bundled.history, month)!
+    assert.deepEqual([p.catA, p.catB], [catA, catB], month)
+  }
+  // No bidding ran in April to June 2020, so July still averages January to March.
+  assert.deepEqual(pqpFor(bundled.history, '2020-07')!.months, ['2020-01', '2020-02', '2020-03'])
+  assert.equal(pqpFor([], '2027-01'), null)
+})
+
+test('coePaidFor finds what a car paid from when its COE started', () => {
+  const now = new Date('2027-01-01T00:00:00+08:00')
+  assert.equal(sgMonth(now), '2027-01')
+  const first = coePaidFor(bundled.history, { monthsRemaining: 60, ageYears: 5, now })!
+  const jan22 = bundled.history.filter((e: any) => e.month === '2022-01')
+  assert.equal(first.month, '2022-01')
+  assert.equal(first.renewed, false)
+  assert.equal(first.catA, Math.round(jan22.reduce((t: number, e: any) => t + e.catA.premium, 0) / jan22.length))
+  // 13 years old with 7 years left: the COE was renewed 3 years ago, at that month's PQP.
+  const again = coePaidFor(bundled.history, { monthsRemaining: 84, ageYears: 13, now })!
+  assert.equal(again.renewed, true)
+  assert.equal(again.catA, pqpFor(bundled.history, '2024-01')!.catA)
+  // 12 years old with 3 years left can only be a 5-year renewal, two years in.
+  const five = coePaidFor(bundled.history, { monthsRemaining: 36, ageYears: 12, now })!
+  assert.deepEqual([five.month, five.fiveYear, five.catA], ['2025-01', true, pqpFor(bundled.history, '2025-01')!.catA])
+  assert.equal(coePaidFor([], { monthsRemaining: 60, ageYears: 5, now }), null)
+})

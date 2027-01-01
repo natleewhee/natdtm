@@ -71,7 +71,7 @@ test('calcUsed rejects a car with no COE months remaining', () => {
 
 test('calcUsed rejects invalid salary/down/tenure the same way calc() does', () => {
   assert.equal(calcUsed(0, 30_000, 5, USED_CAR), null)
-  assert.equal(calcUsed(10_000, 0, 5, USED_CAR), null)
+  assert.equal(calcUsed(10_000, -1, 5, USED_CAR), null)
   assert.equal(calcUsed(10_000, 30_000, 0, USED_CAR), null)
 })
 
@@ -152,4 +152,11 @@ test('omvToLtv drives calcUsed\'s loanCap the same way it drives calc()\'s', () 
   const r = calcUsed(8_000, 40_000, 5, catB)
   assert.equal(r!.car.loanCap, 60)
   assert.equal(r!.car.coe, 'Cat B')
+})
+
+test('a used car gets back a share of the premium it paid, not of today\'s', () => {
+  const car = { ...USED_CAR, coe: 'Cat A', monthsRemaining: 60 }
+  const today = calcUsedDepr(car, 1, 115_000), paid = calcUsedDepr({ ...car, coePaid: { catA: 57_750, catB: 80_000 } }, 1, 115_000)
+  assert.equal(Math.round(today.coeRebate), 46_000)
+  assert.equal(Math.round(paid.coeRebate), 23_100)
 })

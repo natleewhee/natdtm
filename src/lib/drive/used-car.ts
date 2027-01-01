@@ -42,16 +42,17 @@ export function calcUsedDepr(usedCar: Record<string, any>, y: number, liveCOEPre
   const ves = usedCar.ves ?? 0
   // The car's registration date (today minus its age) fixes both the PARF
   // schedule it deregisters under and whether it got EEAI, however long we hold it.
-  const { grossArf, netArf, eeai } = calcNetARF(usedCar.omv, ves, pureEV, registrationDateForAge(usedCar.ageNow, now))
+  const { grossArf, netArf, eeai, parfArf } = calcNetARF(usedCar.omv, ves, pureEV, registrationDateForAge(usedCar.ageNow, now))
   const regime = parfRegimeForAge(usedCar.ageNow, now)
-  const coe = getCOEPremium(usedCar, liveCOEPremium)
+  // The rebate is a share of the premium this car paid, when its COE started.
+  const coe = (usedCar.coe === 'Cat A' ? usedCar.coePaid?.catA : usedCar.coePaid?.catB) ?? getCOEPremium(usedCar, liveCOEPremium)
   const ageAtY = usedCar.ageNow + y
   const monthsRemainingAtY = Math.max(0, usedCar.monthsRemaining - y * 12)
   // Once total age exceeds 10 years the car must be deregistered with no
   // PARF rebate left — matches calcPARF/parfPct's own cutoff, made explicit
   // here since ageAtY can exceed that range for a used car in ways a fresh
   // new-car purchase (calcDepr) never has to check.
-  const parf = ageAtY <= 10 ? calcPARF(netArf, ageAtY, regime) : 0
+  const parf = ageAtY <= 10 ? calcPARF(parfArf, ageAtY, regime) : 0
   const coeR = calcCOERebate(coe, monthsRemainingAtY)
   const paper = parf + coeR
   const totalDepr = usedCar.price - paper
@@ -89,7 +90,7 @@ export function calcUsed(salary: number, down: number, tenure: number, usedCar: 
   mySharePct = Number(mySharePct)
   if (!Number.isFinite(mySharePct) || mySharePct < 0 || mySharePct > 100) mySharePct = 100
   if (!usedCar || !Number.isFinite(salary) || !Number.isFinite(down) || !Number.isFinite(tenure)) return null
-  if (salary <= 0 || down <= 0 || tenure < 1) return null
+  if (salary <= 0 || down < 0 || tenure < 1) return null
   if (!Number.isFinite(usedCar.price) || usedCar.price <= 0) return null
   if (!Number.isFinite(usedCar.monthsRemaining) || usedCar.monthsRemaining <= 0) return null
   if (!Number.isFinite(usedCar.ageNow) || usedCar.ageNow < 0) return null

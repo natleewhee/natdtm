@@ -344,15 +344,20 @@ export function minDownFor(price: number, loanCap: number): number {
  * @param {number} ves - VES rebate (positive) or surcharge (negative), in dollars.
  * @param {boolean} pureEV - Whether the car qualifies for EEAI.
  * @param {Date|string|number} [registeredOn=new Date()] - Registration date, which decides whether EEAI still exists.
- * @returns {{grossArf: number, vesAmount: number, eeai: number, netArf: number}} The ARF breakdown.
+ * @returns {{grossArf: number, vesAmount: number, eeai: number, netArf: number, parfArf: number}} The ARF breakdown.
+ *   `parfArf` is what a PARF rebate is a share of: ARF net of rebates, but without a VES
+ *   surcharge, which LTA leaves out of the PARF rebate.
  */
-export function calcNetARF(omv: number, ves: number, pureEV: boolean, registeredOn: Date|string|number = new Date()): {grossArf: number, vesAmount: number, eeai: number, netArf: number} {
+export function calcNetARF(omv: number, ves: number, pureEV: boolean, registeredOn: Date|string|number = new Date()): {grossArf: number, vesAmount: number, eeai: number, netArf: number, parfArf: number} {
   // Gross ARF → minus VES rebate/surcharge → minus EEAI for pure EVs only
   const grossArf = calcARF(omv || 0)
   const vesAmount = (ves ?? 0)
   const afterVES = Math.max(0, grossArf - vesAmount)
   const eeai = pureEV ? calcEEAI(afterVES, registeredOn) : 0
-  return { grossArf, vesAmount, eeai, netArf: Math.max(0, afterVES - eeai) }
+  return {
+    grossArf, vesAmount, eeai, netArf: Math.max(0, afterVES - eeai),
+    parfArf: Math.max(0, grossArf - Math.max(0, vesAmount) - eeai),
+  }
 }
 
 /**
@@ -512,11 +517,11 @@ export function calcPriceGap(car: Record<string, any>, liveCOEPremium: number | 
 export function calcDepr(car: Record<string, any>, y: number, liveCOEPremium: number | null = null): {grossArf: number, netArf: number, eeai: number, coePaid: number, parf: number, coeRebate: number, paperValue: number, totalDepr: number, annualDepr: number, monthlyDepr: number} {
   const pureEV = isPureEV(car)
   const ves = newCarVes(car)
-  const { grossArf, netArf, eeai } = calcNetARF(car.omv, ves, pureEV)
+  const { grossArf, netArf, eeai, parfArf } = calcNetARF(car.omv, ves, pureEV)
   const coe = getCOEPremium(car, liveCOEPremium)
   // A car bought today is registered today, so it gets the current schedule
   // unless the caller pins one (car.parfRegime).
-  const parf = calcPARF(netArf, y, car.parfRegime)
+  const parf = calcPARF(parfArf, y, car.parfRegime)
   const coeR = calcCOERebate(coe, Math.max(0, 120 - y * 12))
   const paper = parf + coeR
   const totalDepr = car.price - paper
@@ -553,7 +558,7 @@ export function calc(salary: number, down: number, tenure: number, car: Record<s
   mySharePct = Number(mySharePct)
   if (!Number.isFinite(mySharePct) || mySharePct < 0 || mySharePct > 100) mySharePct = 100
   if (!car || !Number.isFinite(salary) || !Number.isFinite(down) || !Number.isFinite(tenure)) return null
-  if (salary <= 0 || down <= 0 || tenure < 1 || tenure > 10) return null
+  if (salary <= 0 || down < 0 || tenure < 1 || tenure > 10) return null
   if (!Number.isFinite(car.price) || car.price <= 0) return null
 
   const tier = RATE_TIERS.find(t => t.id === car.rateTier) ?? RATE_TIERS[0]
@@ -643,10 +648,15 @@ export function calcCeiling(salary: number, down: number, tenure: number, existi
   const maxMonthly = Math.min(maxMonthlyComfort, maxMonthlyTdsr)
   const tdsrBinding = maxMonthlyTdsr < maxMonthlyComfort
   const months = tenure * 12
-  const rate = 0.0208
+  // The dearest car-loan rate, so a price under the ceiling is never rated
+  // above 30% of take-home when the car turns out to be petrol.
+  const rate = Math.max(...RATE_TIERS.map(t => t.rate))
   const maxLoan = maxMonthly * months / (1 + rate * tenure)
-  const affordA = Math.min(maxLoan / 0.70, down > 0 ? down / 0.30 : maxLoan / 0.70)
-  const affordB = Math.min(maxLoan / 0.60, down > 0 ? down / 0.40 : maxLoan / 0.60)
+  // Two limits on price: the cash must cover the minimum downpayment, and the
+  // cash plus the largest loan you can service must cover the whole price.
+  // With no cash given yet, assume the smallest downpayment allowed.
+  const afford = (ltv: number) => down > 0 ? Math.min(down / (1 - ltv), down + maxLoan) : maxLoan / ltv
+  const affordA = afford(0.70), affordB = afford(0.60)
   return { catA:Math.floor(affordA/1000)*1000, catB:Math.floor(affordB/1000)*1000,
            takeHome, maxMonthly, maxMonthlyComfort, maxMonthlyTdsr, tdsrBinding }
 }

@@ -17,14 +17,14 @@ function calcTotal(car: Record<string, any>, coe: number, asOf: string) {
   // ARF after the car's emissions rebate or surcharge (and EEAI for a pure EV
   // registered before 2027), the same path the DriveReady calculator uses.
   const ves = (car.vesBand ? vesForBand(car.vesBand, asOf) : null) ?? car.ves ?? 0
-  const { netArf } = calcNetARF(car.omv, ves, isPureEV(car), asOf)
+  const { netArf, parfArf } = calcNetARF(car.omv, ves, isPureEV(car), asOf)
   const govtExCOE = car.omv + netArf + exciseAndGst(car.omv) + REGISTRATION_FEE
   const minDown = minDownFor(totalPrice, car.loanCap)
   const loan = totalPrice - minDown
   const rate = RATES[car.rateTier] || 0.026
   const interest = loan * rate * car.tenure
   const monthly = (loan + interest) / (car.tenure * 12)
-  const parfAt7 = calcPARF(netArf, 7, parfRegimeFor(asOf))
+  const parfAt7 = calcPARF(parfArf, 7, parfRegimeFor(asOf))
   const coeRebateAt7 = (Math.max(0, 120 - 84) / 120) * coe
   const totalPaid = minDown + (loan + interest)
   const trueOwnership7yr = totalPaid - parfAt7 - coeRebateAt7
