@@ -101,3 +101,68 @@ export function entryToDbRow(entry: Record<string, any>) {
     cat_b_bids: entry.catB.bids,
   }
 }
+
+// ── PQP and the premium a car actually paid ────────────────────────────────
+
+type Premiums = { catA: number, catB: number }
+
+/** The Singapore calendar month of a date, as 'YYYY-MM'. */
+export function sgMonth(d: Date): string {
+  return new Date(d.getTime() + 8 * 3_600_000).toISOString().slice(0, 7)
+}
+
+const average = (ns: number[]) => ns.reduce((a, b) => a + b, 0) / ns.length
+
+/**
+ * The Prevailing Quota Premium for a month: the average of every quota
+ * premium in the last three months that had a bidding exercise before it,
+ * rounded up to the dollar. That reproduces LTA's published figures (M11
+ * table), e.g. S$129,150 / S$123,155 for January 2027.
+ * Source: https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/coe-renewal.html
+ * @param history - Bidding exercises, in any order.
+ * @param month - The renewal month, 'YYYY-MM'.
+ * @returns The premiums and the months averaged, or null without three months of bids.
+ */
+export function pqpFor(history: Record<string, any>[], month: string): (Premiums & { months: string[] }) | null {
+  const months = [...new Set(history.map((e) => e.month as string))].filter((m) => m < month).sort().slice(-3)
+  if (months.length < 3) return null
+  const bids = history.filter((e) => months.includes(e.month))
+  return {
+    catA: Math.ceil(average(bids.map((e) => e.catA.premium))),
+    catB: Math.ceil(average(bids.map((e) => e.catB.premium))),
+    months,
+  }
+}
+
+/**
+ * Roughly what a car paid for its current COE, from when that COE started.
+ * A rebate for unused months is a share of the premium PAID, not of today's.
+ * A car older than its COE has renewed it, so it paid that month's PQP, or half
+ * of it for five years. Both give a rebate of PQP x months left / 120, so the
+ * premiums returned are always the full ten-year figure.
+ * @returns null when the history doesn't reach back that far.
+ */
+export function coePaidFor(history: Record<string, any>[], { monthsRemaining, ageYears, now = new Date() }: { monthsRemaining: number, ageYears: number, now?: Date }): (Premiums & { month: string, renewed: boolean, fiveYear: boolean }) | null {
+  let elapsed = Math.max(0, 120 - monthsRemaining)
+  // Ages come in whole years, so allow one before calling it a renewal.
+  const renewed = ageYears > elapsed / 12 + 1
+  // Nobody renews a COE years before it runs out: if ten years ago puts the
+  // renewal well before the car turned ten, it was a five-year one.
+  const fiveYear = renewed && monthsRemaining <= 60 && ageYears - elapsed / 12 < 9
+  if (fiveYear) elapsed = 60 - monthsRemaining
+  const [y, m] = sgMonth(now).split('-').map(Number)
+  const start = new Date(Date.UTC(y, m - 1 - elapsed, 1)).toISOString().slice(0, 7)
+  if (renewed) {
+    const p = pqpFor(history, start)
+    return p && { catA: p.catA, catB: p.catB, month: start, renewed, fiveYear }
+  }
+  // The month's own bids, or the last ones before it (none ran in mid-2020).
+  const month = history.map((e) => e.month as string).filter((x) => x <= start).sort().at(-1)
+  if (!month) return null
+  const bids = history.filter((e) => e.month === month)
+  return {
+    catA: Math.round(average(bids.map((e) => e.catA.premium))),
+    catB: Math.round(average(bids.map((e) => e.catB.premium))),
+    month: start, renewed, fiveYear,
+  }
+}

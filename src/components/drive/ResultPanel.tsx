@@ -43,7 +43,7 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
     <div style={{flex:1,background:C.surface,border:`1.5px dashed ${C.border}`,borderRadius:C.rL,display:'flex',alignItems:'center',justifyContent:'center',minHeight:220,boxShadow:C.shadow}}>
       <div style={{textAlign:'center'}}>
         <div style={{fontSize:28,marginBottom:10,opacity:0.2}}>◻</div>
-        <div style={{fontSize:C.sm,color:C.faint,fontWeight:500}}>Select a car to see results</div>
+        <div style={{fontSize:C.sm,color:C.faint,fontWeight:500}}>Your answer appears here once salary, cash and a car are in</div>
       </div>
     </div>
   )
@@ -141,7 +141,7 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
             {!canDown ? (
               <p style={{fontSize:C.sm,color:C.text,lineHeight:1.75,margin:0}}>
                 You&apos;re short <strong style={{color:C.primary}}>{SGD(shortfall)}</strong> of the minimum downpayment ({100-car.loanCap}% of price). This car isn&apos;t financeable at your current cash on hand, regardless of tenure.
-                {suggestions.ceiling && <> At your current salary and cash, your affordability ceiling is roughly <strong style={{color:C.primary}}>{SGD(Math.max(suggestions.ceiling.catA, suggestions.ceiling.catB))}</strong>, worth looking at cars in that range.</>}
+                {suggestions.ceiling && down > 0 && <> At your current salary and cash, your affordability ceiling is roughly <strong style={{color:C.primary}}>{SGD(Math.max(suggestions.ceiling.catA, suggestions.ceiling.catB))}</strong>, worth looking at cars in that range.</>}
               </p>
             ) : (
               <div style={{display:'flex',flexDirection:'column',gap:8}}>
@@ -155,7 +155,7 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
                     → Extend to <strong style={{color:C.primary}}>{suggestions.minTenure} year{suggestions.minTenure>1?'s':''}</strong> (from {rTenure}) to clear {tdsrExceeded ? 'both the 30% comfort limit and the bank\'s TDSR ceiling' : <>both and reach <strong style={{color:C.accent}}>Affordable</strong></>} at your current downpayment.
                   </p>
                 )}
-                {suggestions.extraDown == null && suggestions.minTenure == null && suggestions.ceiling && (
+                {suggestions.extraDown == null && suggestions.minTenure == null && suggestions.ceiling && down > 0 && (
                   <p style={{fontSize:C.sm,color:C.text,lineHeight:1.6,margin:0}}>
                     Neither more cash down nor a longer tenure alone gets this to Affordable within a 7-year loan. Your current affordability ceiling is roughly <strong style={{color:C.primary}}>{SGD(Math.max(suggestions.ceiling.catA, suggestions.ceiling.catB))}</strong>, worth comparing against a lower-priced car.
                   </p>
@@ -195,9 +195,10 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
             <DepreciationCard r={r} tenure={rTenure} visible={metricsIn}/>
             <RunningCostCard r={r} visible={metricsIn}/>
           </ExploreSection>
-          <ExploreSection title="If COE prices move">
+          {/* A used car's rebate is fixed by what its COE cost, whatever COE does next. */}
+          {!car.coePaid && <ExploreSection title="If COE prices move">
             <CoeSensitivity r={r} tenure={rTenure}/>
-          </ExploreSection>
+          </ExploreSection>}
         </div>
         {!slim && (
           <SaveResultImage card={{

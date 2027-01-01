@@ -39,6 +39,7 @@ function annualCost(totalOut: number, totalRecovered: number, years: number) {
 //   carAge,          current age in years
 //   monthsRemaining, COE months left
 //   pqp,             current PQP for this car's category
+//   coePaid,         premium this car paid for its COE (its rebate is a share of it)
 //   omv,             car's OMV (for PARF calc)
 //   ves,             VES rebate (for net ARF)
 //   isEV,            for EEAI calc
@@ -48,7 +49,7 @@ function annualCost(totalOut: number, totalRecovered: number, years: number) {
 //   now,             optional Date (tests); dates the car's registration
 // }
 export function calcRenewOption(inputs: Record<string, any>) {
-  const { carAge, monthsRemaining, pqp, omv, ves, isEV,
+  const { carAge, monthsRemaining, pqp, coePaid = pqp, omv, ves, isEV,
           brandKey, renewYears, customMaintenance, now = new Date() } = inputs
 
   // LTA rule: 5yr = 50% PQP, 10yr = 100% PQP
@@ -63,7 +64,7 @@ export function calcRenewOption(inputs: Record<string, any>) {
   const netArf = Math.max(0, arf - eeai)
   const regime = parfRegimeForAge(carAge, now)
   const parfNow = calcPARF(netArf, carAge, regime)
-  const coeRebateNow = calcCOERebate(pqp, monthsRemaining) // approx using current PQP
+  const coeRebateNow = calcCOERebate(coePaid, monthsRemaining)
   const opportunityCost = parfNow + coeRebateNow
 
   // Maintenance over renewal period
@@ -234,19 +235,26 @@ export function getVerdict(options: any[]) {
   const pctDearer = second.annual > 0 ? ((second.annual - cheapest.annual) / cheapest.annual * 100) : 0
 
   const labels: Record<string, any> = { renew5: 'Renewing 5 years', renew10: 'Renewing 10 years', new: 'Buying new', used: 'Buying used' }
-  const cheapestLabel = cheapest.typeLabel || labels[cheapest.type + (cheapest.renewYears || '')]
+  const labelOf = (o: any): string => labels[o.type + (o.renewYears || '')] || o.typeLabel
+  const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
+  const cheapestLabel = labelOf(cheapest)
 
   let headline, rationale, caveats = []
 
-  if (pctDearer < 5) {
-    headline = 'The options are roughly equal'
-    rationale = `All options cost within 5% of each other per year. The decision comes down to personal preference: peace of mind from a new car, or keeping a familiar vehicle.`
-  } else if (pctDearer < 20) {
+  // Only what is actually close: a third option can still cost far more.
+  const close = sorted.filter((o) => o.annual - cheapest.annual < Math.abs(cheapest.annual) * 0.05)
+  if (close.length > 1) {
+    const rest = sorted.filter((o) => !close.includes(o))
+    const names = close.map(labelOf)
+    headline = rest.length ? `${names.slice(0, -1).join(', ')} and ${lower(names.at(-1)!)} cost about the same` : 'The options are roughly equal'
+    rationale = `${rest.length ? 'They are' : 'All options are'} within 5% of each other per year, so the choice comes down to preference: peace of mind from a newer car, or keeping a familiar one.`
+    if (rest.length) rationale += ` ${rest.map((o) => `${labelOf(o)} costs ${fmtSGD(o.annual - cheapest.annual)} a year more`).join('. ')}.`
+  } else if (pctDearer >= 0 && pctDearer < 20) {
     headline = `${cheapestLabel} appears slightly cheaper`
     rationale = `${cheapestLabel} costs roughly ${fmtSGD(diff)}/year less, a meaningful difference but not dramatic. Other factors like reliability, warranty, and your financial situation matter here.`
   } else {
     headline = `${cheapestLabel} is meaningfully cheaper`
-    rationale = `${cheapestLabel} costs roughly ${fmtSGD(diff)}/year less, a ${pctDearer.toFixed(0)}% difference that's hard to ignore from a purely financial standpoint.`
+    rationale = `${cheapestLabel} costs roughly ${fmtSGD(diff)}/year less, ${pctDearer >= 0 ? `a ${pctDearer.toFixed(0)}%` : 'a'} difference that's hard to ignore from a purely financial standpoint.`
   }
 
   // Specific caveats

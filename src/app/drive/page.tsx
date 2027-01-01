@@ -230,8 +230,8 @@ export default function DriveReadyPage() {
   const effCarA = conditionA === 'used' ? usedCarA : (carA && customPriceA ? { ...carA, price: parseInt(customPriceA.replace(/,/g,''), 10) } : carA)
   const effCarB = conditionB === 'used' ? usedCarB : (carB && customPriceB ? { ...carB, price: parseInt(customPriceB.replace(/,/g,''), 10) } : carB)
   const calcForSlot = (condition: string, ...args: any[]) => condition === 'used' ? (calcUsed as any)(...args) : (calc as any)(...args)
-  const rA = (calculated && effCarA)                      ? calcForSlot(conditionA, dSalary, dDown, dTenure, effCarA, liveCOE, dExistingDebt, carSharePct) : null
-  const rB = (calculated && effCarB && mode==='compare')   ? calcForSlot(conditionB, dSalary, dDown, dTenure, effCarB, liveCOE, dExistingDebt, carSharePct) : null
+  const rA = (calculated && downRaw !== '' && effCarA)                      ? calcForSlot(conditionA, dSalary, dDown, dTenure, effCarA, liveCOE, dExistingDebt, carSharePct) : null
+  const rB = (calculated && downRaw !== '' && effCarB && mode==='compare')   ? calcForSlot(conditionB, dSalary, dDown, dTenure, effCarB, liveCOE, dExistingDebt, carSharePct) : null
 
   // Accepts "80k"/"1.2m" shorthand alongside plain digits. The displayed
   // field (salary/down/existingDebt) is left as literal typed text while

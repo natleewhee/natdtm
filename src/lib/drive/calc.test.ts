@@ -345,7 +345,7 @@ test('calcDepr returns a zeroed shape rather than NaN for a malformed car', () =
 
 test('calc rejects invalid or absurd inputs instead of returning garbage', () => {
   assert.equal(calc(0, 50_000, 5, CAR), null)
-  assert.equal(calc(10_000, 0, 5, CAR), null)
+  assert.equal(calc(10_000, -1, 5, CAR), null)
   assert.equal(calc(10_000, 50_000, 0, CAR), null)
   assert.equal(calc(10_000, 50_000, 11, CAR), null)
   assert.equal(calc(10_000, 50_000, 5, (null as any)), null)
@@ -576,4 +576,35 @@ test('calcCeiling: an explicit 0% share removes the TDSR limit entirely (comfort
   assert.equal(zero!.maxMonthlyTdsr, Infinity)
   assert.equal(zero!.maxMonthly, zero!.maxMonthlyComfort)
   assert.equal(zero!.tdsrBinding, false)
+})
+
+test('no cash at all is an answer: how much more you need, not a blank', () => {
+  const r = calc(10_000, 0, 5, CAR)!
+  assert.equal(r.canDown, false)
+  approx(r.shortfall, 60_000)
+})
+
+test('calcCeiling agrees with calc: a car at the ceiling is affordable, one well above is not', () => {
+  const loanTiers = ['ice', 'green']
+  for (const [salary, down, tenure, debt] of [[6_000, 120_000, 7, 0], [7_000, 100_000, 7, 0], [10_000, 150_000, 5, 0], [10_000, 60_000, 7, 4_000], [2_000, 400_000, 7, 0]]) {
+    const c = calcCeiling(salary, down, tenure, debt)!
+    for (const [price, loanCap] of [[c.catA, 70], [c.catB, 60]]) {
+      for (const rateTier of loanTiers) {
+        const r = calc(salary, down, tenure, { ...CAR, price, loanCap, rateTier }, null, debt)!
+        assert.equal(r.verdict, 'Affordable', `${salary}/${down} at ${price}`)
+        assert.equal(r.tdsrExceeded, false)
+      }
+      const over = calc(salary, down, tenure, { ...CAR, price: price + 2_000, loanCap, rateTier: 'ice' }, null, debt)!
+      assert.ok(over.verdict !== 'Affordable' || over.tdsrExceeded, `${salary}/${down} just above ${price}`)
+    }
+  }
+})
+
+test('a VES surcharge is paid up front but never comes back in the PARF rebate', () => {
+  const plain = calcNetARF(30_000, 0, false), surcharged = calcNetARF(30_000, -30_000, false), rebated = calcNetARF(30_000, 10_000, false)
+  assert.equal(surcharged.netArf, plain.netArf + 30_000)
+  assert.equal(surcharged.parfArf, plain.parfArf)
+  assert.equal(rebated.parfArf, rebated.netArf)
+  const car = { ...CAR, omv: 30_000, vesBand: undefined, type: 'SUV', rateTier: 'ice' }
+  assert.equal(calcDepr({ ...car, ves: -30_000 }, 5).parf, calcDepr({ ...car, ves: 0 }, 5).parf)
 })

@@ -182,7 +182,7 @@ Example (OMV = S$50,000):
 
         {/* PARF */}
         <Section title="PARF: Preferential Additional Registration Fee rebate">
-          <BodyText>When you deregister your car (scrap or export), you get back a portion of the ARF you paid. This is the PARF rebate. It decreases the longer you keep the car.</BodyText>
+          <BodyText>When you deregister your car (scrap or export), you get back a portion of the ARF you paid. This is the PARF rebate. It decreases the longer you keep the car. A VES rebate or the EEAI lowers the ARF it is worked out on. A VES surcharge does not raise it: you pay the surcharge up front and never get any of it back.</BodyText>
           <Formula>{`PARF schedule: cars with COEs from the 2nd Feb 2026 bidding exercise onwards:
   Deregistered at year ≤5:    30% of ARF paid (capped at S$30,000)
   Deregistered at year 6:     25% of ARF paid (capped at S$30,000)
@@ -217,6 +217,10 @@ directly: the live Cat A/B premium from data.gov.sg's mirror of LTA's
 COE dataset when available, or the last-known fallback premium
 otherwise, matched to your car's own category (Cat A: OMV ≤ S$20,000,
 Cat B: above).
+
+A used car gets back a share of what its own COE cost, so for one of
+those we use the average premium in the month its COE started (or that
+month's renewal price, if the COE was renewed).
 
 This is an estimate where fallback figures are used. Actual COE
 premiums change every bidding exercise.`}</Formula>

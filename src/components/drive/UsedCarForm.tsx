@@ -4,6 +4,9 @@ import { useState, useEffect } from 'react'
 import { C, RATE_TIERS } from '@/lib/drive/theme'
 import { parseMoneyOrNull } from '@/lib/shared/money'
 import { MAINTENANCE_BY_BRAND } from '@/lib/drive/maintenance'
+import { coePaidFor } from '@/lib/drive/coe-history'
+import { SGD } from '@/lib/shared/money'
+import { useCoeHistory } from './useCoeHistory'
 import { Slider } from '@/components/shared/inputs'
 
 const BRAND_OPTIONS = Object.entries(MAINTENANCE_BY_BRAND)
@@ -32,6 +35,10 @@ export function UsedCarForm({ slot, onChange }: { slot?: any; onChange?: any; })
   const [rateTier, setRateTier] = useState('ice')
   const [isElectric, setIsElectric] = useState(false)
 
+  const history = useCoeHistory()
+  const coePaid = history ? coePaidFor(history, { monthsRemaining, ageYears: ageNow }) : null
+  const coeCat = (parseMoneyOrNull(omvText) ?? 0) <= 20000 ? 'catA' : 'catB'
+
   const blurPrice = () => { const p = parseMoneyOrNull(priceText); if (p != null) setPriceText(p.toLocaleString('en-SG')) }
   const blurOmv = () => { const p = parseMoneyOrNull(omvText); if (p != null) setOmvText(p.toLocaleString('en-SG')) }
 
@@ -43,12 +50,12 @@ export function UsedCarForm({ slot, onChange }: { slot?: any; onChange?: any; })
       price, omv, ves: 0, ageNow, monthsRemaining, mileage, brandKey, rateTier,
       type: isElectric ? 'Electric' : '',
       name: `Used car (${BRAND_OPTIONS.find(b => b.key === brandKey)?.label ?? brandKey})`,
-      short: 'Used car',
+      short: 'Used car', coePaid,
     })
     // onChange intentionally omitted — it's a fresh closure each render from
     // the parent and including it would re-fire this effect every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [priceText, omvText, ageNow, monthsRemaining, mileage, brandKey, rateTier, isElectric])
+  }, [priceText, omvText, ageNow, monthsRemaining, mileage, brandKey, rateTier, isElectric, history])
 
   const ageAtExpiry = ageNow + monthsRemaining / 12
   const canGetPARF = ageAtExpiry <= 10
@@ -82,7 +89,7 @@ export function UsedCarForm({ slot, onChange }: { slot?: any; onChange?: any; })
           <p style={{marginTop:5,fontSize:C.xs,color:C.muted,lineHeight:1.5}}>From the log card or OneMotoring; determines Cat A/B and PARF</p>
         </div>
         <Slider id={`used-age-${slot}`} showRange={false} label="Age of car now" value={ageNow} onChange={setAgeNow} min={1} max={10} unit=" years"/>
-        <Slider id={`used-coe-months-${slot}`} showRange={false} label="COE months remaining" value={monthsRemaining} onChange={setMonthsRemaining} min={1} max={119} unit=" months" hint="Check the log card or OneMotoring"/>
+        <Slider id={`used-coe-months-${slot}`} showRange={false} label="COE months remaining" value={monthsRemaining} onChange={setMonthsRemaining} min={1} max={119} unit=" months" hint={coePaid && omvText ? `Check the log card or OneMotoring. A COE from ${coePaid.month} cost about ${SGD(coePaid.fiveYear ? coePaid[coeCat] / 2 : coePaid[coeCat])}, which sets what you get back` : 'Check the log card or OneMotoring'}/>
         <Slider id={`used-mileage-${slot}`} showRange={false} label="Mileage" value={mileage} onChange={setMileage} min={10000} max={200000} step={5000} unit=" km" hint="Higher mileage raises the maintenance estimate"/>
         <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:12}}>
           <div>
