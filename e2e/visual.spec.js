@@ -4,12 +4,15 @@ import { test, expect } from '@playwright/test'
 // consolidation (U18). The footer build-version stamp is masked because
 // it is regenerated on every build.
 //
-// Two things made these screenshots change without any change to the
-// pages, so both are pinned here:
-// - The date. TaxWise offers two income years from 1 January, and other
-//   copy reads the current year, so the clock is fixed.
-// - Hydration. The home page renders a placeholder until the browser has
-//   read the saved numbers, so the shot waits for the real view.
+// The home page renders a placeholder until the browser has read the
+// saved numbers, so the shot waits for the real view; otherwise its
+// height depends on when the screenshot lands. The clock is NOT pinned:
+// pages such as /tax work out the year on the server too, and a client
+// clock that disagrees with the server's causes a hydration mismatch
+// (React then re-renders the whole page and the theme shows half-switched).
+// TaxWise has offered two income years since 1 January 2027, so the real
+// date no longer changes its layout; the default year's label changes on
+// 1 May, a few words well under the diff threshold.
 //
 // Run with `npm run test:e2e:visual`. Excluded from the default
 // `npm run test:e2e` run (see playwright.config.js): baselines are
@@ -19,13 +22,8 @@ import { test, expect } from '@playwright/test'
 
 const PAGES = ['/', '/drive', '/drive/the-math', '/tax', '/insure', '/ledger']
 
-// A weekday in mid-year Singapore time, well away from the 1 January
-// income-year switch and from any dated statutory change.
-const CLOCK = '2026-07-15T10:00:00+08:00'
-
 for (const path of PAGES) {
   test(`visual: ${path}`, async ({ page }) => {
-    await page.clock.setFixedTime(CLOCK)
     await page.goto(path)
     await page.waitForLoadState('networkidle')
     await expect(page.locator('.dash--pending')).toHaveCount(0)

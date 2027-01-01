@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { calcAffordability, loanForPayment, lendingLimits, AFFORD_DEFAULTS, BANK_LTV_LIMITS, HDB_LOAN_LTV_PCT, TENURE_LIMITS } from './afford.ts'
+import { calcAffordability, loanForPayment, lendingLimits, AFFORD_DEFAULTS, BANK_LTV_LIMITS, HDB_LOAN_LTV_PCT, TENURE_LIMITS, HDB_LOAN_INCOME_CEILING } from './afford.ts'
 import { calcBSD } from './stampDuty.ts'
 
 const base = {
@@ -211,4 +211,15 @@ test('HDB loan ends at least 20 years before the lease does', () => {
   assert.deepEqual(lendingLimits({ propertyKind: 'hdb', loanSource: 'hdb', tenureYears: 25, remainingLease: 40, age: 50 }).tenureCap, { years: 15, reason: 'age' })
   assert.equal(lendingLimits({ propertyKind: 'hdb', loanSource: 'hdb', tenureYears: 25, remainingLease: 90 }).tenureCap, null)
   assert.equal(calcAffordability({ ...base, propertyKind: 'hdb', loanSource: 'hdb', ratePct: 2.6, remainingLease: 20 }).maxPrice, 0)
+})
+
+test('HDB loan: checks the household income ceiling (S$16,000 families, S$8,000 singles)', () => {
+  assert.deepEqual(HDB_LOAN_INCOME_CEILING, { family: 16_000, single: 8_000 })
+  const hdb = { ...base, propertyKind: 'hdb' as const, loanSource: 'hdb' as const, ratePct: 2.6 }
+  assert.deepEqual(calcAffordability({ ...hdb, grossMonthlyIncome: 16_000 }).hdbLoanIncome, { ceiling: 16_000, ok: true })
+  assert.deepEqual(calcAffordability({ ...hdb, grossMonthlyIncome: 16_001 }).hdbLoanIncome, { ceiling: 16_000, ok: false })
+  assert.deepEqual(calcAffordability({ ...hdb, household: 'single', grossMonthlyIncome: 9_000 }).hdbLoanIncome, { ceiling: 8_000, ok: false })
+  // The check is reported on an empty result too, and never for bank loans.
+  assert.equal(calcAffordability({ ...hdb, household: 'single', grossMonthlyIncome: 9_000, cash: 0, cpfOA: 0 }).hdbLoanIncome?.ok, false)
+  assert.equal(calcAffordability({ ...base, propertyKind: 'hdb' }).hdbLoanIncome, null)
 })

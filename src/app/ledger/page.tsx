@@ -123,7 +123,17 @@ export default function MyLedgerPage() {
       setRestoredNote(true)
     }
     // Your age is already known from setup or another tool.
-    setAssumptions((a) => ({ ...a, currentAge: orKnown(a.currentAge, knownBasics(mn).age), salary: orKnown(a.salary, knownBasics(mn).monthlySalary) }))
+    const known = knownBasics(mn)
+    const savedA = saved?.assumptions ?? saved ?? {}
+    setAssumptions((a) => ({
+      ...a,
+      currentAge: orKnown(a.currentAge, known.age),
+      salary: orKnown(a.salary, known.monthlySalary),
+      // RetireWell's plan, when this planner has none of its own saved.
+      retirementAge: !savedA.retirementAge && known.retirementAge ? known.retirementAge : a.retirementAge,
+      lifeExpectancy: !savedA.lifeExpectancy && known.planUntilAge ? known.planUntilAge : a.lifeExpectancy,
+      reference: orKnown(a.reference, known.retirementSpend),
+    }))
     setHasRestored(true)
   }, [])
 

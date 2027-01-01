@@ -4,7 +4,7 @@ import { fillKnown, knownBasics, orKnown } from './basics.ts'
 
 test('nothing known: every basic is blank', () => {
   for (const d of [null, undefined, {}]) {
-    assert.deepEqual(knownBasics(d), { age: '', residency: '', monthlySalary: '', annualBonus: '', monthlySpend: '', outstandingDebt: '', monthlyLoans: '', propertyType: '' })
+    assert.deepEqual(knownBasics(d), { age: '', residency: '', monthlySalary: '', annualBonus: '', monthlySpend: '', outstandingDebt: '', monthlyLoans: '', propertyType: '', retirementAge: '', retirementSpend: '', planUntilAge: '' })
   }
 })
 
@@ -52,4 +52,14 @@ test('a typed value is never replaced', () => {
   assert.equal(orKnown('8000', '9000'), '8000')
   assert.equal(orKnown('', '9000'), '9000')
   assert.equal(orKnown(undefined, ''), '')
+})
+
+test('retirement plans carry between RetireWell and MyLedger, the one saved last winning', () => {
+  const b = knownBasics({
+    retire: { inputsSavedAt: 100, inputs: { retirementAge: '60', desiredMonthlyWithdrawal: '4,000', lifeExpectancy: '95' } },
+    ledger: { inputsSavedAt: 200, inputs: { assumptions: { retirementAge: '62', reference: '3500', lifeExpectancy: '' } } },
+  })
+  assert.equal(b.retirementAge, '62')
+  assert.equal(b.retirementSpend, '3500')
+  assert.equal(b.planUntilAge, '95')
 })

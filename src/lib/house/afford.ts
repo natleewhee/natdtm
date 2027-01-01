@@ -12,7 +12,7 @@
 import { calcBSD } from './stampDuty.ts'
 
 /** Date of the most recent change to the rules below: HDB's loan LTV cut from 80% to 75% (20 Aug 2024). */
-export const LENDING_RULES_AS_OF = '2024-08-20'
+export const LENDING_RULES_AS_OF = '2026-08-24'
 
 export const AFFORD_TDSR_LIMIT = 0.55
 
@@ -36,6 +36,13 @@ export const HDB_LOAN_LTV_PCT = 75
  * the shortest of 25 years, 65 minus the buyers' average age, and the
  * remaining lease minus 20 years.
  */
+/**
+ * HDB lends only to households at or under these gross incomes a month
+ * (HDB Flat Eligibility letters applied for from 24 Aug 2026; the family
+ * ceiling was S$14,000 and the singles one S$7,000 before that).
+ */
+export const HDB_LOAN_INCOME_CEILING = { family: 16_000, single: 8_000 }
+
 export const TENURE_LIMITS = {
   bankHdbMax: 30, bankHdbFullLtv: 25,
   bankOtherMax: 35, bankOtherFullLtv: 30,
@@ -85,6 +92,8 @@ export type AffordInputs = {
   hdbGrant?: number
   /** Years left on the flat's lease. An HDB loan must end 20 years before the lease does. Omit to skip. */
   remainingLease?: number
+  /** Who is buying, for HDB's loan income ceiling: a family (the default) or a single. */
+  household?: 'family' | 'single'
   msrPct?: number
   bankStressPct?: number
   hdbStressPct?: number
@@ -126,6 +135,8 @@ export type AffordResult = {
   ltvPct: number
   minCashPct: number
   ltvReason: LtvReason
+  /** HDB loans only: the household income ceiling that applies, and whether the income entered is within it. Null for bank loans. */
+  hdbLoanIncome: null | { ceiling: number, ok: boolean }
 }
 
 /**
@@ -240,13 +251,17 @@ export function calcAffordability(i: AffordInputs): AffordResult {
     return { loan, down, bsd, absdAmt, total, cashNeeded, grantUsed, ok: cashNeeded <= cash + 0.5 }
   }
 
+  const hdbLoanIncome = i.loanSource === 'hdb'
+    ? (() => { const ceiling = HDB_LOAN_INCOME_CEILING[i.household === 'single' ? 'single' : 'family']; return { ceiling, ok: income <= ceiling } })()
+    : null
+
   let lo = 0, hi = 5_000_000
   if (!check(1_000).ok || budget <= 0 || years <= 0) {
     return {
       maxPrice: 0, maxLoan: 0, monthlyPayment: 0, incomeBudgetPerMonth: budget, incomeTest,
       upfront: { downpayment: 0, bsd: 0, absd: 0, legalFees: legal, total: legal, cashNeeded: legal, grant: 0 },
       binding: budget <= 0 || years <= 0 ? incomeTest : 'funds', stressPct, msrApplies, tdsrApplies,
-      tenureYears: years, tenureCap: limits.tenureCap, ltvPct, minCashPct, ltvReason,
+      tenureYears: years, tenureCap: limits.tenureCap, ltvPct, minCashPct, ltvReason, hdbLoanIncome,
     }
   }
   for (let k = 0; k < 60; k++) {
@@ -272,6 +287,6 @@ export function calcAffordability(i: AffordInputs): AffordResult {
     incomeTest,
     upfront: { downpayment: Math.round(r.down), bsd: Math.round(r.bsd), absd: Math.round(r.absdAmt), legalFees: legal, total: Math.round(r.total), cashNeeded: Math.round(r.cashNeeded), grant: Math.round(r.grantUsed) },
     binding, stressPct, msrApplies, tdsrApplies,
-    tenureYears: years, tenureCap: limits.tenureCap, ltvPct, minCashPct, ltvReason,
+    tenureYears: years, tenureCap: limits.tenureCap, ltvPct, minCashPct, ltvReason, hdbLoanIncome,
   }
 }

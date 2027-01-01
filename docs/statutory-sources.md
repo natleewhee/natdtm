@@ -62,12 +62,13 @@ Personal Income Tax Rebate: IRAS's tax-rates page (checked 2026-11-30) lists a r
 
 ## CPF LIFE — `src/lib/retire/cpfLife.ts` (`CPF_LIFE_AS_OF = '2026-06-16'`)
 
-RetireWell shows a CPF LIFE estimate beside its verdict; the verdict itself still treats OA + SA as a self-managed pot. CPF publishes no payout formula, so the estimate is read off CPF's illustration (linear between the sums, through zero) and scaled to the user's cohort by the ratio of that cohort's projected FRS to 2026's.
+RetireWell counts the CPF LIFE estimate in its verdict: the money that buys CPF LIFE leaves the pot you draw down, and the payout from 65 covers part of the monthly need (valued in retirement-year dollars). MyLedger's scenario planner does the same. CPF publishes no payout formula, so the estimate is read off CPF's illustration (linear between the sums, through zero) and scaled to the user's cohort by the ratio of that cohort's projected FRS to 2026's.
 
 | Constant | Value | Source | Verified |
 |---|---|---|---|
 | `CPF_LIFE_TABLE_2026` | Standard Plan, male, members turning 55 in 2026. RA at 55 → monthly payout from 65 / from 70: BRS S$110,200 → S$950 / S$1,280; FRS S$220,400 → S$1,780 / S$2,380; ERS S$440,800 → S$3,440 / S$4,580 | [CPFB — How much CPF payouts can I get every month?](https://www.cpf.gov.sg/service/article/how-much-cpf-payouts-can-i-get-every-month) (last updated 16 Jun 2026) | 2027-01-01 ✓ |
 | `CPF_LIFE_RA_GROWTH_55_TO_65` | 330,100 ÷ 220,400: CPF's own projection of the FRS from 55 to 65 in the same table, used to read a 55-to-64-year-old's current RA back to 55 | same | 2027-01-01 ✓ |
+| `payoutAtStartAge` / `CPF_LIFE_START_AGE_MIN` / `_MAX` | Payouts can start at any age from 65 to 70. Between the table's from-65 and from-70 figures the app steps by the same ratio each year (about 6% a year for the Full Retirement Sum: (2,380 ÷ 1,780)^(1/5)); this in-between step is the app's own reading, not a CPF figure | same | 2027-01-01 ✓ |
 
 ## SRS withdrawal — `src/lib/retire/srs.ts` (`SRS_AS_OF = '2026-01-01'`)
 
@@ -122,9 +123,9 @@ Two schedules, chosen by when the car's COE was issued (`parfRegimeFor` / `parfR
 
 `COE_FALLBACK` is a stale-data fallback only; the live figure comes from data.gov.sg's mirror of LTA's COE Bidding Results. Freshness is surfaced on `/drive/data-status`. Not re-verified here — it self-heals from the live feed.
 
-## Home affordability — `src/lib/house/afford.ts` (`LENDING_RULES_AS_OF = '2024-08-20'`)
+## Home affordability — `src/lib/house/afford.ts` (`LENDING_RULES_AS_OF = '2026-08-24'`)
 
-`LENDING_RULES_AS_OF` is the date of the last change to these rules (HDB's loan LTV cut to 75%). The 55% TDSR (`AFFORD_TDSR_LIMIT`, same as `TDSR_LIMIT` in `drive/calc.ts`) and the BSD schedule (`calcBSD`, see Stamp duty above) are audited elsewhere in this register. The page lets the user type a stricter stress rate, LTV or cash share; the defaults below are the rules.
+`LENDING_RULES_AS_OF` is the date of the last change to these rules (HDB's higher income ceilings for its loans, from 24 Aug 2026; before that, the loan LTV cut to 75% on 20 Aug 2024). The 55% TDSR (`AFFORD_TDSR_LIMIT`, same as `TDSR_LIMIT` in `drive/calc.ts`) and the BSD schedule (`calcBSD`, see Stamp duty above) are audited elsewhere in this register. The page lets the user type a stricter stress rate, LTV or cash share; the defaults below are the rules.
 
 | Constant | Value | Source | Verified |
 |---|---|---|---|
@@ -133,18 +134,19 @@ Two schedules, chosen by when the car's COE was issued (`parfRegimeFor` / `parfR
 | `AFFORD_DEFAULTS.bankStressPct` / `hdbStressPct` | Banks: the higher of 4% p.a. and the loan's rate (OTP from 30 Sep 2022). HDB loans: the higher of 3% p.a. and HDB's rate (HLE applications from 30 Sep 2022) | [MAS — Measures of 30 Sep 2022](https://www.mas.gov.sg/news/media-releases/2022/measures-to-promote-sustainable-conditions-in-the-property-market-by-ensuring-prudent-borrowing-and-moderating-demand), HDB page above | 2027-01-01 ✓ |
 | `BANK_LTV_LIMITS` | No other housing loan: 75% LTV with 5% minimum cash, or 55% with 10% cash; one outstanding: 45% / 25%, 25% cash; two or more: 35% / 15%, 25% cash. The lower figure applies when the tenure is over 30 years (25 for HDB flats) or the loan runs past age 65 (OTP from 6 Jul 2018) | [MAS — Loan tenure and LTV limits](https://www.mas.gov.sg/regulation/explainers/new-housing-loans/loan-tenure-and-loan-to-value-limits) | 2027-01-01 ✓ |
 | `HDB_LOAN_LTV_PCT` | 75% (cut from 80% for complete resale applications and BTO exercises from 20 Aug 2024); no cash minimum | HDB page above; [Mothership — HDB loan LTV lowered to 75% (Aug 2024)](https://mothership.sg/2024/08/lower-hdb-loan-limit-grants) | 2027-01-01 ✓ |
+| `HDB_LOAN_INCOME_CEILING` | An HDB loan needs household income of S$16,000 a month or less (families and joint singles), or S$8,000 for a single buying alone; raised from S$14,000 and S$7,000 for HDB Flat Eligibility letters applied for from 24 Aug 2026. The page warns past the ceiling and still shows the HDB-loan figures | [HDB — Increase in income ceilings (22 Aug 2026)](https://www.hdb.gov.sg/hdb-pulse/news/2026/increase-in-income-ceilings-and-greater-support-for-families-with-children), [its Annex A (PDF)](https://www.hdb.gov.sg/-/media/hdb-pulse/news/2026/increase-in-income-ceilings-and-greater-support-for-families-with-children/Annex-A.pdf?sc_lang=en), [Mothership — effective date](https://mothership.sg/2026/08/bto-income-ceiling/) | 2027-01-01 ✓ |
 | `TENURE_LIMITS` | Bank loans: HDB flats up to 30 years, other homes (ECs included) up to 35. HDB loan: the shortest of 25 years, 65 minus the buyers' average age (joint buyers: income-weighted average age, per MAS), and the remaining lease minus 20 years (`hdbLeaseBuffer`, applied when the user enters the lease) | MAS and HDB pages above | 2027-01-01 ✓ |
 
 Not modelled: variable-income haircuts, the LTV cut banks make for a short lease, and the pro-rating of CPF use when the lease won't cover the youngest buyer to 95.
 
-## HDB grants — `src/lib/house/grants.ts` (`HDB_GRANTS_AS_OF = '2024-08-20'`)
+## HDB grants — `src/lib/house/grants.ts` (`HDB_GRANTS_AS_OF = '2026-08-24'`)
 
 Counted on `/house/afford` only when the user picks who is buying. Modelled for first-timer couples and families, first-timer singles aged 35 or older, and the Proximity grant for anyone; the half grants for a first-timer and second-timer couple are not.
 
 | Constant | Value | Source | Verified |
 |---|---|---|---|
 | `EHG_FAMILY_TABLE` | Enhanced CPF Housing Grant, first-timer couples and families, new or resale: S$120,000 at up to S$1,500 average monthly household income, falling by band to S$5,000 at S$8,501–9,000; none above S$9,000. Raised from S$80,000 for resale applications from 20 Aug 2024. Needs a buyer in continuous work for the 12 months before applying | [HDB — EHG amounts, couples and families (Aug 2024, PDF)](https://www.hdb.gov.sg/-/media/buying-a-flat/flat-grant-and-loan-eligibility/couples-and-families/enhanced-cpf-housing-grant/EHG-amount-Couples-and-Families-Aug-2024.pdf), [HDB — Letter to KEOs on the Aug 2024 measures](https://www.hdb.gov.sg/business/estate-agents-and-salespersons/letters-to-keos/Measures-to-Cool-the-HDB-Resale-Market-and-Provide-Greater-Support-for-First-time-Home-Buyers), [CPFB — Guide to the EHG and PHG](https://www.cpf.gov.sg/member/infohub/educational-resources/a-guide-to-enhanced-cpf-housing-and-proximity-grant) | 2027-01-01 ✓ |
-| `FAMILY_GRANT` | CPF Housing Grant for resale flats, first-timer families: S$80,000 (2- to 4-room), S$50,000 (5-room or bigger), for resale applications from 14 Feb 2023; household income ceiling S$16,000 a month | [MOF — Budget 2023 Annex E-1 (PDF)](https://www.mof.gov.sg/docs/librariesprovider3/budget2023/download/pdf/annexe1.pdf), [HDB MyNiceHome — HDB grants guide](https://www.mynicehome.gov.sg/get-started/hdb-grants-guide/) | 2027-01-01 ✓ |
+| `FAMILY_GRANT` | CPF Housing Grant for resale flats, first-timer families: S$80,000 (2- to 4-room), S$50,000 (5-room or bigger), for resale applications from 14 Feb 2023; household income ceiling S$16,000 a month (S$14,000 before 24 Aug 2026) | [MOF — Budget 2023 Annex E-1 (PDF)](https://www.mof.gov.sg/docs/librariesprovider3/budget2023/download/pdf/annexe1.pdf), [HDB MyNiceHome — HDB grants guide](https://www.mynicehome.gov.sg/get-started/hdb-grants-guide/) | 2027-01-01 ✓ |
 | `PROXIMITY_GRANT` | Proximity Housing Grant, resale flats, couples and families: S$30,000 living with parents or child, S$20,000 within 4 km | CPFB guide and MyNiceHome above | 2027-01-01 ✓ |
 | `EHG_SINGLES_TABLE` | EHG (Singles), first-timer single aged 35+ (or single child 35+ buying with parents): S$60,000 at up to S$750 average monthly income, falling by band to S$2,500 at S$4,251–4,500; none above S$4,500 | [HDB — EHG amounts, singles (Aug 2024, PDF)](https://www.hdb.gov.sg/-/media/buying-a-flat/flat-grant-and-loan-eligibility/singles/enhanced-cpf-housing-grant/EHG-amount-Singles-Aug-2024.pdf) | 2027-01-01 ✓ |
 | `SINGLES_GRANT` / `PROXIMITY_GRANT_SINGLES` | Resale flats, first-timer singles: S$40,000 (2- to 4-room), S$25,000 (5-room), income up to S$8,000; Proximity grant S$15,000 living with parents, S$10,000 within 4 km | MOF Budget 2023 Annex E-1 and MyNiceHome above | 2027-01-01 ✓ |
