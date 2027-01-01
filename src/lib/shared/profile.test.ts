@@ -22,7 +22,7 @@ const {
   clearHouseNumbers, clearDriveNumbers, clearRetireNumbers, clearFlowNumbers,
   listProfiles, createProfile, renameProfile, deleteProfile, setActiveProfile, getActiveProfileId,
   exportProfiles, importProfiles,
-  MAX_PROFILES, clearSynced,
+  MAX_PROFILES, clearSynced, clearActiveProfile,
 } = await import('./profile.ts')
 
 test('loadMyNumbers returns empty v8 defaults when nothing stored', () => {
@@ -579,6 +579,47 @@ test('deleting a non-active profile leaves the active one untouched', () => {
   deleteProfile((profileB as any))
   assert.equal(getActiveProfileId(), profileA)
   assert.equal(loadMyNumbers().house.cashProceeds, 111)
+})
+
+test('clearActiveProfile empties only the active profile and keeps its name', () => {
+  const ls = window.localStorage
+  ls.removeItem('ndtm_my_numbers_v1')
+  const profileA = getActiveProfileId()!
+  saveHouseNumbers({ cashProceeds: 111 })
+  const profileB = createProfile('B')!
+  saveHouseNumbers({ cashProceeds: 222 })
+  saveToolInputs('tax', { salary: '5000' })
+  ls.setItem(`driveready:garage:v1:${profileA}`, '[]')
+  ls.setItem(`driveready:garage:v1:${profileB}`, '[]')
+  ls.setItem('iga_score_history', '[{"score":50,"date":"2026-01-01"}]')
+  ls.setItem('driveready:inputs:v1', '{"salaryRaw":"5000"}')
+
+  assert.equal(clearActiveProfile(), true)
+  const data = loadMyNumbers()
+  for (const [slot, value] of Object.entries(data)) if (slot !== 'version') assert.equal(value, null, slot)
+  assert.deepEqual(listProfiles().map((p) => p.name), ['My Numbers', 'B'])
+  assert.notEqual(getActiveProfileId(), profileB, 'a new id is what remounts the open page')
+  assert.equal(ls.getItem(`driveready:garage:v1:${profileB}`), null)
+  assert.equal(ls.getItem('driveready:inputs:v1'), null)
+  assert.notEqual(ls.getItem(`driveready:garage:v1:${profileA}`), null)
+
+  setActiveProfile(profileA)
+  assert.equal(loadMyNumbers().house.cashProceeds, 111)
+  ls.removeItem(`driveready:garage:v1:${profileA}`)
+})
+
+test('clearActiveProfile reports a failed write and removes nothing', () => {
+  const ls = window.localStorage
+  ls.removeItem('ndtm_my_numbers_v1')
+  saveHouseNumbers({ cashProceeds: 111 })
+  const garage = `driveready:garage:v1:${getActiveProfileId()}`
+  ls.setItem(garage, '[]')
+  const setItem = ls.setItem
+  ls.setItem = () => { throw new Error('quota') }
+  try { assert.equal(clearActiveProfile(), false) } finally { ls.setItem = setItem }
+  assert.equal(ls.getItem(garage), '[]')
+  assert.equal(loadMyNumbers().house.cashProceeds, 111)
+  ls.removeItem(garage)
 })
 
 test('setActiveProfile ignores an unknown id', () => {

@@ -481,6 +481,40 @@ export function renameProfile(id: string, name: string) {
   notifyProfileChange()
 }
 
+// Numbers kept outside the store under a profile's id: DriveReady's saved
+// scenarios (src/lib/drive/garage.ts) and the pre-v7 score history.
+const profileKeys = (id: string) => [`driveready:garage:v1:${id}`, `${LEGACY_HISTORY_KEY}:${id}`]
+
+// Numbers kept under one key for the whole browser. The first two are
+// pre-profiles leftovers that would otherwise be adopted into the emptied
+// profile on the next read; the last is InsureCheck's ticked-off plan.
+const UNSCOPED_KEYS = [LEGACY_HISTORY_KEY, 'driveready:inputs:v1', 'iga_action_plan_checked']
+// InsureCheck's answers and result for this visit, which its results page
+// would save straight back into the profile.
+const SESSION_KEYS = ['iga_inputs', 'iga_result', 'iga_prev_score', 'iga_recheck']
+
+/**
+ * Empty the active profile: every tool's numbers, form inputs, history and
+ * goal. Its name and place in the list stay, and other profiles are
+ * untouched. It gets a new id, which is what makes ProfileScope remount
+ * the open page (here and in other tabs) instead of letting a filled-in
+ * form save itself back.
+ * @returns whether the write landed; nothing is removed when it did not
+ */
+export function clearActiveProfile(): boolean {
+  if (typeof window === 'undefined') return false
+  const store = loadStore()
+  const old = getActiveProfile(store)
+  const fresh = makeProfile(old.name)
+  store.profiles = store.profiles.map((p) => (p === old ? fresh : p))
+  store.activeProfileId = fresh.id
+  if (!saveStore(store)) return false
+  removeKeys([...profileKeys(old.id), ...UNSCOPED_KEYS])
+  for (const k of SESSION_KEYS) { try { window.sessionStorage.removeItem(k) } catch { /* ignore */ } }
+  notifyProfileChange()
+  return true
+}
+
 // Deletes a profile — refuses to delete the last remaining one, since
 // there must always be an active profile for every tool to read/write.
 // If the deleted profile was active, switches to whichever is first.
@@ -490,7 +524,7 @@ export function deleteProfile(id: string) {
   if (store.profiles.length <= 1) return false
   store.profiles = store.profiles.filter((p) => p.id !== id)
   if (store.activeProfileId === id) store.activeProfileId = store.profiles[0].id
-  saveStore(store)
+  if (saveStore(store)) removeKeys(profileKeys(id))
   notifyProfileChange()
   return true
 }

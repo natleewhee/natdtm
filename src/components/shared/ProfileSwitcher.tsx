@@ -1,7 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { listProfiles, createProfile, renameProfile, deleteProfile, setActiveProfile, subscribeToProfileChanges, exportProfiles, importProfiles, MAX_PROFILES } from '@/lib/shared/profile'
+import { listProfiles, createProfile, renameProfile, deleteProfile, clearActiveProfile, setActiveProfile, subscribeToProfileChanges, exportProfiles, importProfiles, MAX_PROFILES } from '@/lib/shared/profile'
+
+/** The confirmation shown before a profile is emptied, here and on /me. */
+export const clearProfileWarning = (name: string) =>
+  `Clear every number saved in "${name}"? The profile stays but starts empty. This can't be undone, so download a backup first if you might want them back.`
 
 // listProfiles() reads localStorage, so the client snapshot only matches
 // getServerSnapshot (null) on the very first render — React re-renders
@@ -101,6 +105,12 @@ export default function ProfileSwitcher() {
   function handleDelete(p: { id: string, name: string }) {
     if (!window.confirm(`Delete "${p.name}" and every number saved in it? This can't be undone.`)) return
     deleteProfile(p.id)
+  }
+
+  function handleClear() {
+    if (!window.confirm(clearProfileWarning(active.name))) return
+    if (clearActiveProfile()) closeMenu()
+    else setImportMsg({ tone: 'error', text: 'Could not clear your numbers in this browser.' })
   }
 
   function submitCreate() {
@@ -249,6 +259,9 @@ export default function ProfileSwitcher() {
               onChange={handleImportFile}
             />
           </div>
+          <button type="button" className="shell-profile-add-btn shell-profile-clear-btn" onClick={handleClear}>
+            Clear my numbers
+          </button>
           {importMsg && (
             <div
               className={`shell-profile-menu-hint${importMsg.tone === 'error' ? ' shell-profile-action--danger' : ''}`}

@@ -102,7 +102,7 @@ sent to a server.
   `loadSlot` / `writeSlot` operate on the active profile (the old
   `save<Module>Numbers` / `clear<Module>Numbers` names remain as
   deprecated wrappers); `listProfiles` / `createProfile` /
-  `renameProfile` / `deleteProfile` / `setActiveProfile` manage the set;
+  `renameProfile` / `deleteProfile` / `clearActiveProfile` / `setActiveProfile` manage the set;
   `saveToolInputs` / `loadToolInputs` persist a tool's raw form state.
 - **Switching.** `src/components/shared/ProfileSwitcher.tsx` (in the shell
   header) changes the active profile and reloads the page so every tool
