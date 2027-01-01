@@ -6,11 +6,15 @@
 
 /**
  * Format a number as Singapore dollars, rounded, with thousands separators.
- * Non-numeric input renders as S$0 rather than S$NaN.
+ * Non-numeric input renders as S$0 rather than S$NaN, and a negative
+ * amount carries its minus sign in front: −S$1,200.
  * @param {number|null|undefined} n
  * @returns {string}
  */
-export const SGD = (n: number|null|undefined): string => `S$${Math.round(Number(n) || 0).toLocaleString('en-SG')}`
+export const SGD = (n: number|null|undefined): string => {
+  const v = Math.round(Number(n) || 0)
+  return `${v < 0 ? '−' : ''}S$${Math.abs(v).toLocaleString('en-SG')}`
+}
 
 /**
  * A stored rate FRACTION (0.07) as a display percent number (7, 11.5).

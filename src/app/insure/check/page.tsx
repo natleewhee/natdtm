@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, type ReactPortal, type ReactNode, type ReactElement, type Key, type JSXElementConstructor, type SetStateAction } from 'react'
+import { Fragment, useState, useEffect, useRef, type ReactPortal, type ReactNode, type ReactElement, type Key, type JSXElementConstructor, type SetStateAction } from 'react'
 import { useRouter } from 'next/navigation'
 import { BENCHMARKS, RISK_PROFILES, getProfileBenchmarks } from '@/lib/insure/calc'
 import { loadMyNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
@@ -9,7 +9,8 @@ import MoreDetail from '@/components/shared/MoreDetail'
 import { hasAmount, listOf } from '@/lib/shared/moreDetail'
 import FormNote from '@/components/shared/FormNote'
 import ShellHeader from '@/components/shared/ShellHeader'
-import { SGDCompact } from '@/lib/shared/money'
+import { SGDCompact, parseMoneyOrNull } from '@/lib/shared/money'
+import { missingLabel, type MissingField } from '@/lib/shared/missing'
 
 // ─── Shared styles ───────────────────────────────────────────────────────────
 
@@ -159,17 +160,17 @@ const s: Record<string, any> = {
     color: 'var(--color-text)',
     lineHeight: 1.6,
   },
-  nextBtn: (disabled: any) => ({
+  nextBtn: (waiting: any) => ({
     marginTop: '24px',
     width: '100%',
     padding: '15px',
-    background: disabled ? 'var(--color-border)' : 'var(--color-accent)',
-    color: disabled ? 'var(--color-faint)' : 'var(--color-primary-text)',
-    border: 'none',
+    background: waiting ? 'var(--color-surface)' : 'var(--color-accent)',
+    color: waiting ? 'var(--color-primary)' : 'var(--color-primary-text)',
+    border: waiting ? '1.5px dashed var(--color-border-control)' : '1.5px solid transparent',
     borderRadius: 'var(--radius-md)',
     fontSize: '16px',
     fontWeight: '600',
-    cursor: disabled ? 'not-allowed' : 'pointer',
+    cursor: 'pointer',
     transition: 'background 0.2s',
     fontFamily: 'var(--font-body)',
   }),
@@ -287,25 +288,14 @@ function AmountInput({ id, labelledBy, value, onChange, onUnknown, placeholder =
     value ? Number(value).toLocaleString('en-SG') : ''
   )
 
-  function parseInput(raw: string) {
-    const cleaned = raw.trim().toLowerCase().replace(/,/g, '')
-    if (!cleaned) return null
-    const kMatch = cleaned.match(/^([\d.]+)\s*k$/)
-    if (kMatch) return Math.round(parseFloat(kMatch[1]) * 1_000)
-    const mMatch = cleaned.match(/^([\d.]+)\s*m$/)
-    if (mMatch) return Math.round(parseFloat(mMatch[1]) * 1_000_000)
-    const n = parseFloat(cleaned)
-    return isNaN(n) ? null : Math.round(n)
-  }
-
   function handleChange(e: any) {
     setDisplay(e.target.value)
-    const parsed = parseInput(e.target.value)
+    const parsed = parseMoneyOrNull(e.target.value)
     onChange(parsed)
   }
 
   function handleBlur() {
-    const parsed = parseInput(display)
+    const parsed = parseMoneyOrNull(display)
     if (parsed !== null) {
       setDisplay(parsed.toLocaleString('en-SG'))
       onChange(parsed)
@@ -403,6 +393,37 @@ function ECITooltip() {
 const CORE_STEPS = 5
 const ALL_STEPS = 8
 
+/** What a step still needs before the next one. Steps 3 and 6 to 8 are optional. */
+function missingAt(step: number, form: Record<string, any>): MissingField[] {
+  // An amount to type, or a band to pick, once cover is a yes.
+  const cover = (has: string, useBand: boolean, band: unknown, amount: unknown, q: string, amt: string, what: string): MissingField[] =>
+    has == null ? [{ id: q, label: 'an answer above' }]
+      : has === 'yes' && (useBand ? band == null : !(parseNum(amount as any) > 0)) ? [{ id: amt, label: what }] : []
+  if (step === 1) {
+    const age = Number(form.age)
+    const income = parseNum(form.annualIncome)
+    return [
+      ...(!age ? [{ id: 'ic-age', label: 'your age' }] : age < 16 || age > 100 ? [{ id: 'ic-age', label: 'an age from 16 to 100' }] : []),
+      ...(income > 0 ? [] : [{ id: 'ic-income', label: Number(form.annualIncome) > 0 ? 'an income up to S$100 million a year' : 'your income' }]),
+    ]
+  }
+  if (step === 2) return form.hasHosp == null ? [{ id: 'ic-q-hospital', label: 'an answer above' }] : []
+  if (step === 4) return cover(form.hasCI, form.ciUseBand, form.ciBand, form.ciAmount, 'ic-q-ci', 'ic-ci-amt', 'your CI sum assured')
+  if (step === 5) return cover(form.hasLife, form.lifeUseBand, form.lifeBand, form.lifeAmount, 'ic-q-life', 'ic-life-amt', 'your life or TPD sum assured')
+  return []
+}
+
+/** The furthest step you can open: the first one still unanswered. */
+function firstOpenStep(form: Record<string, any>): number {
+  for (let n = 1; n <= ALL_STEPS; n++) if (missingAt(n, form).length > 0) return n
+  return ALL_STEPS
+}
+
+function stepInUrl(): number {
+  const n = Number(new URLSearchParams(window.location.search).get('step'))
+  return Number.isInteger(n) && n >= 1 && n <= ALL_STEPS ? n : 1
+}
+
 export default function CheckPage() {
   const router = useRouter()
   const [mounted, setMounted] = useState(false)
@@ -411,6 +432,32 @@ export default function CheckPage() {
   const [restoredFromSave, setRestoredFromSave] = useState(false)
   const [filled, setFilled] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
+  // How many steps back the browser can go without leaving the check.
+  const stepsBehind = useRef(0)
+  const stepRef = useRef(1)
+  const formRef = useRef(form)
+  useEffect(() => { formRef.current = form }, [form])
+
+  // Each step is a page in the browser's history, so Back goes to the last
+  // question and a refresh stays on this one.
+  const showStep = (n: number) => { stepRef.current = n; setStep(n) }
+  const goTo = (n: number) => {
+    window.history.pushState(null, '', n === 1 ? window.location.pathname : `?step=${n}`)
+    stepsBehind.current += 1
+    showStep(n)
+  }
+  useEffect(() => {
+    const onPop = () => {
+      // Forward must not skip a question you have since gone back and cleared.
+      const wanted = stepInUrl()
+      const n = Math.min(wanted, firstOpenStep(formRef.current))
+      if (n !== wanted) window.history.replaceState(null, '', n === 1 ? window.location.pathname : `?step=${n}`)
+      stepsBehind.current = Math.max(0, stepsBehind.current + (n < stepRef.current ? -1 : 1))
+      showStep(n)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
 
   useEffect(() => {
     try {
@@ -465,6 +512,11 @@ export default function CheckPage() {
         setForm({ ...next.form, filledFrom })
         setFilled(next.filled)
         setRestoredFromSave(!!savedInputs)
+        // A link to a later step only makes sense once the ones before it are answered.
+        const wanted = stepInUrl()
+        const open = Math.min(wanted, firstOpenStep(next.form))
+        if (open !== wanted) window.history.replaceState(null, '', open === 1 ? window.location.pathname : `?step=${open}`)
+        showStep(open)
       }
     } catch {}
     setMounted(true)
@@ -579,51 +631,25 @@ export default function CheckPage() {
   }
 
   function handleSubmit() {
+    const open = firstOpenStep(form)
+    if (open <= CORE_STEPS) { goTo(open); return }
     const inputs = buildInputs()
     sessionStorage.setItem('iga_inputs', JSON.stringify(inputs))
     router.push('/insure/loading')
   }
 
   function next() {
-    if (step !== CORE_STEPS && step < ALL_STEPS) setStep(s => s + 1)
+    if (step !== CORE_STEPS && step < ALL_STEPS) goTo(step + 1)
     else handleSubmit()
   }
 
   function back() {
-    if (step > 1) setStep(s => s - 1)
+    if (step > 1 && stepsBehind.current > 0) window.history.back()
+    else if (step > 1) {
+      window.history.replaceState(null, '', step === 2 ? window.location.pathname : `?step=${step - 1}`)
+      showStep(step - 1)
+    }
     else router.push('/insure')
-  }
-
-  function canProceed() {
-    if (step === 1) {
-      const age = parseInt(form.age)
-      const income = parseNum(form.annualIncome)
-      return age >= 16 && age <= 100 && income! > 0 && income! <= 100_000_000
-    }
-    if (step === 2) return form.hasHosp !== null
-    if (step === 3) return true // planning profile — optional, has defaults
-    if (step === 4) {
-      if (form.hasCI === 'no' || form.hasCI === 'unsure') return true
-      if (form.hasCI === 'yes') {
-        return form.ciUseBand
-          ? form.ciBand !== null
-          : parseNum(form.ciAmount) > 0
-      }
-      return false
-    }
-    if (step === 5) {
-      if (form.hasLife === 'no' || form.hasLife === 'unsure') return true
-      if (form.hasLife === 'yes') {
-        return form.lifeUseBand
-          ? form.lifeBand !== null
-          : parseNum(form.lifeAmount) > 0
-      }
-      return false
-    }
-    if (step === 6) return true
-    if (step === 7) return true
-    if (step === 8) return true
-    return false
   }
 
   // ── Step renderers ──────────────────────────────────────────────────────────
@@ -1120,7 +1146,14 @@ export default function CheckPage() {
 
   const isLastStep = step === CORE_STEPS || step === ALL_STEPS
   const isOptional = step === 3 || step === 6 || step === 7 || step === 8
-  const disabled = !canProceed() && !isOptional
+  const missing = missingAt(step, form)
+  const waiting = missing.length > 0
+  // The button says what is missing; pressing it goes there.
+  const goToMissing = () => {
+    const el = document.getElementById(missing[0].id)
+    const target = el?.matches('input') ? el : document.querySelector<HTMLElement>(`[aria-labelledby="${missing[0].id}"]:is(input), [aria-labelledby="${missing[0].id}"] button`)
+    target?.focus()
+  }
 
   return (
     <div style={s.page}>
@@ -1154,14 +1187,14 @@ export default function CheckPage() {
       }}>
         <h1 className="sr-only">InsureCheck: your insurance score, step {step} of {totalSteps}</h1>
         {step === 1 && <FormNote restored={restoredFromSave} filled={filled} />}
-        {renderStep()}
+        {/* Keyed, so one step's amount field never shows another step's text. */}
+        <Fragment key={step}>{renderStep()}</Fragment>
 
         <button
-          style={s.nextBtn(disabled)}
-          onClick={next}
-          disabled={disabled}
+          style={s.nextBtn(waiting)}
+          onClick={waiting ? goToMissing : next}
         >
-          {isLastStep ? 'Get my score \u2192' : 'Next \u2192'}
+          {waiting ? missingLabel(missing) : isLastStep ? 'Get my score \u2192' : 'Next \u2192'}
         </button>
 
         <p style={{
@@ -1177,9 +1210,9 @@ export default function CheckPage() {
             Skip this question
           </button>
         )}
-        {step === CORE_STEPS && !disabled && (
+        {step === CORE_STEPS && !waiting && (
           <>
-            <button style={s.skipLink} onClick={() => setStep(CORE_STEPS + 1)}>
+            <button style={s.skipLink} onClick={() => goTo(CORE_STEPS + 1)}>
               Sharpen it first: loans, premiums and disability cover (3 optional steps)
             </button>
             {alreadyCounted.length > 0 && (

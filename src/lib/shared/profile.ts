@@ -76,6 +76,10 @@ const EMPTY: ProfileData = {
   // A net worth target, a positive whole-dollar number (src/lib/shared/goal.ts).
   // Additive and nullable like netWorthHistory: no schema bump.
   netWorthGoal: null,
+  // What was typed on /house/afford and /drive/renew-or-replace, so a refresh
+  // keeps it. `inputs` only: no other tool reads these. No schema bump, as above.
+  afford: null,
+  renew: null,
 }
 
 function migrateV1(parsed: ProfileData) {
@@ -637,7 +641,7 @@ export function writeSlot(slot: string, value: unknown) {
 // the tool restores it on mount via loadToolInputs(tool). Merges onto the
 // tool's slot so it never clobbers the synced numbers other tools read.
 // 'flow' holds the Capacity module's inputs (formerly FlowState's).
-const TOOLS_WITH_INPUTS = ['house', 'drive', 'retire', 'insure', 'tax', 'flow', 'ledger']
+const TOOLS_WITH_INPUTS = ['house', 'drive', 'retire', 'insure', 'tax', 'flow', 'ledger', 'afford', 'renew']
 
 export function saveToolInputs(tool: string, inputs: Record<string, any>) {
   if (!TOOLS_WITH_INPUTS.includes(tool)) return false

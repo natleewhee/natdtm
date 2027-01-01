@@ -18,7 +18,7 @@ export default function LoadingPage() {
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem('iga_inputs')
-      if (!raw) { router.push('/insure/check'); return }
+      if (!raw) { router.replace('/insure/check'); return }
       const inputs = JSON.parse(raw)
   
       // Save previous score before overwriting
@@ -38,14 +38,14 @@ export default function LoadingPage() {
       sessionStorage.setItem('iga_result', JSON.stringify({ result, insights }))
       appendScoreHistory(result.finalScore)
     } catch {
-      router.push('/insure/check')
+      router.replace('/insure/check')
       return
     }
 
     // Cycle through messages
     const t1 = setTimeout(() => setMsgIndex(1), 700)
     const t2 = setTimeout(() => setMsgIndex(2), 1400)
-    const t3 = setTimeout(() => router.push('/insure/results'), 2200)
+    const t3 = setTimeout(() => router.replace('/insure/results'), 2200)
 
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3) }
   }, [router])

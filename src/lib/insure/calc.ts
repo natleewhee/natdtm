@@ -244,7 +244,7 @@ export function scoreCIBase(
   const target = adequateMultiple * annualIncome + loanBuffer;
 
   if (hasCI === 'no' || hasCI === 'unsure') {
-    return { score: 0, amount: 0, isEstimated: true, multiple: 0, target, adequateMultiple };
+    return { score: 0, amount: 0, isEstimated: hasCI === 'unsure', multiple: 0, target, adequateMultiple };
   }
 
   // Band-fallback midpoints scale with the ratio of the active multiples to
@@ -362,7 +362,7 @@ export function scoreLife(
     : outstandingDebt + BENCHMARKS.FINAL_EXPENSES_BUFFER;
 
   if (hasLife === 'no' || hasLife === 'unsure') {
-    return { score: 0, amount: 0, isEstimated: true, multiple: 0, target, adequateMultiple, usesIncomeMultiple };
+    return { score: 0, amount: 0, isEstimated: hasLife === 'unsure', multiple: 0, target, adequateMultiple, usesIncomeMultiple };
   }
 
   const partialRatio = partialMultiple / BENCHMARKS.LIFE_PARTIAL_MULTIPLE;
@@ -653,7 +653,7 @@ if (resilience.ci.score < 50) {
       priority: 5,
       severity: 'nudge',
       title: "Your score is an estimate",
-      body: "You used approximate ranges for some of your coverage amounts. Your actual score may be higher or lower. Check your policy documents or your insurer's app for your exact sum assured. It's usually listed under 'Policy Details' or 'Coverage Summary'.",
+      body: "Some of your answers were ranges or \"not sure\". Your actual score may be higher or lower. Check your policy documents or your insurer's app for your exact sum assured. It's usually listed under 'Policy Details' or 'Coverage Summary'.",
       action: "Return and update your score with exact figures. It takes under a minute and gives you a more accurate picture.",
     });
   }

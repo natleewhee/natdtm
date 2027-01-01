@@ -177,7 +177,7 @@ test('loadToolInputs returns null when nothing has been saved', () => {
 
 test('saveToolInputs / loadToolInputs round-trips for every supported tool', () => {
   window.localStorage.removeItem('ndtm_my_numbers_v1')
-  for (const tool of ['house', 'drive', 'retire', 'insure', 'tax', 'flow', 'ledger']) {
+  for (const tool of ['house', 'drive', 'retire', 'insure', 'tax', 'flow', 'ledger', 'afford', 'renew']) {
     const inputs = { tool, purchasePrice: '900000' }
     saveToolInputs(tool, inputs)
     assert.deepEqual(loadToolInputs(tool), inputs, `${tool} round-trips`)

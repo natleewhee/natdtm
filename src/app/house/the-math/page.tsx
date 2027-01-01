@@ -220,8 +220,9 @@ Largest loan = PV(allowed repayment, stress rate, tenure)
              = payment × (1 − (1 + r)^−n) ÷ r      r = rate ÷ 12, n = months`}</Formula>
           <P>Then the price is found by testing prices until the upfront money runs out. At a price P the loan is the smaller of the income-based loan and the loan-to-value cap × P. The rest is paid from cash and CPF:</P>
           <Formula>{`Upfront = (P − loan) + BSD(P) + ABSD × P + legal fees
-Cash needed = Upfront − CPF OA used on the downpayment and BSD
-              (ABSD and legal fees are paid in cash; a bank loan also needs a minimum cash share of P)`}</Formula>
+Cash needed = Upfront − CPF OA
+              (CPF can pay the downpayment, both stamp duties and legal fees;
+               a bank loan needs a minimum cash share of P on top of that)`}</Formula>
           <P>The loan-to-value cap and the cash share follow MAS for bank loans and HDB for HDB loans:</P>
           <Formula>{`Bank loan, no other home loan      75% of the price, at least 5% in cash
   … tenure over 30 years (25 for an HDB flat) or running past age 65

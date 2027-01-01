@@ -120,6 +120,8 @@ export type AffordResult = {
   /** Which income test is tighter. */
   incomeTest: 'tdsr' | 'msr'
   /** Upfront costs at maxPrice. */
+  /** Why no price passes at all, when none does. 'cash': a bank loan needs some cash and there is none. */
+  noPrice: null | 'income' | 'cash' | 'funds'
   upfront: { downpayment: number, bsd: number, absd: number, legalFees: number, total: number, cashNeeded: number, grant: number }
   /** What stops the price going higher. */
   binding: Binding
@@ -198,6 +200,9 @@ function pmt(loan: number, annualPct: number, years: number): number {
   return loan * r / (1 - Math.pow(1 + r, -n))
 }
 
+/** No home sells for less, so a smaller answer is better told as "none, and why". */
+const LOWEST_PRICE = 50_000
+
 /**
  * The largest price that passes the income tests (TDSR for bank loans, MSR for
  * HDB flats and ECs), the loan-to-value cap and the upfront-funds test. The
@@ -246,8 +251,9 @@ export function calcAffordability(i: AffordInputs): AffordResult {
     const cashFloor = i.loanSource === 'bank' ? minCash * P : 0
     // Grants go towards the price first; past the downpayment they would only shrink the loan.
     const grantUsed = Math.min(grant, down)
-    // CPF OA may fund the rest of the downpayment and BSD; ABSD and legal fees are paid in cash.
-    const cashNeeded = Math.max(cashFloor, total - grantUsed - Math.min(cpf, down - grantUsed + bsd))
+    // CPF OA may pay all of the rest: CPF Board allows the downpayment, both stamp
+    // duties and the legal fees. Only a bank loan's minimum cash share must be cash.
+    const cashNeeded = Math.max(cashFloor, total - grantUsed - Math.min(cpf, total - grantUsed))
     return { loan, down, bsd, absdAmt, total, cashNeeded, grantUsed, ok: cashNeeded <= cash + 0.5 }
   }
 
@@ -256,8 +262,9 @@ export function calcAffordability(i: AffordInputs): AffordResult {
     : null
 
   let lo = 0, hi = 5_000_000
-  if (!check(1_000).ok || budget <= 0 || years <= 0) {
+  if (!check(LOWEST_PRICE).ok || budget <= 0 || years <= 0) {
     return {
+      noPrice: budget <= 0 || years <= 0 ? 'income' : cash < minCash * LOWEST_PRICE ? 'cash' : 'funds',
       maxPrice: 0, maxLoan: 0, monthlyPayment: 0, incomeBudgetPerMonth: budget, incomeTest,
       upfront: { downpayment: 0, bsd: 0, absd: 0, legalFees: legal, total: legal, cashNeeded: legal, grant: 0 },
       binding: budget <= 0 || years <= 0 ? incomeTest : 'funds', stressPct, msrApplies, tdsrApplies,
@@ -280,6 +287,7 @@ export function calcAffordability(i: AffordInputs): AffordResult {
   else binding = i.loanSource === 'bank' && r.cashNeeded <= minCash * maxPrice + 1 ? 'cash' : 'funds'
 
   return {
+    noPrice: null,
     maxPrice,
     maxLoan: Math.round(loan),
     monthlyPayment: Math.round(pmt(loan, Number(i.ratePct) || 0, years)),
