@@ -33,12 +33,15 @@ export const HDB_LOAN_LTV_PCT = 75
 /**
  * Tenure limits, years. Bank loans: HDB flats up to 30 (the reduced LTV above
  * 25), other homes, ECs included, up to 35 (reduced LTV above 30). HDB loan:
- * the shortest of 25 years and 65 minus the buyers' average age.
+ * the shortest of 25 years, 65 minus the buyers' average age, and the
+ * remaining lease minus 20 years.
  */
 export const TENURE_LIMITS = {
   bankHdbMax: 30, bankHdbFullLtv: 25,
   bankOtherMax: 35, bankOtherFullLtv: 30,
   hdbLoanMax: 25,
+  /** HDB loan: tenure at most the remaining lease minus this. */
+  hdbLeaseBuffer: 20,
   /** A loan that runs past this age gets the reduced LTV (bank) or a shorter tenure (HDB). */
   ageLimit: 65,
 }
@@ -80,6 +83,8 @@ export type AffordInputs = {
   otherHomeLoans?: number
   /** HDB grants, dollars (see grants.ts). Credited to CPF OA for the flat's price; HDB flats only. */
   hdbGrant?: number
+  /** Years left on the flat's lease. An HDB loan must end 20 years before the lease does. Omit to skip. */
+  remainingLease?: number
   msrPct?: number
   bankStressPct?: number
   hdbStressPct?: number
@@ -116,7 +121,7 @@ export type AffordResult = {
   /** Tenure actually used, after the lender's cap. */
   tenureYears: number
   /** Set when the tenure asked for is longer than the lender allows: the cap that applied. */
-  tenureCap: null | { years: number, reason: 'max' | 'age' }
+  tenureCap: null | { years: number, reason: 'max' | 'age' | 'lease' }
   /** Loan-to-value cap and minimum cash share applied, %. */
   ltvPct: number
   minCashPct: number
@@ -127,7 +132,7 @@ export type AffordResult = {
  * The loan-to-value cap, minimum cash share and usable tenure that MAS (bank
  * loans) or HDB (HDB loans) allow for this purchase, before any override.
  */
-export function lendingLimits(i: Pick<AffordInputs, 'propertyKind' | 'loanSource' | 'tenureYears' | 'age' | 'otherHomeLoans'>): {
+export function lendingLimits(i: Pick<AffordInputs, 'propertyKind' | 'loanSource' | 'tenureYears' | 'age' | 'otherHomeLoans' | 'remainingLease'>): {
   ltvPct: number, minCashPct: number, tenureYears: number,
   tenureCap: AffordResult['tenureCap'], ltvReason: LtvReason,
 } {
@@ -138,9 +143,12 @@ export function lendingLimits(i: Pick<AffordInputs, 'propertyKind' | 'loanSource
 
   if (i.loanSource === 'hdb') {
     const byAge = age == null ? Infinity : Math.max(0, Math.floor(L.ageLimit - age))
-    const cap = Math.min(L.hdbLoanMax, byAge)
+    const leaseRaw = Number(i.remainingLease)
+    const byLease = Number.isFinite(leaseRaw) && leaseRaw > 0 ? Math.max(0, Math.floor(leaseRaw - L.hdbLeaseBuffer)) : Infinity
+    const cap = Math.min(L.hdbLoanMax, byAge, byLease)
     const tenureYears = Math.min(asked, cap)
-    const tenureCap = asked > cap ? { years: cap, reason: (byAge < L.hdbLoanMax ? 'age' : 'max') as 'age' | 'max' } : null
+    const reason: 'max' | 'age' | 'lease' = cap === L.hdbLoanMax ? 'max' : cap === byLease ? 'lease' : 'age'
+    const tenureCap = asked > cap ? { years: cap, reason } : null
     return { ltvPct: HDB_LOAN_LTV_PCT, minCashPct: 0, tenureYears, tenureCap, ltvReason: 'standard' }
   }
 

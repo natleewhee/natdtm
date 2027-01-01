@@ -57,7 +57,8 @@ export default function AffordPage() {
   const [age, setAge] = useState('')
   const [otherLoans, setOtherLoans] = useState('0')
   // HDB grants: off until the buyer says they are first-timers or will live near family.
-  const [grantWho, setGrantWho] = useState<'none' | 'first' | 'second'>('none')
+  const [grantWho, setGrantWho] = useState<'none' | 'first' | 'single' | 'second'>('none')
+  const [lease, setLease] = useState('')
   const [purchase, setPurchase] = useState<FlatPurchase>('resale')
   const [flatSize, setFlatSize] = useState<FlatSize>('upTo4Room')
   const [proximity, setProximity] = useState<Proximity>('none')
@@ -113,7 +114,7 @@ export default function AffordPage() {
   }
 
   const grants = useMemo(() => (kind === 'hdb' && grantWho !== 'none')
-    ? calcHdbGrants({ firstTimers: grantWho === 'first', monthlyIncome: num(income), purchase, size: flatSize, proximity })
+    ? calcHdbGrants({ firstTimers: grantWho === 'first' || grantWho === 'single', household: grantWho === 'single' ? 'single' : 'family', monthlyIncome: num(income), purchase, size: flatSize, proximity })
     : { ehg: 0, family: 0, proximity: 0, total: 0 }, [kind, grantWho, income, purchase, flatSize, proximity])
 
   const grantParts = [
@@ -128,13 +129,14 @@ export default function AffordPage() {
     ratePct: pct(rate, 0), tenureYears: Math.min(35, pct(tenure, 0)),
     absdPct: pct(absd, 0), msrPct: pct(msr, AFFORD_DEFAULTS.msrPct),
     age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0, hdbGrant: grants.total,
+    remainingLease: kind === 'hdb' ? opt(lease) : undefined,
     bankStressPct: loanSource === 'bank' ? pct(stress, AFFORD_DEFAULTS.bankStressPct) : undefined,
     hdbStressPct: loanSource === 'hdb' ? pct(stress, AFFORD_DEFAULTS.hdbStressPct) : undefined,
     ltvPct: opt(ltv), minCashPct: loanSource === 'bank' ? opt(minCash) : undefined,
-  }), [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, grants.total])
+  }), [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, grants.total, lease])
 
   // The limits the rules set for this loan, shown as the placeholder in the override fields.
-  const rules = lendingLimits({ propertyKind: kind, loanSource, tenureYears: Math.min(35, pct(tenure, 0)), age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0 })
+  const rules = lendingLimits({ propertyKind: kind, loanSource, tenureYears: Math.min(35, pct(tenure, 0)), age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0, remainingLease: kind === 'hdb' ? opt(lease) : undefined })
   const maxTenure = loanSource === 'hdb' ? TENURE_LIMITS.hdbLoanMax : kind === 'hdb' ? TENURE_LIMITS.bankHdbMax : TENURE_LIMITS.bankOtherMax
 
   // How the ceiling moves with the two levers people actually choose: tenure and rate.
@@ -143,6 +145,7 @@ export default function AffordPage() {
       grossMonthlyIncome: num(income), existingMonthlyDebt: num(debt), cash: num(cash), cpfOA: num(cpf),
       propertyKind: kind, loanSource, absdPct: pct(absd, 0), msrPct: pct(msr, AFFORD_DEFAULTS.msrPct),
       age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0, hdbGrant: grants.total,
+      remainingLease: kind === 'hdb' ? opt(lease) : undefined,
       bankStressPct: loanSource === 'bank' ? pct(stress, AFFORD_DEFAULTS.bankStressPct) : undefined,
       hdbStressPct: loanSource === 'hdb' ? pct(stress, AFFORD_DEFAULTS.hdbStressPct) : undefined,
       ltvPct: opt(ltv), minCashPct: loanSource === 'bank' ? opt(minCash) : undefined,
@@ -153,7 +156,7 @@ export default function AffordPage() {
       tenures: [15, 20, 25, 30, 35].filter((t) => t <= maxTenure).map((t) => ({ t, ...calcAffordability({ ...common, ratePct: r0, tenureYears: t }) })),
       rates: [-1, 0, 1, 2].map((d) => { const r = Math.max(0, r0 + d); return { d, r, ...calcAffordability({ ...common, ratePct: r, tenureYears: t0 }) } }),
     }
-  }, [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, maxTenure, grants.total])
+  }, [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, maxTenure, grants.total, lease])
 
   const hasInputs = num(income) > 0 && (num(cash) > 0 || num(cpf) > 0 || grants.total > 0)
   const u = result.upfront
@@ -213,6 +216,7 @@ export default function AffordPage() {
               { name: 'loan tenure', changed: differs(tenure, 25), assume: 'a 25-year loan' },
               { name: 'your age', changed: age.trim() !== '', assume: 'the loan ends before you turn 65' },
               ...(loanSource === 'bank' ? [{ name: 'other home loans', changed: otherLoans !== '0', assume: 'no other home loan' }] : []),
+              ...(kind === 'hdb' ? [{ name: 'lease left', changed: lease.trim() !== '', assume: 'a long lease left' }] : []),
               { name: 'lending limits', changed: differs(stress, loanSource === 'hdb' ? AFFORD_DEFAULTS.hdbStressPct : AFFORD_DEFAULTS.bankStressPct) || ltv.trim() !== '' || (kind !== 'private' && differs(msr, AFFORD_DEFAULTS.msrPct)) || (loanSource === 'bank' && minCash.trim() !== ''), assume: 'the MAS and HDB lending limits' },
             ]}
           >
@@ -220,6 +224,9 @@ export default function AffordPage() {
             <PercentInput id="aff-rate" label="Interest rate you expect (p.a.)" hint={loanSource === 'hdb' ? 'HDB loan: 0.1% above the CPF OA rate' : 'Your bank’s package rate'} value={rate} onChange={(e: any) => setRate(e.target.value)} />
             <NumberInput id="aff-tenure" label="Loan tenure" suffix="years" hint={loanSource === 'hdb' ? 'HDB loan: up to 25 years, and no later than age 65' : kind === 'hdb' ? 'Bank loan on an HDB flat: up to 30 years; over 25 lowers the loan cap' : 'Bank loan: up to 35 years; over 30 lowers the loan cap'} value={tenure} onChange={(e: any) => setTenure(e.target.value)} />
             <NumberInput id="aff-age" label="Your age" suffix="years" hint="Joint buyers: the income-weighted average age. Sets the age-65 limit" value={age} onChange={(e: any) => setAge(e.target.value)} />
+            {kind === 'hdb' && (
+              <NumberInput id="aff-lease" label="Lease left on the flat" suffix="years" hint={loanSource === 'hdb' ? 'An HDB loan must end 20 years before the lease does' : 'Banks may lend less on a short lease'} value={lease} onChange={(e: any) => setLease(e.target.value)} />
+            )}
             {loanSource === 'bank' && (
               <SelectInput id="aff-otherloans" label="Other home loans you still have" hint="Counts loans not yet repaid, yours or a co-borrower’s" value={otherLoans} onChange={(e: any) => setOtherLoans(e.target.value)}
                 options={[{ value: '0', label: 'None' }, { value: '1', label: 'One' }, { value: '2', label: 'Two or more' }]} />
@@ -243,14 +250,14 @@ export default function AffordPage() {
             >
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
                 <SelectInput id="aff-grantwho" label="Who is buying" hint="First-timers: neither of you has had a flat or grant from HDB before" value={grantWho} onChange={(e: any) => setGrantWho(e.target.value)}
-                  options={[{ value: 'none', label: 'Don’t count grants' }, { value: 'first', label: 'First-timer couple or family' }, { value: 'second', label: 'Second-timers' }]} />
+                  options={[{ value: 'none', label: 'Don’t count grants' }, { value: 'first', label: 'First-timer couple or family' }, { value: 'single', label: 'First-timer single, 35 or older' }, { value: 'second', label: 'Second-timers' }]} />
                 {grantWho !== 'none' && (
                   <SelectInput id="aff-purchase" label="New or resale flat" value={purchase} onChange={(e: any) => setPurchase(e.target.value)}
                     options={[{ value: 'resale', label: 'Resale flat' }, { value: 'bto', label: 'New flat (BTO)' }]} />
                 )}
                 {grantWho !== 'none' && purchase === 'resale' && (
                   <>
-                    {grantWho === 'first' && (
+                    {(grantWho === 'first' || grantWho === 'single') && (
                       <SelectInput id="aff-flatsize" label="Flat size" value={flatSize} onChange={(e: any) => setFlatSize(e.target.value)}
                         options={[{ value: 'upTo4Room', label: '2- to 4-room' }, { value: 'fiveRoomPlus', label: '5-room or bigger' }]} />
                     )}
@@ -264,7 +271,9 @@ export default function AffordPage() {
                   {grants.total > 0
                     ? <>Grants counted: <strong style={{ color: C.primary }}>{SGD(grants.total)}</strong> ({grantParts.join(', ')}). </>
                     : <>No grant at these numbers. </>}
-                  The Enhanced grant follows the household income above (S$9,000 a month at most) and needs one of you in work for the last 12 months. HDB pays grants into CPF for the flat’s price. Check your exact amount with HDB.
+                  {grantWho === 'single'
+                    ? 'The Enhanced grant follows your income above (S$4,500 a month at most) and needs you in work for the last 12 months.'
+                    : 'The Enhanced grant follows the household income above (S$9,000 a month at most) and needs one of you in work for the last 12 months.'} HDB pays grants into CPF for the flat’s price. Check your exact amount with HDB.
                 </p>
               )}
             </MoreDetail>
@@ -287,7 +296,11 @@ export default function AffordPage() {
               </p>
               {(result.tenureCap || LTV_COPY[result.ltvReason]) && (
                 <p role="note" data-testid="afford-limits" style={{ margin: '0 0 14px', fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
-                  {result.tenureCap && <>{result.tenureCap.reason === 'age' ? `The loan must end by age ${TENURE_LIMITS.ageLimit}, so it runs ${result.tenureCap.years} years, not ${pct(tenure, 0)}. ` : `This loan runs at most ${result.tenureCap.years} years, so that is what is used. `}</>}
+                  {result.tenureCap && <>{result.tenureCap.reason === 'age'
+                    ? `The loan must end by age ${TENURE_LIMITS.ageLimit}, so it runs ${result.tenureCap.years} years, not ${pct(tenure, 0)}. `
+                    : result.tenureCap.reason === 'lease'
+                    ? `An HDB loan must end ${TENURE_LIMITS.hdbLeaseBuffer} years before the lease does, so it runs ${result.tenureCap.years} years, not ${pct(tenure, 0)}. `
+                    : `This loan runs at most ${result.tenureCap.years} years, so that is what is used. `}</>}
                   {LTV_COPY[result.ltvReason] && <>{LTV_COPY[result.ltvReason]} Loan cap {result.ltvPct}%{loanSource === 'bank' ? `, cash at least ${result.minCashPct}% of the price` : ''}.</>}
                 </p>
               )}

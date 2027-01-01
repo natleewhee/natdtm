@@ -108,7 +108,7 @@ test('a longer tenure never lowers the ceiling, and a higher rate never raises i
 test('MAS bank LTV table: 75/55, 45/25, 35/15 with 5/10 and 25% cash', () => {
   assert.deepEqual(BANK_LTV_LIMITS.map((r) => [r.full, r.reduced, r.minCashFull, r.minCashReduced]), [[75, 55, 5, 10], [45, 25, 25, 25], [35, 15, 25, 25]])
   assert.equal(HDB_LOAN_LTV_PCT, 75)
-  assert.deepEqual(TENURE_LIMITS, { bankHdbMax: 30, bankHdbFullLtv: 25, bankOtherMax: 35, bankOtherFullLtv: 30, hdbLoanMax: 25, ageLimit: 65 })
+  assert.deepEqual(TENURE_LIMITS, { bankHdbMax: 30, bankHdbFullLtv: 25, bankOtherMax: 35, bankOtherFullLtv: 30, hdbLoanMax: 25, hdbLeaseBuffer: 20, ageLimit: 65 })
 })
 
 test('private bank loan over 30 years drops to 55% LTV and 10% cash', () => {
@@ -201,4 +201,14 @@ test('grants only count for HDB flats', () => {
 test('a bank loan on an HDB flat still needs its cash share with a grant', () => {
   const r = calcAffordability({ ...base, propertyKind: 'hdb', grossMonthlyIncome: 8_000, cash: 30_000, cpfOA: 0, hdbGrant: 200_000 })
   assert.ok(r.upfront.cashNeeded >= 0.05 * r.maxPrice - 1)
+})
+
+test('HDB loan ends at least 20 years before the lease does', () => {
+  const l = lendingLimits({ propertyKind: 'hdb', loanSource: 'hdb', tenureYears: 25, remainingLease: 40 })
+  assert.equal(l.tenureYears, 20)
+  assert.deepEqual(l.tenureCap, { years: 20, reason: 'lease' })
+  // The tightest cap names the reason: age 50 allows 15, the lease 20.
+  assert.deepEqual(lendingLimits({ propertyKind: 'hdb', loanSource: 'hdb', tenureYears: 25, remainingLease: 40, age: 50 }).tenureCap, { years: 15, reason: 'age' })
+  assert.equal(lendingLimits({ propertyKind: 'hdb', loanSource: 'hdb', tenureYears: 25, remainingLease: 90 }).tenureCap, null)
+  assert.equal(calcAffordability({ ...base, propertyKind: 'hdb', loanSource: 'hdb', ratePct: 2.6, remainingLease: 20 }).maxPrice, 0)
 })

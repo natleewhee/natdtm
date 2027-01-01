@@ -427,3 +427,19 @@ test('/house/afford: HDB grants for first-timers raise the ceiling and show in t
   await expect(max).not.toHaveText(before)
   await expect(page.getByText('Of that, paid by HDB grants')).toBeVisible()
 })
+
+test('/house/afford: an HDB loan ends 20 years before the lease, and singles get their own grants', async ({ page }) => {
+  await page.goto('/house/afford')
+  await page.getByRole('button', { name: 'HDB flat' }).click()
+  await page.getByRole('button', { name: 'HDB loan' }).click()
+  await page.getByLabel('Gross monthly income (household)').fill('4000')
+  await page.getByLabel('Cash you can put in').fill('20000')
+  await page.getByLabel('CPF Ordinary Account you can use').fill('60000')
+  await page.locator('[data-more]').first().click()
+  await page.getByLabel('Lease left on the flat').fill('35')
+  await expect(page.getByTestId('afford-limits')).toContainText('runs 15 years')
+  await page.getByRole('button', { name: /HDB grants/ }).click()
+  await page.getByLabel('Who is buying').selectOption('single')
+  // S$4,000: Enhanced grant S$10,000 plus the S$40,000 resale grant.
+  await expect(page.getByTestId('afford-grants')).toContainText('S$50,000')
+})

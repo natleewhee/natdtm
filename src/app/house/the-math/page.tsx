@@ -230,15 +230,20 @@ Bank loan, one other home loan      45% (25% if long or past 65), at least 25% i
 Bank loan, two or more              35% (15%), at least 25% in cash
 HDB loan                            75%, no cash minimum (CPF can pay the rest)
 
-Longest tenure: bank 35 years (30 for an HDB flat); HDB loan 25 years and
-no later than age 65. Joint buyers use the income-weighted average age.`}</Formula>
+Longest tenure: bank 35 years (30 for an HDB flat); HDB loan 25 years, no
+later than age 65, and ending 20 years before the lease does. Joint buyers
+use the income-weighted average age.`}</Formula>
           <P>For an HDB flat you can add HDB grants. They are paid into CPF for the flat&apos;s price, so they go towards the downpayment before your own CPF and cash:</P>
           <Formula>{`Enhanced CPF Housing Grant   S$120,000 at up to S$1,500 a month household income,
                              falling to S$5,000 at S$9,000; none above (new or resale)
 Family grant (resale)        S$80,000 for 2- to 4-room, S$50,000 for 5-room or bigger,
                              household income up to S$16,000 a month
-Proximity grant (resale)     S$30,000 living with parents or child, S$20,000 within 4 km`}</Formula>
-          <Caveat>Checked against MAS&apos;s housing-loan explainers and HDB&apos;s &quot;Credit to finance a flat purchase&quot; page on 1 Jan 2027, and recorded in this project&apos;s statutory register with the TDSR and stamp-duty schedules. You can still type a stricter LTV or cash share if your lender quotes one. Not modelled: singles&apos; HDB grants and the half grants for a first-timer and second-timer couple, the haircut banks apply to bonuses and variable income, and the cut HDB makes when the lease left is short. The result is a ceiling from the rules, not a suggestion to borrow it.</Caveat>
+Proximity grant (resale)     S$30,000 living with parents or child, S$20,000 within 4 km
+
+A first-timer single aged 35 or older gets half of each: the Enhanced grant on
+half the income bands (S$4,500 at most), S$40,000 or S$25,000 for a resale flat
+(income up to S$8,000), and S$15,000 or S$10,000 to live with or near parents.`}</Formula>
+          <Caveat>Checked against MAS&apos;s housing-loan explainers and HDB&apos;s &quot;Credit to finance a flat purchase&quot; page on 1 Jan 2027, and recorded in this project&apos;s statutory register with the TDSR and stamp-duty schedules. You can still type a stricter LTV or cash share if your lender quotes one. Not modelled: the half grants for a first-timer and second-timer couple, the haircut banks apply to bonuses and variable income, and the cut HDB makes when the lease left is short. The result is a ceiling from the rules, not a suggestion to borrow it.</Caveat>
         </Section>
 
         <Section title="Limitations">
