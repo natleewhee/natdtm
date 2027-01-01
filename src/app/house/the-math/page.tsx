@@ -232,7 +232,11 @@ HDB loan                            75%, no cash minimum (CPF can pay the rest)
 
 Longest tenure: bank 35 years (30 for an HDB flat); HDB loan 25 years, no
 later than age 65, and ending 20 years before the lease does. Joint buyers
-use the income-weighted average age.`}</Formula>
+use the income-weighted average age.
+
+An HDB loan also needs household income of S$16,000 a month or less
+(S$8,000 for a single buying alone). Above that, the page warns you that
+you would need a bank loan.`}</Formula>
           <P>For an HDB flat you can add HDB grants. They are paid into CPF for the flat&apos;s price, so they go towards the downpayment before your own CPF and cash:</P>
           <Formula>{`Enhanced CPF Housing Grant   S$120,000 at up to S$1,500 a month household income,
                              falling to S$5,000 at S$9,000; none above (new or resale)

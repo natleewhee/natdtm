@@ -67,6 +67,21 @@ export function estimateCpfLife(raAt55: number, year55: number): CpfLifeEstimate
   }
 }
 
+/** CPF LIFE payouts can start in any year from 65 to 70. */
+export const CPF_LIFE_START_AGE_MIN = 65
+export const CPF_LIFE_START_AGE_MAX = 70
+
+/**
+ * The monthly payout if CPF LIFE starts at `startAge` (65 to 70, rounded and
+ * clamped), read between CPF's own from-65 and from-70 figures at a steady
+ * yearly step: the table's figures rise about 6% for each year deferred.
+ */
+export function payoutAtStartAge(from65: number, from70: number, startAge: number): number {
+  const s = Math.min(CPF_LIFE_START_AGE_MAX, Math.max(CPF_LIFE_START_AGE_MIN, Math.round(Number(startAge) || CPF_LIFE_START_AGE_MIN)))
+  if (!(from65 > 0) || !(from70 > 0)) return 0
+  return Math.round(from65 * Math.pow(from70 / from65, (s - CPF_LIFE_START_AGE_MIN) / (CPF_LIFE_START_AGE_MAX - CPF_LIFE_START_AGE_MIN)))
+}
+
 /**
  * The Retirement Account a projection would set aside at 55: OA + SA at 55,
  * up to the cohort's Full Retirement Sum (the default without a property

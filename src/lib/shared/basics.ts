@@ -21,6 +21,12 @@ export type Basics = {
   /** Home and car instalments a month. */
   monthlyLoans: string
   propertyType: '' | 'hdb' | 'private'
+  /** The age you plan to stop work, from RetireWell or MyLedger's planner. */
+  retirementAge: string
+  /** What you plan to spend a month in retirement, in today's dollars. */
+  retirementSpend: string
+  /** The age your money has to last to. */
+  planUntilAge: string
 }
 
 type Found = { value: unknown; at: number; form: boolean }
@@ -62,6 +68,9 @@ export function knownBasics(d: Record<string, any> | null | undefined): Basics {
     outstandingDebt: sum(house.outstandingBalance, car.loanOutstanding),
     monthlyLoans: sum(house.monthlyInstalment, car.monthlyInstalment),
     propertyType: ownsHome && (propertyType === 'hdb' || propertyType === 'private') ? propertyType : '',
+    retirementAge: freshest([typed(retire, retire.inputs?.retirementAge), typed(ledger, ledger.inputs?.assumptions?.retirementAge)]),
+    retirementSpend: freshest([typed(retire, retire.inputs?.desiredMonthlyWithdrawal), typed(ledger, ledger.inputs?.assumptions?.reference)]),
+    planUntilAge: freshest([typed(retire, retire.inputs?.lifeExpectancy), typed(ledger, ledger.inputs?.assumptions?.lifeExpectancy)]),
   }
 }
 

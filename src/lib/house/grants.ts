@@ -3,8 +3,8 @@
 // budget can count them. Pure functions, no React. Covered by grants.test.ts.
 // Sources and dates: docs/statutory-sources.md, "HDB grants".
 
-/** The most recent change to these grants: EHG raised to S$120,000 for resale applications from 20 Aug 2024. */
-export const HDB_GRANTS_AS_OF = '2024-08-20'
+/** The most recent change to these grants: the Family and Singles grant income ceilings raised (S$16,000 and S$8,000) from 24 Aug 2026; before that, EHG raised to S$120,000 from 20 Aug 2024. */
+export const HDB_GRANTS_AS_OF = '2026-08-24'
 
 /**
  * Enhanced CPF Housing Grant (EHG) for first-timer couples and families, new

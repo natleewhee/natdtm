@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { estimateCpfLife, projectRaAt55, CPF_LIFE_TABLE_2026, CPF_LIFE_RA_GROWTH_55_TO_65 } from './cpfLife.ts'
+import { estimateCpfLife, projectRaAt55, payoutAtStartAge, CPF_LIFE_TABLE_2026, CPF_LIFE_RA_GROWTH_55_TO_65 } from './cpfLife.ts'
 import { calcRetirement } from './calc.ts'
 import { prevailingFRS, CPF_FRS_BASE } from './cpf.ts'
 
@@ -90,4 +90,41 @@ test('retiring before 55, only the part that will form the RA is set aside', () 
   assert.ok(r.cpfLife!.committedAtRetirement > 0)
   assert.ok(r.cpfLife!.committedAtRetirement < a.oaFinal + a.saFinal)
   assert.ok(Math.abs(r.cpfLife!.committedAtRetirement - r.cpfLife!.raAt55 / Math.pow(1.04, 5)) < 1)
+})
+
+test('payoutAtStartAge: CPF\'s own figures at 65 and 70, a steady step between', () => {
+  assert.equal(payoutAtStartAge(1_780, 2_380, 65), 1_780)
+  assert.equal(payoutAtStartAge(1_780, 2_380, 70), 2_380)
+  const p67 = payoutAtStartAge(1_780, 2_380, 67)
+  assert.equal(p67, Math.round(1_780 * Math.pow(2_380 / 1_780, 2 / 5)))
+  assert.ok(p67 > 1_780 && p67 < 2_380)
+  // Outside 65 to 70 it clamps; no payout without both figures.
+  assert.equal(payoutAtStartAge(1_780, 2_380, 60), 1_780)
+  assert.equal(payoutAtStartAge(1_780, 2_380, 75), 2_380)
+  assert.equal(payoutAtStartAge(0, 2_380, 67), 0)
+})
+
+test('RetireWell: a later CPF LIFE start pays more a month, from later, and the depletion check follows it', () => {
+  const inputs = {
+    currentAge: 40, retirementAge: 60, lifeExpectancy: 95, currentYear: 2027,
+    salary: 7_000, salaryGrowthRate: 3, annualBonus: 0, startingOA: 80_000, startingSA: 40_000, startingMA: 30_000,
+    investmentStart: 50_000, investmentMonthly: 800, investmentReturn: 4,
+    desiredMonthlyWithdrawal: 4_000, inflationRate: 2.5, swr: 3.5,
+  }
+  const at65 = calcRetirement(inputs).cpfLife!
+  const at70 = calcRetirement({ ...inputs, cpfLifeStartAge: 70 }).cpfLife!
+  assert.equal(at65.startAge, 65)
+  assert.equal(at65.monthlyAtStart, at65.monthlyFrom65)
+  assert.equal(at70.startAge, 70)
+  assert.equal(at70.monthlyAtStart, at70.monthlyFrom70)
+  assert.equal(at70.yearStart, at65.yearStart + 5)
+  assert.ok(at70.monthlyAtStart > at65.monthlyAtStart)
+  // The same Retirement Account buys it either way.
+  assert.equal(at70.committedAtRetirement, at65.committedAtRetirement)
+  // No payout is counted before the start age in the year-by-year check.
+  const d70 = calcRetirement({ ...inputs, cpfLifeStartAge: 70 }).depletion.rows
+  const d65 = calcRetirement(inputs).depletion.rows
+  const at = (rows: { age: number, balance: number }[], age: number) => rows.find((r) => r.age === age)?.balance ?? 0
+  assert.equal(at(d70, 65), at(d65, 65))
+  assert.ok(at(d70, 70) < at(d65, 70))
 })

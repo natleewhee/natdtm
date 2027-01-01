@@ -120,16 +120,17 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         </p>
       </ExploreSection>
 
-      {cpfLife && cpfLife.monthlyFrom65 > 0 && (
-        <ExploreSection title="CPF LIFE from 65">
+      {cpfLife && cpfLife.monthlyAtStart > 0 && (
+        <ExploreSection title={`CPF LIFE from ${cpfLife.startAge}`}>
           <Row label={`Retirement Account set aside at 55 (${cpfLife.year65 - 10})`} value={SGD(cpfLife.raAt55)} />
-          <Row label={`Monthly payout from 65 (${cpfLife.year65})`} value={SGD(cpfLife.monthlyFrom65)} bold tone="blue" />
-          <Row label="If you start at 70 instead" value={SGD(cpfLife.monthlyFrom70)} />
-          {cpfLife.withdrawalAt65 > 0 && (
-            <Row label={`Share of your ${SGD(Math.round(cpfLife.withdrawalAt65))} a month at 65`} value={`${Math.round(cpfLife.shareOfWithdrawal * 100)}%`} />
+          <Row label={`Monthly payout from ${cpfLife.startAge} (${cpfLife.yearStart})`} value={SGD(cpfLife.monthlyAtStart)} bold tone="blue" />
+          {cpfLife.startAge !== 65 && <Row label="If you start at 65" value={SGD(cpfLife.monthlyFrom65)} />}
+          {cpfLife.startAge !== 70 && <Row label="If you start at 70" value={SGD(cpfLife.monthlyFrom70)} />}
+          {cpfLife.withdrawalAtStart > 0 && (
+            <Row label={`Share of your ${SGD(Math.round(cpfLife.withdrawalAtStart))} a month at ${cpfLife.startAge}`} value={`${Math.round(cpfLife.shareOfWithdrawal * 100)}%`} />
           )}
           <p data-testid="cpf-life-note" style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 10 }}>
-            An estimate read off CPF Board&apos;s own table for the Standard Plan, in {cpfLife.year65} dollars. It pays for life, but the Standard Plan doesn&apos;t rise with prices, so the verdict counts it at about {SGD(Math.round(cpfLife.valueInRetirementDollars))} a month in your first year of retirement. It assumes your OA and SA at 55 fill your Retirement Account up to the Full Retirement Sum ({SGD(Math.round(cpfLife.frs))}) and nothing is added after 55. Topping up to the Enhanced sum raises it; a property pledge lowers it. CPF&apos;s payout estimator gives your own figure.
+            An estimate read off CPF Board&apos;s own table for the Standard Plan, in {cpfLife.yearStart} dollars{cpfLife.startAge > 65 && cpfLife.startAge < 70 ? ', between its figures for 65 and 70' : ''}. It pays for life, but the Standard Plan doesn&apos;t rise with prices, so the verdict counts it at about {SGD(Math.round(cpfLife.valueInRetirementDollars))} a month in your first year of retirement. It assumes your OA and SA at 55 fill your Retirement Account up to the Full Retirement Sum ({SGD(Math.round(cpfLife.frs))}) and nothing is added after 55. Topping up to the Enhanced sum raises it; a property pledge lowers it. CPF&apos;s payout estimator gives your own figure.
           </p>
         </ExploreSection>
       )}
@@ -138,8 +139,8 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         <p style={{ fontSize: C.sm, color: C.muted, lineHeight: 1.6, margin: '0 0 14px' }}>
           This simulates actually drawing down your investments + CPF (OA/SA) year by year: withdrawing, growing the rest at your assumed money-market return, and escalating the withdrawal with inflation, rather than assuming the 3% rule holds forever. Applying your investment return to the CPF portion too is conservative: CPF&apos;s guaranteed rates typically run higher. The two checks can disagree, especially for a low-return asset like money market funds.
           {retirementAge < 65 && ' It also treats all of your OA and SA as spendable from the day you retire.'}
-          {cpfLife && cpfLife.monthlyFrom65 > 0
-            ? ' CPF LIFE from 65 is counted as income, at its average value after inflation, because the Standard Plan pays the same amount every year.'
+          {cpfLife && cpfLife.monthlyAtStart > 0
+            ? ` CPF LIFE from ${cpfLife.startAge} is counted as income, at its average value after inflation, because the Standard Plan pays the same amount every year.`
             : ' CPF LIFE isn’t counted here.'}
         </p>
         <div style={{ fontSize: C.sm, fontWeight: 700, color: C.text, marginBottom: 4 }}>

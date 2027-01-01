@@ -114,7 +114,7 @@ export default function AffordPage() {
   }
 
   const grants = useMemo(() => (kind === 'hdb' && grantWho !== 'none')
-    ? calcHdbGrants({ firstTimers: grantWho === 'first' || grantWho === 'single', household: grantWho === 'single' ? 'single' : 'family', monthlyIncome: num(income), purchase, size: flatSize, proximity })
+    ? calcHdbGrants({ firstTimers: grantWho === 'first' || grantWho === 'single', household: grantWho === 'single' ? 'single' as const : 'family' as const, monthlyIncome: num(income), purchase, size: flatSize, proximity })
     : { ehg: 0, family: 0, proximity: 0, total: 0 }, [kind, grantWho, income, purchase, flatSize, proximity])
 
   const grantParts = [
@@ -128,12 +128,12 @@ export default function AffordPage() {
     propertyKind: kind, loanSource,
     ratePct: pct(rate, 0), tenureYears: Math.min(35, pct(tenure, 0)),
     absdPct: pct(absd, 0), msrPct: pct(msr, AFFORD_DEFAULTS.msrPct),
-    age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0, hdbGrant: grants.total,
+    age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0, hdbGrant: grants.total, household: grantWho === 'single' ? 'single' as const : 'family' as const,
     remainingLease: kind === 'hdb' ? opt(lease) : undefined,
     bankStressPct: loanSource === 'bank' ? pct(stress, AFFORD_DEFAULTS.bankStressPct) : undefined,
     hdbStressPct: loanSource === 'hdb' ? pct(stress, AFFORD_DEFAULTS.hdbStressPct) : undefined,
     ltvPct: opt(ltv), minCashPct: loanSource === 'bank' ? opt(minCash) : undefined,
-  }), [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, grants.total, lease])
+  }), [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, grants.total, lease, grantWho])
 
   // The limits the rules set for this loan, shown as the placeholder in the override fields.
   const rules = lendingLimits({ propertyKind: kind, loanSource, tenureYears: Math.min(35, pct(tenure, 0)), age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0, remainingLease: kind === 'hdb' ? opt(lease) : undefined })
@@ -144,7 +144,7 @@ export default function AffordPage() {
     const common = {
       grossMonthlyIncome: num(income), existingMonthlyDebt: num(debt), cash: num(cash), cpfOA: num(cpf),
       propertyKind: kind, loanSource, absdPct: pct(absd, 0), msrPct: pct(msr, AFFORD_DEFAULTS.msrPct),
-      age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0, hdbGrant: grants.total,
+      age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0, hdbGrant: grants.total, household: grantWho === 'single' ? 'single' as const : 'family' as const,
       remainingLease: kind === 'hdb' ? opt(lease) : undefined,
       bankStressPct: loanSource === 'bank' ? pct(stress, AFFORD_DEFAULTS.bankStressPct) : undefined,
       hdbStressPct: loanSource === 'hdb' ? pct(stress, AFFORD_DEFAULTS.hdbStressPct) : undefined,
@@ -156,7 +156,7 @@ export default function AffordPage() {
       tenures: [15, 20, 25, 30, 35].filter((t) => t <= maxTenure).map((t) => ({ t, ...calcAffordability({ ...common, ratePct: r0, tenureYears: t }) })),
       rates: [-1, 0, 1, 2].map((d) => { const r = Math.max(0, r0 + d); return { d, r, ...calcAffordability({ ...common, ratePct: r, tenureYears: t0 }) } }),
     }
-  }, [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, maxTenure, grants.total, lease])
+  }, [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, maxTenure, grants.total, lease, grantWho])
 
   const hasInputs = num(income) > 0 && (num(cash) > 0 || num(cpf) > 0 || grants.total > 0)
   const u = result.upfront
@@ -282,6 +282,11 @@ export default function AffordPage() {
 
         <section aria-labelledby="afford-result" style={{ ...card, marginTop: 24 }}>
           <h2 id="afford-result" style={{ margin: 0, fontSize: C.xs, fontFamily: C.fontMono, letterSpacing: '0.08em', textTransform: 'uppercase', color: C.muted }}>Most you can buy</h2>
+          {hasInputs && result.hdbLoanIncome && !result.hdbLoanIncome.ok && (
+            <p role="note" data-testid="afford-hdb-income" style={{ margin: '12px 0 0', fontSize: C.sm, color: C.redText, lineHeight: 1.6 }}>
+              HDB lends only to {grantWho === 'single' ? 'singles earning' : 'households earning'} up to {SGD(result.hdbLoanIncome.ceiling)} a month, so at this income you would need a bank loan. The figures below show what the HDB loan would allow.
+            </p>
+          )}
           {!hasInputs ? (
             <p style={{ margin: '12px 0 0', fontSize: C.sm, color: C.muted }}>Enter an income and some cash or CPF above.</p>
           ) : result.maxPrice === 0 ? (
