@@ -20,7 +20,7 @@ function Row({ label, value, tone, bold, indent }: { label?: any; value?: any; t
 
 export default function RetireResults({ result, srs }: { result?: any; srs?: any; }) {
   if (!result) return null
-  const { retirementAge, lifeExpectancy, accumulation, target, depletion, access } = result
+  const { retirementAge, lifeExpectancy, accumulation, target, depletion, access, cpfLife } = result
   const {
     oaFinal, saFinal, maFinal, cpfTotalFinal, investmentFinal,
     rstuCappedAtAge, maCappedAtAge, bhsApplicableAtEnd, oaHousingShortfallAge,
@@ -120,11 +120,25 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         </p>
       </ExploreSection>
 
+      {cpfLife && cpfLife.monthlyFrom65 > 0 && (
+        <ExploreSection title="CPF LIFE from 65">
+          <Row label={`Retirement Account set aside at 55 (${cpfLife.year65 - 10})`} value={SGD(cpfLife.raAt55)} />
+          <Row label={`Monthly payout from 65 (${cpfLife.year65})`} value={SGD(cpfLife.monthlyFrom65)} bold tone="blue" />
+          <Row label="If you start at 70 instead" value={SGD(cpfLife.monthlyFrom70)} />
+          {cpfLife.withdrawalAt65 > 0 && (
+            <Row label={`Share of your ${SGD(Math.round(cpfLife.withdrawalAt65))} a month at 65`} value={`${Math.round(cpfLife.shareOfWithdrawal * 100)}%`} />
+          )}
+          <p data-testid="cpf-life-note" style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 10 }}>
+            An estimate read off CPF Board&apos;s own table for the Standard Plan, in {cpfLife.year65} dollars. It pays for life, but the Standard Plan doesn&apos;t rise with prices. It assumes your OA and SA at 55 fill your Retirement Account up to the Full Retirement Sum ({SGD(Math.round(cpfLife.frs))}) and nothing is added after 55. Topping up to the Enhanced sum raises it; a property pledge lowers it. The verdict above doesn&apos;t count it yet. CPF&apos;s payout estimator gives your own figure.
+          </p>
+        </ExploreSection>
+      )}
+
       <ExploreSection title="What this assumes">
         <p style={{ fontSize: C.sm, color: C.muted, lineHeight: 1.6, margin: '0 0 14px' }}>
           This simulates actually drawing down your investments + CPF (OA/SA) year by year: withdrawing, growing the rest at your assumed money-market return, and escalating the withdrawal with inflation, rather than assuming the 3% rule holds forever. Applying your investment return to the CPF portion too is conservative: CPF&apos;s guaranteed rates typically run higher. The two checks can disagree, especially for a low-return asset like money market funds.
           {retirementAge < 65 && ' It also treats all of your OA and SA as spendable from the day you retire.'}
-          {' '}CPF LIFE, which pays you for life from 65, isn’t modelled, so what you receive late in life may be higher than this suggests.
+          {' '}CPF LIFE, which pays you for life from 65, isn’t counted in the verdict{cpfLife && cpfLife.monthlyFrom65 > 0 ? ' (its estimate is shown above)' : ''}, so what you receive late in life may be higher than this suggests.
         </p>
         <div style={{ fontSize: C.sm, fontWeight: 700, color: C.text, marginBottom: 4 }}>
           MediSave cap assumed: {SGD(bhsApplicableAtEnd)}

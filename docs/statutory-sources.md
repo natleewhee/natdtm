@@ -56,6 +56,15 @@ Personal Income Tax Rebate: IRAS's tax-rates page (checked 2026-11-30) lists a r
 
 `CPF_FRS_GROWTH_RATE` (3.5% p.a.) and `CPF_BHS_GROWTH_RATE` (4.75% p.a.) are the app's own forward-projection assumptions off the labeled base year, not statutory figures.
 
+## CPF LIFE — `src/lib/retire/cpfLife.ts` (`CPF_LIFE_AS_OF = '2026-06-16'`)
+
+RetireWell shows a CPF LIFE estimate beside its verdict; the verdict itself still treats OA + SA as a self-managed pot. CPF publishes no payout formula, so the estimate is read off CPF's illustration (linear between the sums, through zero) and scaled to the user's cohort by the ratio of that cohort's projected FRS to 2026's.
+
+| Constant | Value | Source | Verified |
+|---|---|---|---|
+| `CPF_LIFE_TABLE_2026` | Standard Plan, male, members turning 55 in 2026. RA at 55 → monthly payout from 65 / from 70: BRS S$110,200 → S$950 / S$1,280; FRS S$220,400 → S$1,780 / S$2,380; ERS S$440,800 → S$3,440 / S$4,580 | [CPFB — How much CPF payouts can I get every month?](https://www.cpf.gov.sg/service/article/how-much-cpf-payouts-can-i-get-every-month) (last updated 16 Jun 2026) | 2027-01-01 ✓ |
+| `CPF_LIFE_RA_GROWTH_55_TO_65` | 330,100 ÷ 220,400: CPF's own projection of the FRS from 55 to 65 in the same table, used to read a 55-to-64-year-old's current RA back to 55 | same | 2027-01-01 ✓ |
+
 ## SRS withdrawal — `src/lib/retire/srs.ts` (`SRS_AS_OF = '2026-01-01'`)
 
 | Constant | Value | Source | Verified |
