@@ -59,6 +59,14 @@ function candidateSources() {
 
 // "Cost (S$) For Cars Registered in Jul 2026" — the month the PDF covers.
 // Logged and stored in _meta so a stale source is visible, not silent.
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+/** "Nov 2026" or "November 2026" → "2026-11", else null. */
+function yearMonth(label) {
+  const m = typeof label === 'string' ? label.match(/^([A-Za-z]{3,9})\s+(20\d\d)$/) : null
+  const i = m ? MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()) : -1
+  return i >= 0 ? `${m[2]}-${String(i + 1).padStart(2, '0')}` : null
+}
+
 function registrationMonth(text) {
   const m = text.match(/Cars Registered in\s+([A-Z][a-z]{2,8})\s+(20\d\d)/)
   return m ? `${m[1]} ${m[2]}` : null
@@ -189,6 +197,13 @@ async function main() {
     let changed = false
     if (priceMap[car.id] && priceMap[car.id] !== car.price) {
       car.price = priceMap[car.id]
+      changed = true
+    }
+    // The registration month this price is for, so the app can move it to
+    // today's VES and EEAI (incentiveRepricing in src/lib/drive/calc.ts).
+    const pricedFor = priceMap[car.id] ? yearMonth(regMonth) : null
+    if (pricedFor && car.pricedFor !== pricedFor) {
+      car.pricedFor = pricedFor
       changed = true
     }
     if (omvMap[car.id] && omvMap[car.id] !== car.omv) {

@@ -356,6 +356,53 @@ export function calcNetARF(omv: number, ves: number, pureEV: boolean, registered
 }
 
 /**
+ * The registration month a catalogue price was quoted for, when a car
+ * carries none (`pricedFor`, 'YYYY-MM'). Every price in cars.json before
+ * 2027 came from 2026 dealer lists or LTA's Car Cost Update for 2026
+ * registrations, so it already counts 2026's VES and EEAI.
+ */
+export const CATALOGUE_DEFAULT_PRICED_FOR = '2026-12'
+
+/** The middle of a 'YYYY-MM' month, or null if the text isn't one. */
+function midMonth(ym: unknown): Date | null {
+  const m = typeof ym === 'string' ? ym.match(/^(20\d\d)-(0[1-9]|1[0-2])$/) : null
+  return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 15)) : null
+}
+
+/**
+ * How much a catalogue price moves between the registration month it was
+ * quoted for and `registeredOn`, because the VES rebate or surcharge and
+ * the EEAI changed in between (both are date-gated). A dealer's price
+ * passes these straight to the buyer: an EV quoted for 2026 costs about
+ * S$10,000 more to register in 2027, when the EEAI has ended and the
+ * top-band VES rebate falls to S$20,000; a C-band car pays the larger
+ * 2027 surcharge. Positive means dearer now. OMV, excise and COE are left
+ * as quoted.
+ */
+export function incentiveRepricing(car: Record<string, any>, registeredOn: Date|string|number = new Date()): number {
+  const then = midMonth(car.pricedFor) ?? midMonth(CATALOGUE_DEFAULT_PRICED_FOR)!
+  const now = new Date(registeredOn)
+  if (!Number.isFinite(now.getTime()) || now.getTime() <= then.getTime() || !(Number(car.omv) > 0)) return 0
+  const pureEV = isPureEV(car)
+  const vesThen = (car.vesBand ? vesForBand(car.vesBand, then) : null) ?? car.ves ?? 0
+  const vesNow = (car.vesBand ? vesForBand(car.vesBand, now) : null) ?? car.ves ?? 0
+  const arfThen = calcNetARF(car.omv, vesThen, pureEV, then).netArf
+  const arfNow = calcNetARF(car.omv, vesNow, pureEV, now).netArf
+  return Math.round(arfNow - arfThen)
+}
+
+/**
+ * A catalogue car with its price moved to `registeredOn`'s VES and EEAI
+ * (see incentiveRepricing). `listPrice` keeps the quoted figure and
+ * `priceAdjust` the difference, so a page can say why the two differ.
+ */
+export function repriceForToday<T extends Record<string, any>>(car: T, registeredOn: Date|string|number = new Date()): T & { listPrice: number, priceAdjust: number } {
+  const listPrice = Number(car.price) || 0
+  const priceAdjust = listPrice > 0 ? incentiveRepricing(car, registeredOn) : 0
+  return { ...car, price: listPrice + priceAdjust, listPrice, priceAdjust }
+}
+
+/**
  * Resolves the COE premium to use — the live value when given, otherwise
  * the hardcoded COE_FALLBACK by the car's COE category.
  * @param {{coe: string}} car - The car record (needs its coe category).

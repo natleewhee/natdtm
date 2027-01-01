@@ -117,6 +117,7 @@ Two schedules, chosen by when the car's COE was issued (`parfRegimeFor` / `parfR
 | Constant | Value | Source | Verified |
 |---|---|---|---|
 | `calcEEAI` / `EEAI_CAPS` | 45% of ARF, capped by registration date: S$20,000 (2021–23), S$15,000 (2024–25), S$7,500 (2026); **ceases for registrations from 1 Jan 2027** | [OneMotoring — Tax structure](https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/upfront-vehicle-costs/tax-structure.html), [LTA/NEA — Extension of VES and EEAI (Sep 2025)](https://www.lta.gov.sg/content/ltagov/en/newsroom/2025/9/news-releases/extension_of_ves_and_eeai_to_support_vehicle_electrification.html) | 2026-11-30 ✓ |
+| `incentiveRepricing` / `repriceForToday` / `CATALOGUE_DEFAULT_PRICED_FOR` | A catalogue price is quoted for a registration month (`pricedFor` 'YYYY-MM', else `2026-12`; the LTA refresh stamps it from the Car Cost Update's month). It is moved by the net-ARF change between that month's VES and EEAI and today's (applied in `/drive/api/car-catalog` and the COE explainer). E.g. Tesla Model 3, OMV S$32,000: net ARF S$7,865 (2026) → S$16,800 (2027), +S$8,935 | OneMotoring tax structure and LTA/NEA release above | 2027-01-01 ✓ |
 
 ## COE fallback — `src/lib/drive/calc.ts` (`COE_FALLBACK_AS_OF = '2026-11-18'`)
 

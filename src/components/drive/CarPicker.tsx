@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, type SetStateAction, type ReactPortal, type ReactNode, type ReactElement, type Key, type JSXElementConstructor } from 'react'
 import { C, RATE_TIERS, brandTier } from '@/lib/drive/theme'
 import { SGD, parseMoneyOrNull } from '@/lib/shared/money'
-import { calcPriceGap, minDownFor } from '@/lib/drive/calc'
+import { calcPriceGap, minDownFor, isPureEV, CATALOGUE_DEFAULT_PRICED_FOR, EEAI_END } from '@/lib/drive/calc'
 
 // Common SG car-shopping shorthand that doesn't literally appear in our
 // `type` strings (e.g. cars are tagged "Electric SUV", not "EV SUV") — map
@@ -274,6 +274,11 @@ export function CarPicker({ value, onChange, slot, ceiling, down, allCars = [], 
                 <span style={{fontSize: '12px',color:C.faint}}>indicative · click to edit</span>
               )}
             </div>
+            {!customPrice && Number(value.priceAdjust) !== 0 && Number.isFinite(Number(value.listPrice)) && (
+              <p data-testid="price-adjust-note" style={{margin:'6px 0 0',fontSize:C.xs,color:C.muted,lineHeight:1.5}}>
+                Listed at {SGD(value.listPrice)} for a {String(value.pricedFor ?? CATALOGUE_DEFAULT_PRICED_FOR).slice(0, 4)} registration. {Number(value.priceAdjust) > 0 ? `${SGD(value.priceAdjust)} added` : `${SGD(-value.priceAdjust)} taken off`} for this year&apos;s emissions rebate or surcharge{isPureEV(value) && String(value.pricedFor ?? CATALOGUE_DEFAULT_PRICED_FOR) < EEAI_END.slice(0, 7) ? ' and the end of the EV incentive' : ''}.
+              </p>
+            )}
           </div>
           {(() => {
             const displayCar = customPrice ? {...value, price: parseInt(customPrice, 10)||value.price} : value
