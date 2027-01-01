@@ -12,6 +12,7 @@ import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcAffordability, lendingLimits, AFFORD_DEFAULTS, AFFORD_TDSR_LIMIT, TENURE_LIMITS, type PropertyKind, type LoanSource, type LtvReason } from '@/lib/house/afford'
 import { loadMyNumbers } from '@/lib/shared/profile'
+import { calcHdbGrants, type FlatPurchase, type FlatSize, type Proximity } from '@/lib/house/grants'
 import { buildBaselineState, calcTDSR } from '@/lib/ledger/calc'
 import { MoneyInput, PercentInput, NumberInput, SelectInput, Segmented, SectionDivider } from '@/components/shared/inputs'
 import ShellHeader from '@/components/shared/ShellHeader'
@@ -55,6 +56,11 @@ export default function AffordPage() {
   const [absd, setAbsd] = useState('0')
   const [age, setAge] = useState('')
   const [otherLoans, setOtherLoans] = useState('0')
+  // HDB grants: off until the buyer says they are first-timers or will live near family.
+  const [grantWho, setGrantWho] = useState<'none' | 'first' | 'second'>('none')
+  const [purchase, setPurchase] = useState<FlatPurchase>('resale')
+  const [flatSize, setFlatSize] = useState<FlatSize>('upTo4Room')
+  const [proximity, setProximity] = useState<Proximity>('none')
   const [msr, setMsr] = useState(String(AFFORD_DEFAULTS.msrPct))
   const [stress, setStress] = useState(String(AFFORD_DEFAULTS.bankStressPct))
   // Blank means "follow the MAS or HDB limit for this loan"; a typed value overrides it.
@@ -106,16 +112,26 @@ export default function AffordPage() {
     setStress(String(s === 'hdb' ? AFFORD_DEFAULTS.hdbStressPct : AFFORD_DEFAULTS.bankStressPct))
   }
 
+  const grants = useMemo(() => (kind === 'hdb' && grantWho !== 'none')
+    ? calcHdbGrants({ firstTimers: grantWho === 'first', monthlyIncome: num(income), purchase, size: flatSize, proximity })
+    : { ehg: 0, family: 0, proximity: 0, total: 0 }, [kind, grantWho, income, purchase, flatSize, proximity])
+
+  const grantParts = [
+    grants.ehg > 0 && `Enhanced CPF Housing Grant ${SGD(grants.ehg)}`,
+    grants.family > 0 && `Family grant ${SGD(grants.family)}`,
+    grants.proximity > 0 && `Proximity grant ${SGD(grants.proximity)}`,
+  ].filter(Boolean) as string[]
+
   const result = useMemo(() => calcAffordability({
     grossMonthlyIncome: num(income), existingMonthlyDebt: num(debt), cash: num(cash), cpfOA: num(cpf),
     propertyKind: kind, loanSource,
     ratePct: pct(rate, 0), tenureYears: Math.min(35, pct(tenure, 0)),
     absdPct: pct(absd, 0), msrPct: pct(msr, AFFORD_DEFAULTS.msrPct),
-    age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0,
+    age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0, hdbGrant: grants.total,
     bankStressPct: loanSource === 'bank' ? pct(stress, AFFORD_DEFAULTS.bankStressPct) : undefined,
     hdbStressPct: loanSource === 'hdb' ? pct(stress, AFFORD_DEFAULTS.hdbStressPct) : undefined,
     ltvPct: opt(ltv), minCashPct: loanSource === 'bank' ? opt(minCash) : undefined,
-  }), [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans])
+  }), [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, grants.total])
 
   // The limits the rules set for this loan, shown as the placeholder in the override fields.
   const rules = lendingLimits({ propertyKind: kind, loanSource, tenureYears: Math.min(35, pct(tenure, 0)), age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0 })
@@ -126,7 +142,7 @@ export default function AffordPage() {
     const common = {
       grossMonthlyIncome: num(income), existingMonthlyDebt: num(debt), cash: num(cash), cpfOA: num(cpf),
       propertyKind: kind, loanSource, absdPct: pct(absd, 0), msrPct: pct(msr, AFFORD_DEFAULTS.msrPct),
-      age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0,
+      age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0, hdbGrant: grants.total,
       bankStressPct: loanSource === 'bank' ? pct(stress, AFFORD_DEFAULTS.bankStressPct) : undefined,
       hdbStressPct: loanSource === 'hdb' ? pct(stress, AFFORD_DEFAULTS.hdbStressPct) : undefined,
       ltvPct: opt(ltv), minCashPct: loanSource === 'bank' ? opt(minCash) : undefined,
@@ -137,9 +153,9 @@ export default function AffordPage() {
       tenures: [15, 20, 25, 30, 35].filter((t) => t <= maxTenure).map((t) => ({ t, ...calcAffordability({ ...common, ratePct: r0, tenureYears: t }) })),
       rates: [-1, 0, 1, 2].map((d) => { const r = Math.max(0, r0 + d); return { d, r, ...calcAffordability({ ...common, ratePct: r, tenureYears: t0 }) } }),
     }
-  }, [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, maxTenure])
+  }, [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, maxTenure, grants.total])
 
-  const hasInputs = num(income) > 0 && (num(cash) > 0 || num(cpf) > 0)
+  const hasInputs = num(income) > 0 && (num(cash) > 0 || num(cpf) > 0 || grants.total > 0)
   const u = result.upfront
 
   const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: '28px 24px', boxShadow: C.shadow } as const
@@ -219,6 +235,40 @@ export default function AffordPage() {
                 {loanSource === 'bank' && <PercentInput id="aff-mincash" label="Minimum cash share" placeholder={String(rules.minCashPct)} hint={`Part of the price that must be cash, not CPF. Blank uses ${rules.minCashPct}%`} value={minCash} onChange={(e: any) => setMinCash(e.target.value)} />}
               </div>
           </MoreDetail>
+
+          {kind === 'hdb' && (
+            <MoreDetail
+              title="HDB grants"
+              fields={[{ name: 'HDB grants', changed: grantWho !== 'none', assume: 'no HDB grants' }]}
+            >
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+                <SelectInput id="aff-grantwho" label="Who is buying" hint="First-timers: neither of you has had a flat or grant from HDB before" value={grantWho} onChange={(e: any) => setGrantWho(e.target.value)}
+                  options={[{ value: 'none', label: 'Don’t count grants' }, { value: 'first', label: 'First-timer couple or family' }, { value: 'second', label: 'Second-timers' }]} />
+                {grantWho !== 'none' && (
+                  <SelectInput id="aff-purchase" label="New or resale flat" value={purchase} onChange={(e: any) => setPurchase(e.target.value)}
+                    options={[{ value: 'resale', label: 'Resale flat' }, { value: 'bto', label: 'New flat (BTO)' }]} />
+                )}
+                {grantWho !== 'none' && purchase === 'resale' && (
+                  <>
+                    {grantWho === 'first' && (
+                      <SelectInput id="aff-flatsize" label="Flat size" value={flatSize} onChange={(e: any) => setFlatSize(e.target.value)}
+                        options={[{ value: 'upTo4Room', label: '2- to 4-room' }, { value: 'fiveRoomPlus', label: '5-room or bigger' }]} />
+                    )}
+                    <SelectInput id="aff-proximity" label="Near your parents or child?" value={proximity} onChange={(e: any) => setProximity(e.target.value)}
+                      options={[{ value: 'none', label: 'No' }, { value: 'near', label: 'Within 4 km' }, { value: 'together', label: 'Living together' }]} />
+                  </>
+                )}
+              </div>
+              {grantWho !== 'none' && (
+                <p data-testid="afford-grants" style={{ margin: '14px 0 0', fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
+                  {grants.total > 0
+                    ? <>Grants counted: <strong style={{ color: C.primary }}>{SGD(grants.total)}</strong> ({grantParts.join(', ')}). </>
+                    : <>No grant at these numbers. </>}
+                  The Enhanced grant follows the household income above (S$9,000 a month at most) and needs one of you in work for the last 12 months. HDB pays grants into CPF for the flat’s price. Check your exact amount with HDB.
+                </p>
+              )}
+            </MoreDetail>
+          )}
         </div>
 
         <section aria-labelledby="afford-result" style={{ ...card, marginTop: 24 }}>
@@ -247,11 +297,12 @@ export default function AffordPage() {
               <div style={row}><span>Allowed repayment each month ({result.incomeTest === 'msr' ? 'MSR' : `TDSR ${Math.round(AFFORD_TDSR_LIMIT * 100)}%`}, after existing loans)</span><strong>{SGD(result.incomeBudgetPerMonth)}</strong></div>
               <div style={row}><span>Loan sized at the stress rate of</span><strong>{result.stressPct}%</strong></div>
               <div style={row}><span>Downpayment</span><strong>{SGD(u.downpayment)}</strong></div>
+              {u.grant > 0 && <div style={row}><span>Of that, paid by HDB grants</span><strong>{SGD(u.grant)}</strong></div>}
               <div style={row}><span>Buyer’s Stamp Duty</span><strong>{SGD(u.bsd)}</strong></div>
               {u.absd > 0 && <div style={row}><span>Additional Buyer’s Stamp Duty</span><strong>{SGD(u.absd)}</strong></div>}
               <div style={row}><span>Legal and other fees</span><strong>{SGD(u.legalFees)}</strong></div>
               <div style={{ ...row, color: C.primary, fontWeight: 600 }}><span>Total to pay upfront</span><strong>{SGD(u.total)}</strong></div>
-              <div style={{ ...row, borderBottom: 'none' }}><span>Of that, in cash (the rest can come from CPF)</span><strong>{SGD(u.cashNeeded)}</strong></div>
+              <div style={{ ...row, borderBottom: 'none' }}><span>Of that, in cash (the rest can come from {u.grant > 0 ? 'grants and CPF' : 'CPF'})</span><strong>{SGD(u.cashNeeded)}</strong></div>
               <SaveResultImage card={{
                 tool: 'HouseMuch',
                 title: 'The most you could buy',
@@ -305,7 +356,7 @@ export default function AffordPage() {
         )}
 
         <p style={{ marginTop: 20, fontSize: C.xs, color: C.faint, lineHeight: 1.6 }}>
-          This is a ceiling from the rules, not a recommendation to borrow it. Lenders also look at your credit record and the property’s valuation, haircut variable income, and may cap the loan by the lease left. HDB grants are not counted. <Link href="/house" style={{ color: 'inherit' }}>Selling a home instead? Work out the true profit.</Link>
+          This is a ceiling from the rules, not a recommendation to borrow it. Lenders also look at your credit record and the property’s valuation, haircut variable income, and may cap the loan by the lease left. HDB grants count only when you add them above. <Link href="/house" style={{ color: 'inherit' }}>Selling a home instead? Work out the true profit.</Link>
         </p>
       </div>
     </div>
