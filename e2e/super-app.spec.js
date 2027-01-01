@@ -393,3 +393,21 @@ test('cash savings from MyLedger carry into the home ceiling insight and the aff
   await expect(page.getByLabel('Cash you can put in')).toHaveValue(/120,?000/)
   await expect(page.getByLabel('CPF Ordinary Account you can use')).toHaveValue(/150,?000/)
 })
+
+test('/house/afford: a long tenure or an older buyer gets the MAS reduced loan cap', async ({ page }) => {
+  await page.goto('/house/afford')
+  await page.getByLabel('Gross monthly income (household)').fill('12000')
+  await page.getByLabel('Cash you can put in').fill('300000')
+  await page.getByLabel('CPF Ordinary Account you can use').fill('200000')
+  await page.locator('[data-more]').first().click()
+  await page.getByLabel('Loan tenure').fill('35')
+  await expect(page.getByTestId('afford-limits')).toContainText('Loan cap 55%')
+  await page.getByLabel('Loan tenure').fill('25')
+  await expect(page.getByTestId('afford-limits')).toHaveCount(0)
+  await page.getByLabel('Your age').fill('45')
+  await expect(page.getByTestId('afford-limits')).toContainText('past age 65')
+  // HDB loan: tenure is cut to end by 65 instead.
+  await page.getByRole('button', { name: 'HDB flat' }).click()
+  await page.getByRole('button', { name: 'HDB loan' }).click()
+  await expect(page.getByTestId('afford-limits')).toContainText('runs 20 years')
+})

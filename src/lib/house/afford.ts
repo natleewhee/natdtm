@@ -2,30 +2,58 @@
 // "How much home can I afford?" — the buy-side counterpart to the sale
 // calculator. Pure functions, no React. Covered by afford.test.ts.
 //
-// What is and is not verified: the 55% TDSR limit and the stamp-duty
-// schedules are audited in docs/statutory-sources.md. The other lending
-// rules below (MSR, the bank stress-test rate, loan-to-value limits, the
-// minimum cash share) are widely published but have NOT been re-checked
-// against the primary MAS/HDB pages by this project, and LTV limits have
-// changed more than once. They are therefore ASSUMPTIONS the page shows and
-// lets the user edit, with deliberately conservative defaults, never hidden
-// constants.
+// Lending rules: the 55% TDSR, 30% MSR, 4% bank stress floor and the LTV,
+// minimum-cash and tenure limits below were checked against MAS's "New
+// housing loans" explainers and HDB's "Credit to finance a flat purchase"
+// page on 2027-01-01, and are recorded in docs/statutory-sources.md. The page
+// still lets the user override the stress rate, LTV and minimum cash (a bank
+// may be stricter), but the defaults now follow the published rules.
 
 import { calcBSD } from './stampDuty.ts'
 
+/** Date of the most recent change to the rules below: HDB's loan LTV cut from 80% to 75% (20 Aug 2024). */
+export const LENDING_RULES_AS_OF = '2024-08-20'
+
 export const AFFORD_TDSR_LIMIT = 0.55
+
+/**
+ * MAS loan-to-value and minimum-cash limits for bank loans (OTP from 6 Jul 2018),
+ * by how many housing loans the buyer already has outstanding. `full` applies when
+ * the tenure is within the limit and the loan ends by age 65; `reduced` otherwise.
+ */
+export const BANK_LTV_LIMITS = [
+  { full: 75, reduced: 55, minCashFull: 5, minCashReduced: 10 },   // no other housing loan
+  { full: 45, reduced: 25, minCashFull: 25, minCashReduced: 25 },  // one outstanding
+  { full: 35, reduced: 15, minCashFull: 25, minCashReduced: 25 },  // two or more
+] as const
+
+/** HDB concessionary loan: up to 75% of the price (from 20 Aug 2024), no cash floor, TDSR does not apply. */
+export const HDB_LOAN_LTV_PCT = 75
+
+/**
+ * Tenure limits, years. Bank loans: HDB flats up to 30 (the reduced LTV above
+ * 25), other homes, ECs included, up to 35 (reduced LTV above 30). HDB loan:
+ * the shortest of 25 years and 65 minus the buyers' average age.
+ */
+export const TENURE_LIMITS = {
+  bankHdbMax: 30, bankHdbFullLtv: 25,
+  bankOtherMax: 35, bankOtherFullLtv: 30,
+  hdbLoanMax: 25,
+  /** A loan that runs past this age gets the reduced LTV (bank) or a shorter tenure (HDB). */
+  ageLimit: 65,
+}
 
 /** Defaults for the editable lending assumptions. Percent values, not fractions. */
 export const AFFORD_DEFAULTS = {
-  /** Mortgage Servicing Ratio cap, % of gross income. Applies to HDB flats and ECs within their minimum occupation period. */
+  /** Mortgage Servicing Ratio cap, % of gross income. MAS: applies to HDB flats and ECs. */
   msrPct: 30,
-  /** Rate banks must stress-test bank loans at, % p.a. (the lender uses the higher of this and its own rate). */
+  /** Floor banks must stress-test loans at, % p.a. (from 30 Sep 2022; the higher of this and the loan's rate). */
   bankStressPct: 4,
-  /** Rate HDB uses to size its own concessionary loan, % p.a. */
+  /** Floor HDB uses to size its own loan, % p.a. (from 30 Sep 2022). */
   hdbStressPct: 3,
-  /** Loan-to-value cap, % of price. Conservative default: sources disagree between 75% and 80% for HDB loans. */
+  /** First bank loan, or HDB loan, within the tenure and age limits. */
   ltvPct: 75,
-  /** Minimum cash (not CPF) share of the price for a bank loan, %. */
+  /** Minimum cash share of the price for a first bank loan at 75% LTV. */
   minCashPct: 5,
   /** Legal and other buying costs, dollars. */
   legalFees: 3_000,
@@ -46,13 +74,22 @@ export type AffordInputs = {
   tenureYears: number
   /** Buyer's additional stamp duty rate, %. 0 for a first home as a citizen. */
   absdPct?: number
+  /** Buyer's age, or the income-weighted average age for joint buyers (MAS). Omit to skip the age-65 test. */
+  age?: number
+  /** Housing loans already outstanding (bank loans only): 0, 1, or 2 for two or more. */
+  otherHomeLoans?: number
   msrPct?: number
   bankStressPct?: number
   hdbStressPct?: number
+  /** Override for the loan-to-value cap, %. Omit to use the MAS or HDB limit for this loan. */
   ltvPct?: number
+  /** Override for the minimum cash share, %. Omit to use the MAS limit for this loan. */
   minCashPct?: number
   legalFees?: number
 }
+
+/** Why the LTV is what it is: the standard first-loan limit, or what lowered it. */
+export type LtvReason = 'standard' | 'tenure' | 'age' | 'other-loans' | 'override'
 
 export type Binding = 'tdsr' | 'msr' | 'ltv' | 'funds' | 'cash' | 'none'
 
@@ -72,6 +109,55 @@ export type AffordResult = {
   binding: Binding
   stressPct: number
   msrApplies: boolean
+  /** TDSR does not apply to HDB loans (HDB). */
+  tdsrApplies: boolean
+  /** Tenure actually used, after the lender's cap. */
+  tenureYears: number
+  /** Set when the tenure asked for is longer than the lender allows: the cap that applied. */
+  tenureCap: null | { years: number, reason: 'max' | 'age' }
+  /** Loan-to-value cap and minimum cash share applied, %. */
+  ltvPct: number
+  minCashPct: number
+  ltvReason: LtvReason
+}
+
+/**
+ * The loan-to-value cap, minimum cash share and usable tenure that MAS (bank
+ * loans) or HDB (HDB loans) allow for this purchase, before any override.
+ */
+export function lendingLimits(i: Pick<AffordInputs, 'propertyKind' | 'loanSource' | 'tenureYears' | 'age' | 'otherHomeLoans'>): {
+  ltvPct: number, minCashPct: number, tenureYears: number,
+  tenureCap: AffordResult['tenureCap'], ltvReason: LtvReason,
+} {
+  const asked = Math.max(0, Number(i.tenureYears) || 0)
+  const ageRaw = Number(i.age)
+  const age = Number.isFinite(ageRaw) && ageRaw > 0 ? ageRaw : null
+  const L = TENURE_LIMITS
+
+  if (i.loanSource === 'hdb') {
+    const byAge = age == null ? Infinity : Math.max(0, Math.floor(L.ageLimit - age))
+    const cap = Math.min(L.hdbLoanMax, byAge)
+    const tenureYears = Math.min(asked, cap)
+    const tenureCap = asked > cap ? { years: cap, reason: (byAge < L.hdbLoanMax ? 'age' : 'max') as 'age' | 'max' } : null
+    return { ltvPct: HDB_LOAN_LTV_PCT, minCashPct: 0, tenureYears, tenureCap, ltvReason: 'standard' }
+  }
+
+  const onHdb = i.propertyKind === 'hdb'
+  const max = onHdb ? L.bankHdbMax : L.bankOtherMax
+  const fullUpTo = onHdb ? L.bankHdbFullLtv : L.bankOtherFullLtv
+  const tenureYears = Math.min(asked, max)
+  const tenureCap = asked > max ? { years: max, reason: 'max' as const } : null
+  const others = Math.min(2, Math.max(0, Math.floor(Number(i.otherHomeLoans) || 0)))
+  const row = BANK_LTV_LIMITS[others]
+  const pastAge = age != null && age + tenureYears > L.ageLimit
+  const longTenure = tenureYears > fullUpTo
+  const reduced = pastAge || longTenure
+  const ltvReason: LtvReason = longTenure ? 'tenure' : pastAge ? 'age' : others > 0 ? 'other-loans' : 'standard'
+  return {
+    ltvPct: reduced ? row.reduced : row.full,
+    minCashPct: reduced ? row.minCashReduced : row.minCashFull,
+    tenureYears, tenureCap, ltvReason,
+  }
 }
 
 const clampPct = (v: number | undefined, d: number) => (Number.isFinite(v as number) && (v as number) >= 0 ? (v as number) : d)
@@ -92,8 +178,10 @@ function pmt(loan: number, annualPct: number, years: number): number {
 }
 
 /**
- * The largest price that passes the income tests (TDSR, and MSR for HDB and EC),
- * the loan-to-value cap and the upfront-funds test.
+ * The largest price that passes the income tests (TDSR for bank loans, MSR for
+ * HDB flats and ECs), the loan-to-value cap and the upfront-funds test. The
+ * tenure is cut to the lender's limit, and the LTV and minimum cash follow
+ * the MAS or HDB rules for the tenure, age and other housing loans given.
  * @param {AffordInputs} i
  * @returns {AffordResult}
  */
@@ -102,17 +190,24 @@ export function calcAffordability(i: AffordInputs): AffordResult {
   const debt = Math.max(0, Number(i.existingMonthlyDebt) || 0)
   const cash = Math.max(0, Number(i.cash) || 0)
   const cpf = Math.max(0, Number(i.cpfOA) || 0)
-  const years = Math.max(0, Number(i.tenureYears) || 0)
+  const limits = lendingLimits(i)
+  const years = limits.tenureYears
   const msrPct = clampPct(i.msrPct, AFFORD_DEFAULTS.msrPct)
-  const ltv = Math.min(100, clampPct(i.ltvPct, AFFORD_DEFAULTS.ltvPct)) / 100
-  const minCash = clampPct(i.minCashPct, AFFORD_DEFAULTS.minCashPct) / 100
+  const given = (v: number | undefined) => Number.isFinite(v as number) && (v as number) >= 0
+  const ltvPct = Math.min(100, given(i.ltvPct) ? (i.ltvPct as number) : limits.ltvPct)
+  const minCashPct = i.loanSource === 'bank' ? (given(i.minCashPct) ? (i.minCashPct as number) : limits.minCashPct) : 0
+  const ltvReason: LtvReason = given(i.ltvPct) && ltvPct !== limits.ltvPct ? 'override' : limits.ltvReason
+  const ltv = ltvPct / 100
+  const minCash = minCashPct / 100
   const legal = clampPct(i.legalFees, AFFORD_DEFAULTS.legalFees)
   const absd = clampPct(i.absdPct, 0) / 100
   const base = i.loanSource === 'hdb' ? clampPct(i.hdbStressPct, AFFORD_DEFAULTS.hdbStressPct) : clampPct(i.bankStressPct, AFFORD_DEFAULTS.bankStressPct)
   const stressPct = Math.max(base, Number(i.ratePct) || 0)
   const msrApplies = i.propertyKind === 'hdb' || i.propertyKind === 'ec'
+  // HDB: "TDSR does not apply" to an HDB loan; only the MSR sizes it.
+  const tdsrApplies = i.loanSource !== 'hdb'
 
-  const tdsrBudget = Math.max(0, AFFORD_TDSR_LIMIT * income - debt)
+  const tdsrBudget = tdsrApplies ? Math.max(0, AFFORD_TDSR_LIMIT * income - debt) : Infinity
   const msrBudget = msrApplies ? (msrPct / 100) * income : Infinity
   const incomeTest: 'tdsr' | 'msr' = msrBudget < tdsrBudget ? 'msr' : 'tdsr'
   const budget = Math.min(tdsrBudget, msrBudget)
@@ -137,7 +232,8 @@ export function calcAffordability(i: AffordInputs): AffordResult {
     return {
       maxPrice: 0, maxLoan: 0, monthlyPayment: 0, incomeBudgetPerMonth: budget, incomeTest,
       upfront: { downpayment: 0, bsd: 0, absd: 0, legalFees: legal, total: legal, cashNeeded: legal },
-      binding: budget <= 0 || years <= 0 ? incomeTest : 'funds', stressPct, msrApplies,
+      binding: budget <= 0 || years <= 0 ? incomeTest : 'funds', stressPct, msrApplies, tdsrApplies,
+      tenureYears: years, tenureCap: limits.tenureCap, ltvPct, minCashPct, ltvReason,
     }
   }
   for (let k = 0; k < 60; k++) {
@@ -162,6 +258,7 @@ export function calcAffordability(i: AffordInputs): AffordResult {
     incomeBudgetPerMonth: Math.round(budget),
     incomeTest,
     upfront: { downpayment: Math.round(r.down), bsd: Math.round(r.bsd), absd: Math.round(r.absdAmt), legalFees: legal, total: Math.round(r.total), cashNeeded: Math.round(r.cashNeeded) },
-    binding, stressPct, msrApplies,
+    binding, stressPct, msrApplies, tdsrApplies,
+    tenureYears: years, tenureCap: limits.tenureCap, ltvPct, minCashPct, ltvReason,
   }
 }

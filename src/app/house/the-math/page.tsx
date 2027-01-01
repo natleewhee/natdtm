@@ -211,8 +211,9 @@ Gap ≤ 0  → surplus (money left over)`}</Formula>
 
         <Section title="How much can I buy">
           <P>The <a href="/house/afford" style={{ color: 'inherit' }}>affordability page</a> works backwards from your income, debts, cash and CPF to the largest price every test allows. Two ratios cap the monthly repayment, both on gross income and both measured at a stress-test rate rather than the rate you expect to pay:</P>
-          <Formula>{`TDSR budget = 55% × gross income − existing loan repayments
-MSR budget  = MSR cap × gross income        (HDB flats and ECs only)
+          <Formula>{`TDSR budget = 55% × gross income − existing loan repayments   (bank loans; TDSR does not apply to an HDB loan)
+MSR budget  = 30% × gross income                               (HDB flats and ECs only)
+Stress rate = the higher of your rate and 4% (bank) or 3% (HDB loan)
 Allowed repayment = the smaller of the two
 
 Largest loan = PV(allowed repayment, stress rate, tenure)
@@ -221,7 +222,17 @@ Largest loan = PV(allowed repayment, stress rate, tenure)
           <Formula>{`Upfront = (P − loan) + BSD(P) + ABSD × P + legal fees
 Cash needed = Upfront − CPF OA used on the downpayment and BSD
               (ABSD and legal fees are paid in cash; a bank loan also needs a minimum cash share of P)`}</Formula>
-          <Caveat>Verified in this project&apos;s statutory register: the 55% TDSR limit and the stamp-duty schedules. The MSR cap, stress-test rates, loan-to-value caps and minimum cash share are shown as editable assumptions because they have not been re-checked against MAS and HDB here and LTV limits have changed more than once. HDB grants, age-based tenure and LTV limits, and the haircut banks apply to variable income are not modelled. The result is a ceiling from the rules, not a suggestion to borrow it.</Caveat>
+          <P>The loan-to-value cap and the cash share follow MAS for bank loans and HDB for HDB loans:</P>
+          <Formula>{`Bank loan, no other home loan      75% of the price, at least 5% in cash
+  … tenure over 30 years (25 for an HDB flat) or running past age 65
+                                    55%, at least 10% in cash
+Bank loan, one other home loan      45% (25% if long or past 65), at least 25% in cash
+Bank loan, two or more              35% (15%), at least 25% in cash
+HDB loan                            75%, no cash minimum (CPF can pay the rest)
+
+Longest tenure: bank 35 years (30 for an HDB flat); HDB loan 25 years and
+no later than age 65. Joint buyers use the income-weighted average age.`}</Formula>
+          <Caveat>Checked against MAS&apos;s housing-loan explainers and HDB&apos;s &quot;Credit to finance a flat purchase&quot; page on 1 Jan 2027, and recorded in this project&apos;s statutory register with the TDSR and stamp-duty schedules. You can still type a stricter LTV or cash share if your lender quotes one. Not modelled: HDB grants, the haircut banks apply to bonuses and variable income, and the cut HDB makes when the lease left is short. The result is a ceiling from the rules, not a suggestion to borrow it.</Caveat>
         </Section>
 
         <Section title="Limitations">
