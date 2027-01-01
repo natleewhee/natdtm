@@ -4,7 +4,7 @@ import { fillKnown, knownBasics, orKnown } from './basics.ts'
 
 test('nothing known: every basic is blank', () => {
   for (const d of [null, undefined, {}]) {
-    assert.deepEqual(knownBasics(d), { age: '', residency: '', monthlySalary: '', annualBonus: '', monthlySpend: '', outstandingDebt: '', monthlyLoans: '', propertyType: '', retirementAge: '', retirementSpend: '', planUntilAge: '' })
+    assert.deepEqual(knownBasics(d), { age: '', residency: '', monthlySalary: '', annualBonus: '', monthlySpend: '', outstandingDebt: '', monthlyLoans: '', propertyType: '', housingCpf: '', housingCpfYears: '', retirementAge: '', retirementSpend: '', planUntilAge: '' })
   }
 })
 
@@ -62,4 +62,13 @@ test('retirement plans carry between RetireWell and MyLedger, the one saved last
   assert.equal(b.retirementAge, '62')
   assert.equal(b.retirementSpend, '3500')
   assert.equal(b.planUntilAge, '95')
+})
+
+test('CPF paying the home loan is known only for a home you own, and never above the instalment', () => {
+  const house = { propertyValue: 600_000, monthlyInstalment: 1_500, cpfServicing: 1_200, tenureRemaining: 18.3 }
+  assert.equal(knownBasics({ house }).housingCpf, '1200')
+  assert.equal(knownBasics({ house }).housingCpfYears, '19')
+  assert.equal(knownBasics({ house: { ...house, cpfServicing: null }, flow: { housingCpf: 2_000 } }).housingCpf, '1500')
+  assert.equal(knownBasics({ house: { ...house, propertyValue: 0 } }).housingCpf, '')
+  assert.equal(knownBasics({ house: { ...house, outstandingBalance: 0, monthlyInstalment: 0 } }).housingCpf, '', 'paid off')
 })

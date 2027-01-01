@@ -5,6 +5,8 @@ import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcSale, calcBSD } from '@/lib/house/calc'
 import { resolveJointSharePct } from '@/lib/shared/jointShare'
+import { houseSlotForSale } from '@/lib/house/owned'
+import OwnHomeCard from '@/components/house/OwnHomeCard'
 import { loadSlot, saveHouseNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { FeeInput } from '@/components/house/ui'
 import { MoneyInput, PercentInput, NumberInput, DateInput, Segmented, SectionDivider } from '@/components/shared/inputs'
@@ -250,13 +252,11 @@ export default function HouseMuchPage() {
 
   const handleCalc = () => { setCalculated(true); setCalcTick(t => t + 1); reveal() }
 
-  // Hand off this sale's numbers so RetireWell can offer a prefill and
-  // MyLedger can use this mortgage as a baseline module — stored locally
-  // only, same "no server" guarantee as the rest of this tool. See
-  // src/lib/shared/profile.ts.
-  useEffect(() => {
-    if (!result) return
-    if (skipHandoff.current) { skipHandoff.current = false; return }
+  // This sale as a `house` slot: its proceeds, which RetireWell can offer,
+  // and the home itself, for MyLedger. houseSlotForSale decides how much of
+  // it is saved.
+  const saleValues = (() => {
+    if (!result) return null
     // For a joint loan, hand off YOUR share — RetireWell/MyLedger need
     // what actually counts against your own finances, not the full
     // household figures. propertyValue is scaled the same way as
@@ -274,7 +274,7 @@ export default function HouseMuchPage() {
     const share = result.yourSharePct / 100
     // Short of the full refund, less goes back to CPF; no cash comes out.
     const short = Math.min(0, result.yourCashProceeds)
-    saveHouseNumbers({
+    return {
       cashProceeds: Math.max(0, result.yourCashProceeds),
       totalCPFRefund: Math.max(0, result.personATotalCPFRefund + short),
       salePrice: result.salePrice,
@@ -286,8 +286,15 @@ export default function HouseMuchPage() {
       propertyValue: result.salePrice * share,
       propertyType,
       cpfServicing: monthlyCpfServicing !== '' ? num(monthlyCpfServicing) : null,
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed off result's own primitive fields, not `result` itself (a new object every render, which would re-save on every keystroke instead of only when these actually change)
+    }
+  })()
+
+  // Stored locally only, same "no server" guarantee as the rest of this tool.
+  useEffect(() => {
+    if (!saleValues) return
+    if (skipHandoff.current) { skipHandoff.current = false; return }
+    saveHouseNumbers(houseSlotForSale(loadSlot('house'), saleValues))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed off result's own primitive fields, not `saleValues` itself (a new object every render, which would re-save on every keystroke instead of only when these actually change)
   }, [
     result?.yourSharePct, result?.yourCashProceeds, result?.personATotalCPFRefund, result?.salePrice,
     result?.yourOutstandingBalance, result?.yearsHeld, result?.yourMonthlyInstalment,
@@ -497,6 +504,8 @@ export default function HouseMuchPage() {
               personBCpfPrincipalOverride={personBCpfPrincipalOverride} onPersonBCpfPrincipalOverride={(e: any) => setPersonBCpfPrincipalOverride(e.target.value)}
               personBCpfInterestOverride={personBCpfInterestOverride} onPersonBCpfInterestOverride={(e: any) => setPersonBCpfInterestOverride(e.target.value)}
             />
+
+            {saleValues && <OwnHomeCard values={saleValues} />}
 
             <div style={{ marginTop: 32, background: C.surface, border: `1px solid ${C.border}`, borderRadius: C.rXL, padding: '4px 24px', boxShadow: C.shadow }}>
               <ExploreSection title="Already have a next home in mind?" defaultOpen={false}>

@@ -7,7 +7,7 @@
 // the user what to do (KD3: arithmetic, not advice); insights.test.js
 // fails on advice wording.
 
-import { buildBaselineState, calcTDSR, TDSR_LIMIT } from '../ledger/calc.ts'
+import { buildBaselineState, calcMonthlyObligations, calcTDSR, TDSR_LIMIT } from '../ledger/calc.ts'
 import { SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER } from '../tax/calc.ts'
 import { optimiseReliefs, leverCapacity } from '../tax/optimise.ts'
 import { taxInputsFromForm } from '../tax/fromForm.ts'
@@ -73,6 +73,23 @@ export type Insight = {
 }
 
 
+/** SRS room left this year, after what TaxWise was told is already going in. */
+function srsRoom(d: any): number {
+  const form = d.tax?.inputs
+  const cap = form?.residency === 'foreigner' ? SRS_CAP_FOREIGNER : SRS_CAP_CITIZEN_PR
+  return Math.max(0, cap - taxInputsFromForm(form).srsContribution)
+}
+
+/**
+ * Months the cash lasts at today's outgoings, or null when cash or spending is
+ * unknown. Worked out live: the figure MyLedger saves goes stale as soon as
+ * cash, a loan or spending changes elsewhere.
+ */
+function cashMonths(s: Record<string, any>): number | null {
+  if (!(s.cashSavings > 0) || !(s.livingExpenses > 0)) return null
+  return s.cashSavings / (calcMonthlyObligations(s).total - (s.house?.cpfServicing || 0) + s.livingExpenses)
+}
+
 /** The most a private bank-financed home could cost on these numbers, or 0. */
 function homeCeiling(d: any, s: Record<string, any>): number {
   const r = calcAffordability({
@@ -111,16 +128,17 @@ export const RULES = [
   {
     id: 'srs-per-thousand',
     // While the year-end insight applies it already prices SRS, so this one steps aside.
-    applies: (d: any, s: any, now: number) => (d.tax?.marginalRate || 0) > 0 && !(yearEndWindow(now) && yearEndRoom(d.tax?.inputs, d.tax?.age, yearEndWindow(now)!.year)),
+    applies: (d: any, s: any, now: number) => (d.tax?.marginalRate || 0) > 0 && srsRoom(d) >= 1_000 && !(yearEndWindow(now) && yearEndRoom(d.tax?.inputs, d.tax?.age, yearEndWindow(now)!.year)),
     build: (d: { tax: { marginalRate: any, inputs?: { residency?: string } } }) => {
       // marginalRate is stored as a fraction (0.07 = 7%).
       const rate = d.tax.marginalRate
       const foreigner = d.tax.inputs?.residency === 'foreigner'
       const cap = foreigner ? SRS_CAP_FOREIGNER : SRS_CAP_CITIZEN_PR
+      const room = srsRoom(d)
       return {
         priority: 60,
         title: `Each S$1,000 of SRS lowers your tax by about ${money(rate * 1000)}`,
-        fact: `At your ${ratePercent(rate)}% marginal rate, SRS contributions reduce chargeable income dollar for dollar, up to ${money(cap)} a year for ${foreigner ? 'foreigners' : 'citizens and PRs'}. Crossing into a lower bracket changes the figure.`,
+        fact: `At your ${ratePercent(rate)}% marginal rate, SRS contributions reduce chargeable income dollar for dollar, up to ${money(cap)} a year for ${foreigner ? 'foreigners' : 'citizens and PRs'}${room < cap ? `. You have ${money(room)} of that left` : ''}. Crossing into a lower bracket changes the figure.`,
       }
     },
     toolId: 'tax', href: '/tax', linkLabel: 'Price every relief in TaxWise',
@@ -156,11 +174,11 @@ export const RULES = [
   },
   {
     id: 'thin-runway',
-    // Only when MyLedger has been given cash savings: runwayMonths is null otherwise.
-    applies: (d: any) => typeof d.flow?.runwayMonths === 'number' && Number.isFinite(d.flow.runwayMonths) && d.flow.runwayMonths < 3,
-    build: (d: any) => {
-      const m = d.flow.runwayMonths
-      const shown = m < 1 ? 'under a month' : `about ${Math.floor(m * 10) / 10} months`
+    applies: (d: any, s: Record<string, any>) => (cashMonths(s) ?? 3) < 3,
+    build: (d: any, s: Record<string, any>) => {
+      const m = cashMonths(s)!
+      const tenths = Math.floor(m * 10) / 10
+      const shown = m < 1 ? 'under a month' : `about ${tenths} ${tenths === 1 ? 'month' : 'months'}`
       return {
         priority: m < 1.5 ? 85 : 65,
         title: `Cash savings cover ${shown} of spending`,

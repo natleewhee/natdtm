@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { answersFrom, planOnboarding, applyOnboarding, DEFAULT_MORTGAGE } from './onboarding.ts'
+import { answersFrom, planOnboarding, applyOnboarding, DEFAULT_MORTGAGE, type OnboardingAnswers } from './onboarding.ts'
 import { calcTax } from '../tax/calc.ts'
 import { buildBaselineState, calcNetWorth, calcTDSR } from '../ledger/calc.ts'
 import { monthlyPayment } from './loan.ts'
@@ -185,4 +185,15 @@ test('the Capacity form is updated once it exists, never created half-empty', ()
   const p = rerun(d, { cash: '75000' })
   assert.equal(p.inputs.flow.liquidSavings, '75000')
   assert.equal(p.inputs.flow.quickAmount, '3000')
+})
+
+test('saving setup again keeps the reliefs TaxWise was told about', () => {
+  const first = planOnboarding({ age: '34', monthlySalary: '7000' })
+  const withSrs = { tax: { ...first.modules.tax, inputs: { ...first.inputs.tax, srsContribution: '15300' } }, retire: first.modules.retire }
+  const held = answersFrom(withSrs) as OnboardingAnswers
+  const again = planOnboarding(held, withSrs)
+  assert.ok(again.modules.tax.annualTax < first.modules.tax.annualTax)
+  const raised = planOnboarding({ ...held, monthlySalary: '9000' }, withSrs)
+  const plain = planOnboarding({ age: '34', monthlySalary: '9000' })
+  assert.ok(raised.modules.tax.annualTax > again.modules.tax.annualTax && raised.modules.tax.annualTax < plain.modules.tax.annualTax)
 })

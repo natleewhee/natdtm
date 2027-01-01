@@ -17,6 +17,7 @@
 //   own engine, not a second approximation.
 
 import { calcTax } from '../tax/calc.ts'
+import { taxInputsFromForm } from '../tax/fromForm.ts'
 import { monthlyPayment } from './loan.ts'
 import { parseMoneyOrNull } from './money.ts'
 
@@ -161,7 +162,9 @@ export function planOnboarding(a: OnboardingAnswers = {}, existing: Record<strin
 
   // Income → TaxWise (exact take-home, tax, marginal rate).
   if (salary) {
-    const t = calcTax({ monthlySalary: salary, annualBonus: val('annualBonus') || 0, age: age || 30, isForeigner: residency === 'foreigner' })
+    // On top of whatever TaxWise was told (SRS, parents, children, other
+    // income): without it, saving setup would undo those reliefs.
+    const t = calcTax({ ...taxInputsFromForm(existing.tax?.inputs), monthlySalary: salary, annualBonus: val('annualBonus') || 0, age: age || 30, isForeigner: residency === 'foreigner' })
     if (age == null) assumed.push('age 30 for CPF and tax until you add your age')
     merge('tax', { monthlyTakeHome: t.monthlyTakeHome, annualTax: t.tax, marginalRate: t.marginal, age: age ?? undefined })
   } else if (salary === 0 && existing.tax) {
