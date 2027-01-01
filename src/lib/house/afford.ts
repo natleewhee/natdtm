@@ -33,12 +33,15 @@ export const HDB_LOAN_LTV_PCT = 75
 /**
  * Tenure limits, years. Bank loans: HDB flats up to 30 (the reduced LTV above
  * 25), other homes, ECs included, up to 35 (reduced LTV above 30). HDB loan:
- * the shortest of 25 years and 65 minus the buyers' average age.
+ * the shortest of 25 years, 65 minus the buyers' average age, and the
+ * remaining lease minus 20 years.
  */
 export const TENURE_LIMITS = {
   bankHdbMax: 30, bankHdbFullLtv: 25,
   bankOtherMax: 35, bankOtherFullLtv: 30,
   hdbLoanMax: 25,
+  /** HDB loan: tenure at most the remaining lease minus this. */
+  hdbLeaseBuffer: 20,
   /** A loan that runs past this age gets the reduced LTV (bank) or a shorter tenure (HDB). */
   ageLimit: 65,
 }
@@ -78,6 +81,10 @@ export type AffordInputs = {
   age?: number
   /** Housing loans already outstanding (bank loans only): 0, 1, or 2 for two or more. */
   otherHomeLoans?: number
+  /** HDB grants, dollars (see grants.ts). Credited to CPF OA for the flat's price; HDB flats only. */
+  hdbGrant?: number
+  /** Years left on the flat's lease. An HDB loan must end 20 years before the lease does. Omit to skip. */
+  remainingLease?: number
   msrPct?: number
   bankStressPct?: number
   hdbStressPct?: number
@@ -104,7 +111,7 @@ export type AffordResult = {
   /** Which income test is tighter. */
   incomeTest: 'tdsr' | 'msr'
   /** Upfront costs at maxPrice. */
-  upfront: { downpayment: number, bsd: number, absd: number, legalFees: number, total: number, cashNeeded: number }
+  upfront: { downpayment: number, bsd: number, absd: number, legalFees: number, total: number, cashNeeded: number, grant: number }
   /** What stops the price going higher. */
   binding: Binding
   stressPct: number
@@ -114,7 +121,7 @@ export type AffordResult = {
   /** Tenure actually used, after the lender's cap. */
   tenureYears: number
   /** Set when the tenure asked for is longer than the lender allows: the cap that applied. */
-  tenureCap: null | { years: number, reason: 'max' | 'age' }
+  tenureCap: null | { years: number, reason: 'max' | 'age' | 'lease' }
   /** Loan-to-value cap and minimum cash share applied, %. */
   ltvPct: number
   minCashPct: number
@@ -125,7 +132,7 @@ export type AffordResult = {
  * The loan-to-value cap, minimum cash share and usable tenure that MAS (bank
  * loans) or HDB (HDB loans) allow for this purchase, before any override.
  */
-export function lendingLimits(i: Pick<AffordInputs, 'propertyKind' | 'loanSource' | 'tenureYears' | 'age' | 'otherHomeLoans'>): {
+export function lendingLimits(i: Pick<AffordInputs, 'propertyKind' | 'loanSource' | 'tenureYears' | 'age' | 'otherHomeLoans' | 'remainingLease'>): {
   ltvPct: number, minCashPct: number, tenureYears: number,
   tenureCap: AffordResult['tenureCap'], ltvReason: LtvReason,
 } {
@@ -136,9 +143,12 @@ export function lendingLimits(i: Pick<AffordInputs, 'propertyKind' | 'loanSource
 
   if (i.loanSource === 'hdb') {
     const byAge = age == null ? Infinity : Math.max(0, Math.floor(L.ageLimit - age))
-    const cap = Math.min(L.hdbLoanMax, byAge)
+    const leaseRaw = Number(i.remainingLease)
+    const byLease = Number.isFinite(leaseRaw) && leaseRaw > 0 ? Math.max(0, Math.floor(leaseRaw - L.hdbLeaseBuffer)) : Infinity
+    const cap = Math.min(L.hdbLoanMax, byAge, byLease)
     const tenureYears = Math.min(asked, cap)
-    const tenureCap = asked > cap ? { years: cap, reason: (byAge < L.hdbLoanMax ? 'age' : 'max') as 'age' | 'max' } : null
+    const reason: 'max' | 'age' | 'lease' = cap === L.hdbLoanMax ? 'max' : cap === byLease ? 'lease' : 'age'
+    const tenureCap = asked > cap ? { years: cap, reason } : null
     return { ltvPct: HDB_LOAN_LTV_PCT, minCashPct: 0, tenureYears, tenureCap, ltvReason: 'standard' }
   }
 
@@ -201,6 +211,7 @@ export function calcAffordability(i: AffordInputs): AffordResult {
   const minCash = minCashPct / 100
   const legal = clampPct(i.legalFees, AFFORD_DEFAULTS.legalFees)
   const absd = clampPct(i.absdPct, 0) / 100
+  const grant = i.propertyKind === 'hdb' ? Math.max(0, Number(i.hdbGrant) || 0) : 0
   const base = i.loanSource === 'hdb' ? clampPct(i.hdbStressPct, AFFORD_DEFAULTS.hdbStressPct) : clampPct(i.bankStressPct, AFFORD_DEFAULTS.bankStressPct)
   const stressPct = Math.max(base, Number(i.ratePct) || 0)
   const msrApplies = i.propertyKind === 'hdb' || i.propertyKind === 'ec'
@@ -222,16 +233,18 @@ export function calcAffordability(i: AffordInputs): AffordResult {
     const absdAmt = absd * P
     const total = down + bsd + absdAmt + legal
     const cashFloor = i.loanSource === 'bank' ? minCash * P : 0
-    // CPF OA may fund the downpayment and BSD; ABSD and legal fees are paid in cash.
-    const cashNeeded = Math.max(cashFloor, total - Math.min(cpf, down + bsd))
-    return { loan, down, bsd, absdAmt, total, cashNeeded, ok: cashNeeded <= cash + 0.5 }
+    // Grants go towards the price first; past the downpayment they would only shrink the loan.
+    const grantUsed = Math.min(grant, down)
+    // CPF OA may fund the rest of the downpayment and BSD; ABSD and legal fees are paid in cash.
+    const cashNeeded = Math.max(cashFloor, total - grantUsed - Math.min(cpf, down - grantUsed + bsd))
+    return { loan, down, bsd, absdAmt, total, cashNeeded, grantUsed, ok: cashNeeded <= cash + 0.5 }
   }
 
   let lo = 0, hi = 5_000_000
   if (!check(1_000).ok || budget <= 0 || years <= 0) {
     return {
       maxPrice: 0, maxLoan: 0, monthlyPayment: 0, incomeBudgetPerMonth: budget, incomeTest,
-      upfront: { downpayment: 0, bsd: 0, absd: 0, legalFees: legal, total: legal, cashNeeded: legal },
+      upfront: { downpayment: 0, bsd: 0, absd: 0, legalFees: legal, total: legal, cashNeeded: legal, grant: 0 },
       binding: budget <= 0 || years <= 0 ? incomeTest : 'funds', stressPct, msrApplies, tdsrApplies,
       tenureYears: years, tenureCap: limits.tenureCap, ltvPct, minCashPct, ltvReason,
     }
@@ -257,7 +270,7 @@ export function calcAffordability(i: AffordInputs): AffordResult {
     monthlyPayment: Math.round(pmt(loan, Number(i.ratePct) || 0, years)),
     incomeBudgetPerMonth: Math.round(budget),
     incomeTest,
-    upfront: { downpayment: Math.round(r.down), bsd: Math.round(r.bsd), absd: Math.round(r.absdAmt), legalFees: legal, total: Math.round(r.total), cashNeeded: Math.round(r.cashNeeded) },
+    upfront: { downpayment: Math.round(r.down), bsd: Math.round(r.bsd), absd: Math.round(r.absdAmt), legalFees: legal, total: Math.round(r.total), cashNeeded: Math.round(r.cashNeeded), grant: Math.round(r.grantUsed) },
     binding, stressPct, msrApplies, tdsrApplies,
     tenureYears: years, tenureCap: limits.tenureCap, ltvPct, minCashPct, ltvReason,
   }
