@@ -62,7 +62,7 @@ Personal Income Tax Rebate: IRAS's tax-rates page (checked 2026-11-30) lists a r
 
 ## CPF LIFE — `src/lib/retire/cpfLife.ts` (`CPF_LIFE_AS_OF = '2026-06-16'`)
 
-RetireWell shows a CPF LIFE estimate beside its verdict; the verdict itself still treats OA + SA as a self-managed pot. CPF publishes no payout formula, so the estimate is read off CPF's illustration (linear between the sums, through zero) and scaled to the user's cohort by the ratio of that cohort's projected FRS to 2026's.
+RetireWell counts the CPF LIFE estimate in its verdict: the money that buys CPF LIFE leaves the pot you draw down, and the payout from 65 covers part of the monthly need (valued in retirement-year dollars). MyLedger's scenario planner does the same. CPF publishes no payout formula, so the estimate is read off CPF's illustration (linear between the sums, through zero) and scaled to the user's cohort by the ratio of that cohort's projected FRS to 2026's.
 
 | Constant | Value | Source | Verified |
 |---|---|---|---|
