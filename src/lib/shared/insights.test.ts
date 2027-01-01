@@ -257,4 +257,9 @@ test('home ceiling insight needs salary, CPF OA and cash savings, and states its
   assert.equal(find(data(null)), undefined)
   assert.equal(find(data(0)), undefined)
   assert.equal(find(data(120_000, 0)), undefined)
+  // With an age saved from TaxWise, a 25-year loan past 65 gets MAS's lower cap, so the ceiling can only fall.
+  const ceiling = (d: any) => Number(find(d)!.title.replace(/[^\d]/g, ''))
+  const older = { ...data(120_000), tax: { age: 50, savedAt: NOW } }
+  assert.ok(ceiling(older) <= ceiling(data(120_000)))
+  assert.match(find(older)!.fact, /and age/)
 })

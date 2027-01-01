@@ -19,17 +19,19 @@ const MAX_DOUBLINGS = 40
 // liquidBase: the combined liquid figure at retirement — CPF OA + SA +
 //   investments + residual cash. Property equity is never part of it (KD3).
 // retireAssumptions: { currentAge, retirementAge, lifeExpectancy,
-//   inflationRate, investmentReturn } (swr is accepted but does not
-//   affect the result — the solver keys off depletion, not the nest-egg
-//   target).
+//   inflationRate, investmentReturn, cpfLifeMonthly } (swr is accepted but
+//   does not affect the result — the solver keys off depletion, not the
+//   nest-egg target). cpfLifeMonthly is a level CPF LIFE payout from 65, in
+//   nominal dollars, paid into the drawdown as income.
 export function solveSustainableWithdrawal(liquidBase: number, retireAssumptions: Record<string, any> = {}) {
   const {
     currentAge = 0, retirementAge = 0, lifeExpectancy = 90,
-    inflationRate = 0, investmentReturn = 0, swr = 0,
+    inflationRate = 0, investmentReturn = 0, swr = 0, cpfLifeMonthly = 0,
   } = retireAssumptions
+  const income = Number(cpfLifeMonthly) > 0 ? { monthly: Number(cpfLifeMonthly), fromAge: 65 } : null
 
   const portfolio = Math.max(0, Number(liquidBase) || 0)
-  if (portfolio <= 0) return { monthly: 0, tolerance: TOLERANCE }
+  if (portfolio <= 0 && !income) return { monthly: 0, tolerance: TOLERANCE }
 
   // A non-positive drawdown horizon (plan-until age at or below retirement
   // age) makes simulateDepletion's loop never run, so every withdrawal
@@ -54,12 +56,13 @@ export function solveSustainableWithdrawal(liquidBase: number, retireAssumptions
       { retirementAge, lifeExpectancy, inflationRate, investmentReturn },
       target.projectedPortfolio,
       target.inflatedMonthlyWithdrawal,
+      income,
     )
     return depletion.lastsToLifeExpectancy
   }
 
   // Exponential search for a ceiling the portfolio cannot sustain.
-  let hi = portfolio / (yearsInRetirement * 12)
+  let hi = (portfolio + (income ? income.monthly * 12 * yearsInRetirement : 0)) / (yearsInRetirement * 12)
   if (!(hi > 0)) hi = 1
   let doublings = 0
   while (doublings < MAX_DOUBLINGS && lasts(hi)) {

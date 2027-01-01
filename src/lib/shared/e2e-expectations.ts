@@ -59,7 +59,7 @@ export function retireExpected(fx: any) {
     'CPF Ordinary Account': SGD(a.oaFinal),
     'Total CPF': SGD(a.cpfTotalFinal),
     'Money market investments': SGD(a.investmentFinal),
-    'Combined portfolio (investments + OA + SA)': SGD(t.projectedPortfolio),
+    'Savings you draw down (investments + CPF outside CPF LIFE)': SGD(t.projectedPortfolio),
     'Required nest egg': SGD(t.requiredNestEgg),
   }
 }

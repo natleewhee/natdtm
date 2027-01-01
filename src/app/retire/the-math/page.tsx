@@ -140,12 +140,15 @@ Investment(t+1) = Investment(t) × (1 + monthly return) + monthly contribution`}
           <P>Your desired monthly withdrawal, stated in today&apos;s dollars, is escalated by inflation to your first year of retirement, then that dollar figure keeps escalating with inflation every year after, which is exactly the mechanic the 3–4% rule is built around (withdraw a fixed % of the starting balance, then increase the dollar amount by inflation, not by portfolio performance):</P>
           <Formula>{`Year-1 monthly withdrawal = Desired withdrawal (today's $) × (1 + inflation)^(years to retirement)
 
-Required nest egg = (Year-1 monthly withdrawal × 12) ÷ Safe withdrawal rate`}</Formula>
-          <P>That required nest egg is compared against your projected <strong>combined portfolio</strong> at retirement: money-market investments plus CPF Ordinary and Special Account (MediSave excluded, as it&apos;s earmarked for healthcare, not withdrawals):</P>
-          <Formula>{`Projected combined portfolio = Investment balance + OA balance + SA balance  (at retirement age)`}</Formula>
+CPF LIFE value    = payout at 65, in retirement-year dollars, × its average value after inflation over the years it pays
+                    (and × the share of your retirement it covers, if you stop work before 65)
+Net withdrawal    = Year-1 monthly withdrawal − CPF LIFE value
+
+Required nest egg = (Net withdrawal × 12) ÷ Safe withdrawal rate`}</Formula>
+          <P>CPF LIFE pays part of your withdrawal for life from 65, so the nest egg only has to cover the rest. The Standard Plan pays the same dollar amount every year, so it is counted at its average value after inflation rather than at face value. The required nest egg is then compared with the <strong>savings you draw down</strong> at retirement: money-market investments plus the CPF that doesn&apos;t go into CPF LIFE (MediSave excluded, as it&apos;s earmarked for healthcare):</P>
+          <Formula>{`Savings you draw down = Investments + OA + SA − the Retirement Account that buys CPF LIFE  (at retirement age)`}</Formula>
           <P>A surplus means you&apos;re on track; a gap shows the extra monthly contribution (invested at your same assumed return, starting today) needed to close it, computed from the standard future-value-of-an-annuity formula solved for the payment.</P>
-          <Caveat>The verdict doesn&apos;t count CPF LIFE, the lifetime annuity your Retirement Account pays from 65. CPF publishes no payout formula, so treating OA+SA as a self-managed pot you draw down yourself (below) is what the nest-egg check uses. Think of it as an approximation of your total retirement wealth, not a literal simulation of your CPF LIFE income.</Caveat>
-          <P>Beside the verdict, the results estimate CPF LIFE from CPF Board&apos;s own table for members turning 55 in 2026 (Standard Plan): S$110,200 at 55 pays about S$950 a month from 65, S$220,400 about S$1,780, and S$440,800 about S$3,440. Your Retirement Account at 55 is your OA + SA then, up to your cohort&apos;s Full Retirement Sum. It is read off that table in 2026 terms and scaled up by your cohort&apos;s FRS:</P>
+          <P>The CPF LIFE payout is estimated from CPF Board&apos;s own table for members turning 55 in 2026 (Standard Plan): S$110,200 at 55 pays about S$950 a month from 65, S$220,400 about S$1,780, and S$440,800 about S$3,440. Your Retirement Account at 55 is your OA + SA then, up to your cohort&apos;s Full Retirement Sum. It is read off that table in 2026 terms and scaled up by your cohort&apos;s FRS:</P>
           <Formula>{`RA at 55     = min(OA + SA at 55, FRS for your cohort)
 scale        = FRS for your cohort ÷ S$220,400
 Payout at 65 ≈ table(RA at 55 ÷ scale) × scale      (linear between the three sums)`}</Formula>
@@ -179,7 +182,7 @@ Tax owed           = tax on (other taxable income + taxable portion) − tax on 
         </Section>
 
         <Section title="Limitations">
-          <P>This calculator doesn&apos;t model: wage growth or bonus timing beyond the simplified annual assumptions above, the Basic Retirement Sum with a property pledge, CPF LIFE&apos;s actual lifetime-annuity payout in the verdict (estimated separately from CPF&apos;s table; see above), RSTU income tax relief, sequence-of-returns risk (a bad run of returns early in retirement is riskier than the same average return spread evenly. This simulation uses one constant assumed return throughout), or taxes on anything besides SRS withdrawals (moot in Singapore anyway; CPF withdrawals and capital gains aren&apos;t taxed). The money-market return and inflation rate are both single constant assumptions for the entire horizon, which in reality will fluctuate with interest-rate cycles.</P>
+          <P>This calculator doesn&apos;t model: wage growth or bonus timing beyond the simplified annual assumptions above, the Basic Retirement Sum with a property pledge, CPF LIFE&apos;s exact payout (estimated from CPF&apos;s table; see above) or its Basic and Escalating plans, RSTU income tax relief, sequence-of-returns risk (a bad run of returns early in retirement is riskier than the same average return spread evenly. This simulation uses one constant assumed return throughout), or taxes on anything besides SRS withdrawals (moot in Singapore anyway; CPF withdrawals and capital gains aren&apos;t taxed). The money-market return and inflation rate are both single constant assumptions for the entire horizon, which in reality will fluctuate with interest-rate cycles.</P>
           <Caveat>MediSave is tracked but never counted in the combined portfolio, as it&apos;s earmarked for healthcare, not living expenses, even though its balance is capped and overflows into SA the same way real CPF does.</Caveat>
         </Section>
 
