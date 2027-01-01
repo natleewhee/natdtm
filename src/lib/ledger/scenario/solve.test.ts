@@ -95,3 +95,14 @@ test('the returned value sits within tolerance of a hand-bisected crossing', () 
   const { monthly, tolerance } = solveSustainableWithdrawal(portfolio, BASE)
   assert.ok(Math.abs(monthly - trueCrossing) <= tolerance, `${monthly} within ${tolerance} of ${trueCrossing}`)
 })
+
+test('a CPF LIFE payout from 65 raises the sustainable withdrawal', () => {
+  const a = { currentAge: 40, retirementAge: 60, lifeExpectancy: 90, inflationRate: 2.5, investmentReturn: 3 }
+  const without = solveSustainableWithdrawal(600_000, a).monthly
+  const withLife = solveSustainableWithdrawal(600_000, { ...a, cpfLifeMonthly: 3_000 }).monthly
+  assert.ok(withLife > without, `${withLife} vs ${without}`)
+  // Retiring at 65 with nothing saved, the payout alone still supports some spending;
+  // retiring at 60 it can't, because nothing pays the first five years.
+  assert.ok(solveSustainableWithdrawal(0, { ...a, retirementAge: 65, cpfLifeMonthly: 3_000 }).monthly > 0)
+  assert.equal(solveSustainableWithdrawal(0, { ...a, cpfLifeMonthly: 3_000 }).monthly, 0)
+})

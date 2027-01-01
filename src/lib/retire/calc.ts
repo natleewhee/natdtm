@@ -291,15 +291,17 @@ export function simulateDepletion(inputs: Record<string, any>, startingBalance: 
   for (let y = 0; y < maxYears; y++) {
     // A level lifetime income (CPF LIFE) pays in from its start age, in nominal dollars.
     const paid = income && retirementAge + y >= income.fromAge ? (Number(income.monthly) || 0) * 12 : 0
-    balance = balance * (1 + annualReturn) - Math.max(0, monthlyWithdrawal * 12 - paid)
+    const need = Math.max(0, monthlyWithdrawal * 12 - paid)
+    balance = balance * (1 + annualReturn) - need
     const age = retirementAge + y + 1
-    if (balance <= 0 && depletedAtAge == null) {
+    // With nothing left to draw (income covers it all), an empty pot isn't a shortfall.
+    if (balance <= 0 && need > 0 && depletedAtAge == null) {
       depletedAtAge = age
       balance = 0
     }
     rows.push({ age, balance: Math.max(0, balance) })
     monthlyWithdrawal *= (1 + inflation)
-    if (balance <= 0) break
+    if (depletedAtAge != null) break
   }
 
   return { depletedAtAge, rows, lastsToLifeExpectancy: depletedAtAge == null }

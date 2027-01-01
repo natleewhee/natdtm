@@ -107,3 +107,27 @@ export function projectRaAt55(p: {
   } else return null
   return { raAt55: Math.min(total, frs), year55 }
 }
+
+/**
+ * CPF LIFE from OA / SA balances at retirement, for callers that have no
+ * month-by-month timeline (the MyLedger scenario planner). Retiring at 55 or
+ * later, `sa` is already the RA (see formRetirementAccount) and is read back
+ * to 55 on CPF's own growth; retiring earlier, OA + SA are grown to 55 and
+ * capped at the FRS. `committed` is what leaves the drawdown pot: the RA, or
+ * the part of OA + SA that will form it, in retirement-year dollars.
+ */
+export function cpfLifeFromRetirementBalances(p: {
+  currentAge: number, retirementAge: number, currentYear: number,
+  oa: number, sa: number, ma: number,
+}): { monthlyFrom65: number, committed: number } | null {
+  const { currentAge, retirementAge, currentYear } = p
+  const oa = Math.max(0, Number(p.oa) || 0), sa = Math.max(0, Number(p.sa) || 0)
+  if (currentAge >= 65) return null
+  const yearAtRetirement = currentYear + Math.round(retirementAge - currentAge)
+  const ra = retirementAge >= 55
+    ? projectRaAt55({ currentAge: Math.min(retirementAge, 64.99), currentYear: yearAtRetirement, saNow: sa })
+    : projectRaAt55({ currentAge, currentYear, atRetirement: { oa, sa, ma: Number(p.ma) || 0, age: retirementAge } })
+  if (!ra || !(ra.raAt55 > 0)) return null
+  const committed = retirementAge >= 55 ? sa : Math.min(oa + sa, ra.raAt55 / Math.pow(1.04, 55 - retirementAge))
+  return { monthlyFrom65: estimateCpfLife(ra.raAt55, ra.year55).monthlyFrom65, committed }
+}
