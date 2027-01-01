@@ -114,7 +114,17 @@ Two schedules, chosen by when the car's COE was issued (`parfRegimeFor` / `parfR
 | `HDB_LOAN_LTV_PCT` | 75% (cut from 80% for complete resale applications and BTO exercises from 20 Aug 2024); no cash minimum | HDB page above; [Mothership — HDB loan LTV lowered to 75% (Aug 2024)](https://mothership.sg/2024/08/lower-hdb-loan-limit-grants) | 2027-01-01 ✓ |
 | `TENURE_LIMITS` | Bank loans: HDB flats up to 30 years, other homes (ECs included) up to 35. HDB loan: the shortest of 25 years and 65 minus the buyers' average age (joint buyers: income-weighted average age, per MAS). HDB's third cap, remaining lease minus 20 years, is not modelled | MAS and HDB pages above | 2027-01-01 ✓ |
 
-Not modelled: HDB grants, the remaining-lease cap on HDB loan tenure, variable-income haircuts, and the LTV cut banks make for a short lease.
+Not modelled: the remaining-lease cap on HDB loan tenure, variable-income haircuts, and the LTV cut banks make for a short lease.
+
+## HDB grants — `src/lib/house/grants.ts` (`HDB_GRANTS_AS_OF = '2024-08-20'`)
+
+Counted on `/house/afford` only when the user picks who is buying. Modelled for first-timer couples and families (and the Proximity grant for anyone); singles' grants and the half grants for a first-timer and second-timer couple are not.
+
+| Constant | Value | Source | Verified |
+|---|---|---|---|
+| `EHG_FAMILY_TABLE` | Enhanced CPF Housing Grant, first-timer couples and families, new or resale: S$120,000 at up to S$1,500 average monthly household income, falling by band to S$5,000 at S$8,501–9,000; none above S$9,000. Raised from S$80,000 for resale applications from 20 Aug 2024. Needs a buyer in continuous work for the 12 months before applying | [HDB — EHG amounts, couples and families (Aug 2024, PDF)](https://www.hdb.gov.sg/-/media/buying-a-flat/flat-grant-and-loan-eligibility/couples-and-families/enhanced-cpf-housing-grant/EHG-amount-Couples-and-Families-Aug-2024.pdf), [HDB — Letter to KEOs on the Aug 2024 measures](https://www.hdb.gov.sg/business/estate-agents-and-salespersons/letters-to-keos/Measures-to-Cool-the-HDB-Resale-Market-and-Provide-Greater-Support-for-First-time-Home-Buyers), [CPFB — Guide to the EHG and PHG](https://www.cpf.gov.sg/member/infohub/educational-resources/a-guide-to-enhanced-cpf-housing-and-proximity-grant) | 2027-01-01 ✓ |
+| `FAMILY_GRANT` | CPF Housing Grant for resale flats, first-timer families: S$80,000 (2- to 4-room), S$50,000 (5-room or bigger), for resale applications from 14 Feb 2023; household income ceiling S$16,000 a month | [MOF — Budget 2023 Annex E-1 (PDF)](https://www.mof.gov.sg/docs/librariesprovider3/budget2023/download/pdf/annexe1.pdf), [HDB MyNiceHome — HDB grants guide](https://www.mynicehome.gov.sg/get-started/hdb-grants-guide/) | 2027-01-01 ✓ |
+| `PROXIMITY_GRANT` | Proximity Housing Grant, resale flats, couples and families: S$30,000 living with parents or child, S$20,000 within 4 km | CPFB guide and MyNiceHome above | 2027-01-01 ✓ |
 
 ## Open discrepancies
 

@@ -78,6 +78,8 @@ export type AffordInputs = {
   age?: number
   /** Housing loans already outstanding (bank loans only): 0, 1, or 2 for two or more. */
   otherHomeLoans?: number
+  /** HDB grants, dollars (see grants.ts). Credited to CPF OA for the flat's price; HDB flats only. */
+  hdbGrant?: number
   msrPct?: number
   bankStressPct?: number
   hdbStressPct?: number
@@ -104,7 +106,7 @@ export type AffordResult = {
   /** Which income test is tighter. */
   incomeTest: 'tdsr' | 'msr'
   /** Upfront costs at maxPrice. */
-  upfront: { downpayment: number, bsd: number, absd: number, legalFees: number, total: number, cashNeeded: number }
+  upfront: { downpayment: number, bsd: number, absd: number, legalFees: number, total: number, cashNeeded: number, grant: number }
   /** What stops the price going higher. */
   binding: Binding
   stressPct: number
@@ -201,6 +203,7 @@ export function calcAffordability(i: AffordInputs): AffordResult {
   const minCash = minCashPct / 100
   const legal = clampPct(i.legalFees, AFFORD_DEFAULTS.legalFees)
   const absd = clampPct(i.absdPct, 0) / 100
+  const grant = i.propertyKind === 'hdb' ? Math.max(0, Number(i.hdbGrant) || 0) : 0
   const base = i.loanSource === 'hdb' ? clampPct(i.hdbStressPct, AFFORD_DEFAULTS.hdbStressPct) : clampPct(i.bankStressPct, AFFORD_DEFAULTS.bankStressPct)
   const stressPct = Math.max(base, Number(i.ratePct) || 0)
   const msrApplies = i.propertyKind === 'hdb' || i.propertyKind === 'ec'
@@ -222,16 +225,18 @@ export function calcAffordability(i: AffordInputs): AffordResult {
     const absdAmt = absd * P
     const total = down + bsd + absdAmt + legal
     const cashFloor = i.loanSource === 'bank' ? minCash * P : 0
-    // CPF OA may fund the downpayment and BSD; ABSD and legal fees are paid in cash.
-    const cashNeeded = Math.max(cashFloor, total - Math.min(cpf, down + bsd))
-    return { loan, down, bsd, absdAmt, total, cashNeeded, ok: cashNeeded <= cash + 0.5 }
+    // Grants go towards the price first; past the downpayment they would only shrink the loan.
+    const grantUsed = Math.min(grant, down)
+    // CPF OA may fund the rest of the downpayment and BSD; ABSD and legal fees are paid in cash.
+    const cashNeeded = Math.max(cashFloor, total - grantUsed - Math.min(cpf, down - grantUsed + bsd))
+    return { loan, down, bsd, absdAmt, total, cashNeeded, grantUsed, ok: cashNeeded <= cash + 0.5 }
   }
 
   let lo = 0, hi = 5_000_000
   if (!check(1_000).ok || budget <= 0 || years <= 0) {
     return {
       maxPrice: 0, maxLoan: 0, monthlyPayment: 0, incomeBudgetPerMonth: budget, incomeTest,
-      upfront: { downpayment: 0, bsd: 0, absd: 0, legalFees: legal, total: legal, cashNeeded: legal },
+      upfront: { downpayment: 0, bsd: 0, absd: 0, legalFees: legal, total: legal, cashNeeded: legal, grant: 0 },
       binding: budget <= 0 || years <= 0 ? incomeTest : 'funds', stressPct, msrApplies, tdsrApplies,
       tenureYears: years, tenureCap: limits.tenureCap, ltvPct, minCashPct, ltvReason,
     }
@@ -257,7 +262,7 @@ export function calcAffordability(i: AffordInputs): AffordResult {
     monthlyPayment: Math.round(pmt(loan, Number(i.ratePct) || 0, years)),
     incomeBudgetPerMonth: Math.round(budget),
     incomeTest,
-    upfront: { downpayment: Math.round(r.down), bsd: Math.round(r.bsd), absd: Math.round(r.absdAmt), legalFees: legal, total: Math.round(r.total), cashNeeded: Math.round(r.cashNeeded) },
+    upfront: { downpayment: Math.round(r.down), bsd: Math.round(r.bsd), absd: Math.round(r.absdAmt), legalFees: legal, total: Math.round(r.total), cashNeeded: Math.round(r.cashNeeded), grant: Math.round(r.grantUsed) },
     binding, stressPct, msrApplies, tdsrApplies,
     tenureYears: years, tenureCap: limits.tenureCap, ltvPct, minCashPct, ltvReason,
   }

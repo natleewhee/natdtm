@@ -181,3 +181,24 @@ test('an LTV or cash override still wins over the rules', () => {
   assert.equal(r.minCashPct, 5)
   assert.equal(r.ltvReason, 'override')
 })
+
+test('HDB grants raise a funds-limited flat budget and show in the upfront split', () => {
+  const h = { ...base, propertyKind: 'hdb' as const, loanSource: 'hdb' as const, ratePct: 2.6, grossMonthlyIncome: 8_000, cash: 20_000, cpfOA: 60_000 }
+  const without = calcAffordability(h)
+  const withGrant = calcAffordability({ ...h, hdbGrant: 100_000 })
+  assert.ok(withGrant.maxPrice > without.maxPrice)
+  assert.ok(withGrant.upfront.grant > 0 && withGrant.upfront.grant <= 100_000)
+  assert.ok(withGrant.upfront.grant <= withGrant.upfront.downpayment)
+  assert.equal(without.upfront.grant, 0)
+})
+
+test('grants only count for HDB flats', () => {
+  const r = calcAffordability({ ...base, cash: 50_000, cpfOA: 20_000, hdbGrant: 100_000 })
+  assert.equal(r.upfront.grant, 0)
+  assert.equal(r.maxPrice, calcAffordability({ ...base, cash: 50_000, cpfOA: 20_000 }).maxPrice)
+})
+
+test('a bank loan on an HDB flat still needs its cash share with a grant', () => {
+  const r = calcAffordability({ ...base, propertyKind: 'hdb', grossMonthlyIncome: 8_000, cash: 30_000, cpfOA: 0, hdbGrant: 200_000 })
+  assert.ok(r.upfront.cashNeeded >= 0.05 * r.maxPrice - 1)
+})
