@@ -219,7 +219,7 @@ function monthlyToReach(amount: number, investmentReturn: number, months: number
  *   inflatedMonthlyWithdrawal, requiredNestEgg, projectedPortfolio, gap,
  *   onTrack, extraMonthlyNeeded.
  */
-export function calcRetirementTarget(inputs: Record<string, any>, accumulation: Record<string, any>): Record<string, any> {
+export function calcRetirementTarget(inputs: Record<string, any>, accumulation: Record<string, any>, cpfLife: CpfLifeResult | null = null): Record<string, any> {
   const {
     currentAge = 0, retirementAge = 0,
     desiredMonthlyWithdrawal = 0, inflationRate = 2.5, swr = 3,
@@ -230,11 +230,16 @@ export function calcRetirementTarget(inputs: Record<string, any>, accumulation: 
   const inflationMultiplier = Math.pow(1 + (Number(inflationRate) || 0) / 100, yearsToRetirement)
   const inflatedMonthlyWithdrawal = (Number(desiredMonthlyWithdrawal) || 0) * inflationMultiplier
 
-  const annualWithdrawal = inflatedMonthlyWithdrawal * 12
+  // CPF LIFE, when there is one, pays part of the withdrawal for life, so the
+  // nest egg only has to cover the rest, and the Retirement Account that buys
+  // it is no longer in the pot you draw down yourself.
+  const cpfLifeMonthly = cpfLife ? cpfLife.valueInRetirementDollars : 0
+  const netMonthlyWithdrawal = Math.max(0, inflatedMonthlyWithdrawal - cpfLifeMonthly)
+  const annualWithdrawal = netMonthlyWithdrawal * 12
   const swrRate = (Number(swr) || 0) / 100
   const requiredNestEgg = swrRate > 0 ? annualWithdrawal / swrRate : null
 
-  const projectedPortfolio = (accumulation.investmentFinal || 0) + (accumulation.oaFinal || 0) + (accumulation.saFinal || 0)
+  const projectedPortfolio = Math.max(0, (accumulation.investmentFinal || 0) + (accumulation.oaFinal || 0) + (accumulation.saFinal || 0) - (cpfLife?.committedAtRetirement ?? 0))
   const gap = requiredNestEgg != null ? requiredNestEgg - projectedPortfolio : null
   const onTrack = gap != null ? gap <= 0 : null
 
@@ -243,7 +248,7 @@ export function calcRetirementTarget(inputs: Record<string, any>, accumulation: 
   return {
     desiredMonthlyWithdrawal: Number(desiredMonthlyWithdrawal) || 0,
     swr: Number(swr) || 0,
-    yearsToRetirement, inflatedMonthlyWithdrawal,
+    yearsToRetirement, inflatedMonthlyWithdrawal, netMonthlyWithdrawal, cpfLifeMonthly,
     requiredNestEgg, projectedPortfolio, gap, onTrack, extraMonthlyNeeded,
   }
 }
@@ -269,7 +274,7 @@ export function calcRetirementTarget(inputs: Record<string, any>, accumulation: 
  * @returns {{depletedAtAge: (number|null), rows: Array<{age: number, balance: number}>, lastsToLifeExpectancy: boolean}}
  *   The age the portfolio hits zero (if it does), the year-by-year balances, and whether it lasted.
  */
-export function simulateDepletion(inputs: Record<string, any>, startingBalance: number, firstYearMonthlyWithdrawal: number): {depletedAtAge: (number|null), rows: Array<{age: number, balance: number}>, lastsToLifeExpectancy: boolean} {
+export function simulateDepletion(inputs: Record<string, any>, startingBalance: number, firstYearMonthlyWithdrawal: number, income: { monthly: number, fromAge: number } | null = null): {depletedAtAge: (number|null), rows: Array<{age: number, balance: number}>, lastsToLifeExpectancy: boolean} {
   const {
     retirementAge = 0, lifeExpectancy = 90, inflationRate = 2.5, investmentReturn = 0,
   } = inputs
@@ -284,7 +289,9 @@ export function simulateDepletion(inputs: Record<string, any>, startingBalance: 
   let depletedAtAge = null
 
   for (let y = 0; y < maxYears; y++) {
-    balance = balance * (1 + annualReturn) - monthlyWithdrawal * 12
+    // A level lifetime income (CPF LIFE) pays in from its start age, in nominal dollars.
+    const paid = income && retirementAge + y >= income.fromAge ? (Number(income.monthly) || 0) * 12 : 0
+    balance = balance * (1 + annualReturn) - Math.max(0, monthlyWithdrawal * 12 - paid)
     const age = retirementAge + y + 1
     if (balance <= 0 && depletedAtAge == null) {
       depletedAtAge = age
@@ -317,6 +324,14 @@ export type CpfLifeResult = CpfLifeEstimate & {
   withdrawalAt65: number
   /** Share of that withdrawal the Standard Plan payout would cover, 0 to 1+. */
   shareOfWithdrawal: number
+  /** The OA + SA (or RA) at retirement that goes into CPF LIFE, so isn't in the drawdown pot. */
+  committedAtRetirement: number
+  /**
+   * What the payout is worth against the withdrawal at retirement, in that
+   * year's dollars: moved to the retirement year for inflation, then averaged
+   * over the years it pays, because the Standard Plan doesn't rise with prices.
+   */
+  valueInRetirementDollars: number
 }
 
 /**
@@ -339,8 +354,32 @@ export function calcCpfLifeFor(inputs: Record<string, any>, accumulation: Record
   })
   if (!ra || !(ra.raAt55 > 0)) return null
   const est = estimateCpfLife(ra.raAt55, ra.year55)
-  const withdrawalAt65 = (Number(desiredMonthlyWithdrawal) || 0) * Math.pow(1 + (Number(inflationRate) || 0) / 100, Math.max(0, 65 - currentAge))
-  return { ...est, withdrawalAt65, shareOfWithdrawal: withdrawalAt65 > 0 ? est.monthlyFrom65 / withdrawalAt65 : 0 }
+  const infl = 1 + (Number(inflationRate) || 0) / 100
+  const withdrawalAt65 = (Number(desiredMonthlyWithdrawal) || 0) * Math.pow(infl, Math.max(0, 65 - currentAge))
+
+  // Retiring at 55 or later, the RA (held in `sa`) is what CPF LIFE is bought
+  // with. Retiring earlier, the part of OA + SA that will form it at 55, taken
+  // back to retirement on the RA's 4%.
+  const oaSa = (accumulation.oaFinal || 0) + (accumulation.saFinal || 0)
+  const committedAtRetirement = retirementAge >= 55 || currentAge >= 55
+    ? Math.min(oaSa, accumulation.saFinal || 0)
+    : Math.min(oaSa, ra.raAt55 / Math.pow(1.04, 55 - retirementAge))
+
+  // The payout in retirement-year dollars, then its average real value over the
+  // years it pays (from 65 or retirement, whichever is later, to plan-until age).
+  const lifeExpectancy = Number(inputs.lifeExpectancy) || 90
+  const startAge = Math.max(65, retirementAge)
+  const inRetirementDollars = est.monthlyFrom65 / Math.pow(infl, Math.max(0, 65 - retirementAge))
+  const years = Math.max(1, Math.round(lifeExpectancy - startAge))
+  let avg = 0
+  for (let t = 0; t < years; t++) avg += 1 / Math.pow(infl, t)
+  avg /= years
+  // Deferred until 65 from an earlier retirement: it also covers fewer years of the plan.
+  const share = retirementAge < 65 ? Math.max(0, lifeExpectancy - 65) / Math.max(1, lifeExpectancy - retirementAge) : 1
+  return {
+    ...est, withdrawalAt65, shareOfWithdrawal: withdrawalAt65 > 0 ? est.monthlyFrom65 / withdrawalAt65 : 0,
+    committedAtRetirement, valueInRetirementDollars: inRetirementDollars * avg * share,
+  }
 }
 
 export function calcRetirement(inputs: Record<string, any>): {currentAge: number, retirementAge: number, lifeExpectancy: number, accumulation: Record<string, any>, target: Record<string, any>, depletion: Record<string, any>, access: CpfAccess, cpfLife: CpfLifeResult | null} {
@@ -355,11 +394,13 @@ export function calcRetirement(inputs: Record<string, any>): {currentAge: number
 
   const contributions = inputs.isForeigner ? { salary: 0, annualBonus: 0, rstuAmount: 0 } : {}
   const accumulation = simulateAccumulation({ ...inputs, ...contributions, housingOaMonths })
-  const target = calcRetirementTarget(inputs, accumulation)
+  const cpfLife = calcCpfLifeFor(inputs, accumulation)
+  const target = calcRetirementTarget(inputs, accumulation, cpfLife)
   const depletion = simulateDepletion(
     { retirementAge, lifeExpectancy, inflationRate: inputs.inflationRate, investmentReturn: inputs.investmentReturn },
     target.projectedPortfolio,
     target.inflatedMonthlyWithdrawal,
+    cpfLife ? { monthly: cpfLife.monthlyFrom65, fromAge: 65 } : null,
   )
 
   const access = calcCpfAccess(
@@ -376,7 +417,6 @@ export function calcRetirement(inputs: Record<string, any>): {currentAge: number
 
   return {
     currentAge, retirementAge, lifeExpectancy,
-    accumulation, target, depletion, access,
-    cpfLife: calcCpfLifeFor(inputs, accumulation),
+    accumulation, target, depletion, access, cpfLife,
   }
 }

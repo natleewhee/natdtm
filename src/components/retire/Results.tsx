@@ -26,7 +26,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
     rstuCappedAtAge, maCappedAtAge, bhsApplicableAtEnd, oaHousingShortfallAge,
   } = accumulation
   const {
-    desiredMonthlyWithdrawal, yearsToRetirement, inflatedMonthlyWithdrawal,
+    desiredMonthlyWithdrawal, yearsToRetirement, inflatedMonthlyWithdrawal, netMonthlyWithdrawal, cpfLifeMonthly,
     requiredNestEgg, projectedPortfolio, gap, onTrack, extraMonthlyNeeded, swr,
   } = target
   const { depletedAtAge } = depletion
@@ -114,9 +114,9 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         <Row label="CPF MediSave Account" value={SGD(maFinal)} />
         <Row label="Total CPF" value={SGD(cpfTotalFinal)} bold />
         <Row label="Money market investments" value={SGD(investmentFinal)} bold />
-        <Row label="Combined portfolio (investments + OA + SA)" value={SGD(projectedPortfolio)} bold tone={onTrack ? 'green' : 'red'} />
+        <Row label="Savings you draw down (investments + CPF outside CPF LIFE)" value={SGD(projectedPortfolio)} bold tone={onTrack ? 'green' : 'red'} />
         <p style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 10 }}>
-          MediSave isn&apos;t counted in the combined portfolio above, as it&apos;s earmarked for healthcare premiums (MediShield/Integrated Shield Plan), not everyday withdrawals.
+          {cpfLifeMonthly > 0 ? 'The Retirement Account that buys CPF LIFE is left out, because it pays you a monthly income instead. ' : ''}MediSave isn&apos;t counted either, as it&apos;s earmarked for healthcare premiums (MediShield/Integrated Shield Plan), not everyday withdrawals.
         </p>
       </ExploreSection>
 
@@ -129,7 +129,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
             <Row label={`Share of your ${SGD(Math.round(cpfLife.withdrawalAt65))} a month at 65`} value={`${Math.round(cpfLife.shareOfWithdrawal * 100)}%`} />
           )}
           <p data-testid="cpf-life-note" style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 10 }}>
-            An estimate read off CPF Board&apos;s own table for the Standard Plan, in {cpfLife.year65} dollars. It pays for life, but the Standard Plan doesn&apos;t rise with prices. It assumes your OA and SA at 55 fill your Retirement Account up to the Full Retirement Sum ({SGD(Math.round(cpfLife.frs))}) and nothing is added after 55. Topping up to the Enhanced sum raises it; a property pledge lowers it. The verdict above doesn&apos;t count it yet. CPF&apos;s payout estimator gives your own figure.
+            An estimate read off CPF Board&apos;s own table for the Standard Plan, in {cpfLife.year65} dollars. It pays for life, but the Standard Plan doesn&apos;t rise with prices, so the verdict counts it at about {SGD(Math.round(cpfLife.valueInRetirementDollars))} a month in your first year of retirement. It assumes your OA and SA at 55 fill your Retirement Account up to the Full Retirement Sum ({SGD(Math.round(cpfLife.frs))}) and nothing is added after 55. Topping up to the Enhanced sum raises it; a property pledge lowers it. CPF&apos;s payout estimator gives your own figure.
           </p>
         </ExploreSection>
       )}
@@ -138,7 +138,9 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         <p style={{ fontSize: C.sm, color: C.muted, lineHeight: 1.6, margin: '0 0 14px' }}>
           This simulates actually drawing down your investments + CPF (OA/SA) year by year: withdrawing, growing the rest at your assumed money-market return, and escalating the withdrawal with inflation, rather than assuming the 3% rule holds forever. Applying your investment return to the CPF portion too is conservative: CPF&apos;s guaranteed rates typically run higher. The two checks can disagree, especially for a low-return asset like money market funds.
           {retirementAge < 65 && ' It also treats all of your OA and SA as spendable from the day you retire.'}
-          {' '}CPF LIFE, which pays you for life from 65, isn’t counted in the verdict{cpfLife && cpfLife.monthlyFrom65 > 0 ? ' (its estimate is shown above)' : ''}, so what you receive late in life may be higher than this suggests.
+          {cpfLife && cpfLife.monthlyFrom65 > 0
+            ? ' CPF LIFE from 65 is counted as income, at its average value after inflation, because the Standard Plan pays the same amount every year.'
+            : ' CPF LIFE isn’t counted here.'}
         </p>
         <div style={{ fontSize: C.sm, fontWeight: 700, color: C.text, marginBottom: 4 }}>
           MediSave cap assumed: {SGD(bhsApplicableAtEnd)}
@@ -175,12 +177,14 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <Row label="Desired monthly withdrawal (today's $)" value={SGD(desiredMonthlyWithdrawal)} />
           <Row label="× inflation over years to retirement" value={`→ ${SGD(inflatedMonthlyWithdrawal)}/mo in year 1`} indent />
+          {cpfLifeMonthly > 0 && <Row label="− CPF LIFE, at its value after inflation" value={`→ ${SGD(netMonthlyWithdrawal)}/mo from your savings`} indent />}
           <Row label={`× 12, ÷ ${swr}% safe withdrawal rate`} value={SGD(requiredNestEgg)} bold />
           <div style={{ height: 10 }} />
           <Row label="Money market investments" value={SGD(investmentFinal)} />
           <Row label="+ CPF Ordinary Account" value={`+${SGD(oaFinal)}`} indent />
           <Row label={retirementAge >= 55 ? '+ CPF Retirement Account' : '+ CPF Special Account'} value={`+${SGD(saFinal)}`} indent />
-          <Row label="Projected combined portfolio" value={SGD(projectedPortfolio)} bold />
+          {cpfLife && cpfLife.committedAtRetirement > 0 && <Row label="− Retirement Account that buys CPF LIFE" value={`−${SGD(cpfLife.committedAtRetirement)}`} indent />}
+          <Row label="Savings you draw down" value={SGD(projectedPortfolio)} bold />
           <div style={{ height: 10 }} />
           <Row label={(gap ?? 0) <= 0 ? 'Surplus' : 'Gap'} value={SGD(Math.abs(gap ?? 0))} bold tone={(gap ?? 0) <= 0 ? 'green' : 'red'} />
           {shortfallAge != null && <Row label="More investments needed to reach 65" value={SGD(extraAtRetirement)} bold tone="red" />}
