@@ -78,6 +78,8 @@ function homeCeiling(d: any, s: Record<string, any>): number {
   const r = calcAffordability({
     grossMonthlyIncome: s.salary, existingMonthlyDebt: calcTDSR(s).obligations, cash: Number(d.flow?.liquidSavings) || 0, cpfOA: s.cpf?.oa || 0,
     propertyKind: 'private', loanSource: 'bank', ratePct: 3.5, tenureYears: 25, absdPct: 0,
+    // The age from TaxWise, when saved, so a loan running past 65 gets MAS's lower cap.
+    age: Number(d.tax?.age) > 0 ? Number(d.tax.age) : undefined,
   } as any)
   return Number.isFinite(r.maxPrice) ? r.maxPrice : 0
 }
@@ -207,7 +209,7 @@ export const RULES = [
       return {
         priority: 30,
         title: `Roughly ${money(Math.round(ceiling / 10_000) * 10_000)} is the most home these numbers could buy`,
-        fact: `That uses your salary, your cash savings, your CPF Ordinary Account and your existing loans, with a private bank loan at 3.5% over 25 years and no extra stamp duty. The tests are standard ones (the debt-servicing ratio and the cash and CPF you can put in), but the rate, tenure, property type and every assumption are yours to change.`,
+        fact: `That uses your salary, your cash savings, your CPF Ordinary Account and your existing loans${Number(d.tax?.age) > 0 ? ' and age' : ''}, with a private bank loan at 3.5% over 25 years and no extra stamp duty. The limits are MAS's (the debt-servicing ratio, the loan-to-value cap and the cash you must put in), but the rate, tenure, property type and every assumption are yours to change.`,
       }
     },
     toolId: 'house', href: '/house/afford', linkLabel: 'See the working in HouseMuch',
