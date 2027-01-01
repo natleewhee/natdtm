@@ -58,6 +58,9 @@ test('RetireWell answers from the main fields, and says what it assumed', async 
   await page.getByLabel('Desired monthly withdrawal', { exact: true }).fill('3000')
   await page.getByRole('button', { name: 'Check my retirement readiness' }).click()
   await expect(page.getByRole('region', { name: 'Your answer' })).toContainText('S$')
+  // CPF LIFE is estimated from CPF Board's table, beside the verdict.
+  await page.getByRole('button', { name: 'CPF LIFE from 65' }).click()
+  await expect(page.getByTestId('cpf-life-note')).toContainText('Standard Plan')
 })
 
 test('a figure in a closed section still counts and is named', async ({ page }) => {

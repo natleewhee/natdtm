@@ -7,6 +7,7 @@
 
 import { fvAnnuityFactor } from '../shared/loan.ts'
 import { calcCpfAccess, type CpfAccess } from './access.ts'
+import { estimateCpfLife, projectRaAt55, type CpfLifeEstimate } from './cpfLife.ts'
 import {
   monthlyCpfContribution, monthlyCpfInterest, splitContribution, creditWithMaOverflow,
   CPF_OW_CEILING, CPF_ANNUAL_CEILING, prevailingFRS, prevailingBHS,
@@ -300,7 +301,38 @@ export function simulateDepletion(inputs: Record<string, any>, startingBalance: 
  * @returns {{currentAge: number, retirementAge: number, lifeExpectancy: number, accumulation: object, target: object, depletion: object, access: object}}
  *   The combined accumulation, target, depletion and CPF-access results.
  */
-export function calcRetirement(inputs: Record<string, any>): {currentAge: number, retirementAge: number, lifeExpectancy: number, accumulation: Record<string, any>, target: Record<string, any>, depletion: Record<string, any>, access: CpfAccess} {
+export type CpfLifeResult = CpfLifeEstimate & {
+  /** The desired withdrawal at 65, in that year's dollars, for comparison. */
+  withdrawalAt65: number
+  /** Share of that withdrawal the Standard Plan payout would cover, 0 to 1+. */
+  shareOfWithdrawal: number
+}
+
+/**
+ * CPF LIFE from 65, estimated from CPF Board's published table (see
+ * cpfLife.ts). Shown beside the verdict, not counted in it: the nest-egg and
+ * drawdown checks still treat OA + SA as a self-managed pot.
+ */
+export function calcCpfLifeFor(inputs: Record<string, any>, accumulation: Record<string, any>): CpfLifeResult | null {
+  const { currentAge = 0, retirementAge = 0, currentYear = new Date().getFullYear(), inflationRate = 2.5, desiredMonthlyWithdrawal = 0 } = inputs
+  if (inputs.isForeigner) return null
+  const tl: any[] = accumulation.timeline || []
+  const entry55 = currentAge < 55 && retirementAge >= 55 ? tl.find((t) => t.age >= 55 - 0.05) : null
+  const ra = projectRaAt55({
+    currentAge, currentYear,
+    at55: entry55 ? { oa: entry55.oa, sa: entry55.sa } : null,
+    atRetirement: currentAge < 55 && retirementAge < 55
+      ? { oa: accumulation.oaFinal || 0, sa: accumulation.saFinal || 0, ma: accumulation.maFinal || 0, age: retirementAge }
+      : null,
+    saNow: inputs.startingSA,
+  })
+  if (!ra || !(ra.raAt55 > 0)) return null
+  const est = estimateCpfLife(ra.raAt55, ra.year55)
+  const withdrawalAt65 = (Number(desiredMonthlyWithdrawal) || 0) * Math.pow(1 + (Number(inflationRate) || 0) / 100, Math.max(0, 65 - currentAge))
+  return { ...est, withdrawalAt65, shareOfWithdrawal: withdrawalAt65 > 0 ? est.monthlyFrom65 / withdrawalAt65 : 0 }
+}
+
+export function calcRetirement(inputs: Record<string, any>): {currentAge: number, retirementAge: number, lifeExpectancy: number, accumulation: Record<string, any>, target: Record<string, any>, depletion: Record<string, any>, access: CpfAccess, cpfLife: CpfLifeResult | null} {
   const {
     currentAge = 0, retirementAge = 0, lifeExpectancy = 90,
     housingOaUntilAge = null,
@@ -334,5 +366,6 @@ export function calcRetirement(inputs: Record<string, any>): {currentAge: number
   return {
     currentAge, retirementAge, lifeExpectancy,
     accumulation, target, depletion, access,
+    cpfLife: calcCpfLifeFor(inputs, accumulation),
   }
 }
