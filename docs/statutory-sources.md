@@ -101,19 +101,20 @@ Two schedules, chosen by when the car's COE was issued (`parfRegimeFor` / `parfR
 
 `COE_FALLBACK` is a stale-data fallback only; the live figure comes from data.gov.sg's mirror of LTA's COE Bidding Results. Freshness is surfaced on `/drive/data-status`. Not re-verified here — it self-heals from the live feed.
 
-## Home affordability — `src/lib/house/afford.ts` (no `_AS_OF` marker)
+## Home affordability — `src/lib/house/afford.ts` (`LENDING_RULES_AS_OF = '2024-08-20'`)
 
-Only two inputs here are audited rows elsewhere in this register: the 55% TDSR limit (`AFFORD_TDSR_LIMIT`, same as `TDSR_LIMIT` in `drive/calc.ts`) and the BSD schedule (`calcBSD`, see Stamp duty above). Everything else is an **unverified assumption**, shown on `/house/afford` as an editable field with a "confirm with your bank or HDB" note, not baked in silently:
+`LENDING_RULES_AS_OF` is the date of the last change to these rules (HDB's loan LTV cut to 75%). The 55% TDSR (`AFFORD_TDSR_LIMIT`, same as `TDSR_LIMIT` in `drive/calc.ts`) and the BSD schedule (`calcBSD`, see Stamp duty above) are audited elsewhere in this register. The page lets the user type a stricter stress rate, LTV or cash share; the defaults below are the rules.
 
-| Assumption (`AFFORD_DEFAULTS`) | Default | Status |
-|---|---|---|
-| MSR cap, HDB flats and ECs in their minimum occupation period | 30% | Widely published; not re-checked against the MAS page |
-| Bank stress-test rate | 4% p.a. | Widely published; not re-checked |
-| HDB loan sizing floor | 3% p.a. | Widely published; not re-checked |
-| Loan-to-value cap | 75% | **Sources disagree** (75% vs 80% for HDB loans); the lower is the default |
-| Minimum cash share, bank loans | 5% | Widely published; not re-checked |
+| Constant | Value | Source | Verified |
+|---|---|---|---|
+| `AFFORD_DEFAULTS.msrPct` | 30% of gross monthly income; applies only to HDB flats and ECs | [MAS — MSR and TDSR rules](https://www.mas.gov.sg/regulation/explainers/new-housing-loans/msr-and-tdsr-rules), [MAS — New housing loans](https://www.mas.gov.sg/regulation/explainers/new-housing-loans) | 2027-01-01 ✓ |
+| `tdsrApplies` | TDSR applies to bank loans and not to HDB loans | [HDB — Credit to finance a flat purchase](https://www.hdb.gov.sg/residential/buying-a-flat/working-out-your-flat-budget/credit-to-finance-a-flat-purchase) | 2027-01-01 ✓ |
+| `AFFORD_DEFAULTS.bankStressPct` / `hdbStressPct` | Banks: the higher of 4% p.a. and the loan's rate (OTP from 30 Sep 2022). HDB loans: the higher of 3% p.a. and HDB's rate (HLE applications from 30 Sep 2022) | [MAS — Measures of 30 Sep 2022](https://www.mas.gov.sg/news/media-releases/2022/measures-to-promote-sustainable-conditions-in-the-property-market-by-ensuring-prudent-borrowing-and-moderating-demand), HDB page above | 2027-01-01 ✓ |
+| `BANK_LTV_LIMITS` | No other housing loan: 75% LTV with 5% minimum cash, or 55% with 10% cash; one outstanding: 45% / 25%, 25% cash; two or more: 35% / 15%, 25% cash. The lower figure applies when the tenure is over 30 years (25 for HDB flats) or the loan runs past age 65 (OTP from 6 Jul 2018) | [MAS — Loan tenure and LTV limits](https://www.mas.gov.sg/regulation/explainers/new-housing-loans/loan-tenure-and-loan-to-value-limits) | 2027-01-01 ✓ |
+| `HDB_LOAN_LTV_PCT` | 75% (cut from 80% for complete resale applications and BTO exercises from 20 Aug 2024); no cash minimum | HDB page above; [Mothership — HDB loan LTV lowered to 75% (Aug 2024)](https://mothership.sg/2024/08/lower-hdb-loan-limit-grants) | 2027-01-01 ✓ |
+| `TENURE_LIMITS` | Bank loans: HDB flats up to 30 years, other homes (ECs included) up to 35. HDB loan: the shortest of 25 years and 65 minus the buyers' average age (joint buyers: income-weighted average age, per MAS). HDB's third cap, remaining lease minus 20 years, is not modelled | MAS and HDB pages above | 2027-01-01 ✓ |
 
-The primary pages (MAS msr-and-tdsr-rules, HDB "Credit to finance a flat purchase", MoneySense "Buying a property") were unreachable from the environment that wrote this. **Next audit: open each, confirm or correct the rows above, and promote any confirmed row into a dated constant with an `_AS_OF` marker.** Not modelled: HDB grants, age and tenure-based LTV limits, variable-income haircuts.
+Not modelled: HDB grants, the remaining-lease cap on HDB loan tenure, variable-income haircuts, and the LTV cut banks make for a short lease.
 
 ## Open discrepancies
 

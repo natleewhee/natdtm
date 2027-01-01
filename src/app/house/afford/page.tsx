@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
-import { calcAffordability, AFFORD_DEFAULTS, AFFORD_TDSR_LIMIT, type PropertyKind, type LoanSource } from '@/lib/house/afford'
+import { calcAffordability, lendingLimits, AFFORD_DEFAULTS, AFFORD_TDSR_LIMIT, TENURE_LIMITS, type PropertyKind, type LoanSource, type LtvReason } from '@/lib/house/afford'
 import { loadMyNumbers } from '@/lib/shared/profile'
 import { buildBaselineState, calcTDSR } from '@/lib/ledger/calc'
 import { MoneyInput, PercentInput, NumberInput, SelectInput, Segmented, SectionDivider } from '@/components/shared/inputs'
@@ -24,6 +24,16 @@ import SaveResultImage from '@/components/shared/SaveResultImage'
 
 const num = parseMoney
 const pct = (v: string, d: number) => { const n = Number(v); return v.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : d }
+/** A typed override, or undefined for "follow the rules". */
+const opt = (v: string) => { const n = Number(v); return v.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : undefined }
+
+const LTV_COPY: Record<LtvReason, string> = {
+  standard: '',
+  tenure: 'The loan runs longer than MAS allows at the full limit, so the loan-to-value cap drops and more of the price must be cash.',
+  age: 'The loan runs past age 65, so MAS lowers the loan-to-value cap and raises the cash share.',
+  'other-loans': 'You already have a housing loan, so MAS lowers the loan-to-value cap and at least 25% of the price must be cash.',
+  override: 'Your own loan-to-value figure is used in place of the MAS or HDB limit.',
+}
 
 const BINDING_COPY: Record<string, string> = {
   tdsr: 'Your income is the limit: banks cap all debt repayments at 55% of gross income, measured at the stress-test rate.',
@@ -43,10 +53,13 @@ export default function AffordPage() {
   const [rate, setRate] = useState('3.50')
   const [tenure, setTenure] = useState('25')
   const [absd, setAbsd] = useState('0')
+  const [age, setAge] = useState('')
+  const [otherLoans, setOtherLoans] = useState('0')
   const [msr, setMsr] = useState(String(AFFORD_DEFAULTS.msrPct))
   const [stress, setStress] = useState(String(AFFORD_DEFAULTS.bankStressPct))
-  const [ltv, setLtv] = useState(String(AFFORD_DEFAULTS.ltvPct))
-  const [minCash, setMinCash] = useState(String(AFFORD_DEFAULTS.minCashPct))
+  // Blank means "follow the MAS or HDB limit for this loan"; a typed value overrides it.
+  const [ltv, setLtv] = useState('')
+  const [minCash, setMinCash] = useState('')
   const [prefilled, setPrefilled] = useState(false)
 
   // Prefill once from the active profile: salary, the CPF OA balance and the
@@ -60,6 +73,8 @@ export default function AffordPage() {
     if (s.cpf.oa > 0) { setCpf(String(Math.round(s.cpf.oa))); filled = true }
     if (t.obligations > 0) { setDebt(String(Math.round(t.obligations))); filled = true }
     if (Number(data.flow?.liquidSavings) > 0) { setCash(String(Math.round(Number(data.flow.liquidSavings)))); filled = true }
+    const savedAge = Number(data.tax?.age)
+    if (savedAge >= 18 && savedAge < 100) { setAge(String(Math.round(savedAge))); filled = true }
     // A link from the sale calculator carries the proceeds to reinvest; those win
     // over the saved profile. Values are digits only, so anything else is ignored.
     const q = new URLSearchParams(window.location.search)
@@ -75,18 +90,20 @@ export default function AffordPage() {
     const kindParam = q.get('kind')
     if (kindParam === 'hdb' || kindParam === 'ec' || kindParam === 'private') {
       setKind(kindParam)
-      if (kindParam === 'private') { setLoanSource('bank'); setRate('3.50') }
+      if (kindParam !== 'hdb') { setLoanSource('bank'); setRate('3.50') }
     }
     setPrefilled(filled)
   }, [])
 
   const onKind = (k: PropertyKind) => {
     setKind(k)
-    if (k === 'private') { setLoanSource('bank'); setRate('3.50') }
+    if (k !== 'hdb' && loanSource === 'hdb') onSource('bank')
   }
+  // Each loan has its own stress floor (bank 4%, HDB 3%), so switching resets it.
   const onSource = (s: LoanSource) => {
     setLoanSource(s)
     setRate(s === 'hdb' ? '2.60' : '3.50')
+    setStress(String(s === 'hdb' ? AFFORD_DEFAULTS.hdbStressPct : AFFORD_DEFAULTS.bankStressPct))
   }
 
   const result = useMemo(() => calcAffordability({
@@ -94,26 +111,33 @@ export default function AffordPage() {
     propertyKind: kind, loanSource,
     ratePct: pct(rate, 0), tenureYears: Math.min(35, pct(tenure, 0)),
     absdPct: pct(absd, 0), msrPct: pct(msr, AFFORD_DEFAULTS.msrPct),
+    age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0,
     bankStressPct: loanSource === 'bank' ? pct(stress, AFFORD_DEFAULTS.bankStressPct) : undefined,
     hdbStressPct: loanSource === 'hdb' ? pct(stress, AFFORD_DEFAULTS.hdbStressPct) : undefined,
-    ltvPct: pct(ltv, AFFORD_DEFAULTS.ltvPct), minCashPct: pct(minCash, AFFORD_DEFAULTS.minCashPct),
-  }), [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash])
+    ltvPct: opt(ltv), minCashPct: loanSource === 'bank' ? opt(minCash) : undefined,
+  }), [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans])
+
+  // The limits the rules set for this loan, shown as the placeholder in the override fields.
+  const rules = lendingLimits({ propertyKind: kind, loanSource, tenureYears: Math.min(35, pct(tenure, 0)), age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0 })
+  const maxTenure = loanSource === 'hdb' ? TENURE_LIMITS.hdbLoanMax : kind === 'hdb' ? TENURE_LIMITS.bankHdbMax : TENURE_LIMITS.bankOtherMax
 
   // How the ceiling moves with the two levers people actually choose: tenure and rate.
   const sensitivity = useMemo(() => {
     const common = {
       grossMonthlyIncome: num(income), existingMonthlyDebt: num(debt), cash: num(cash), cpfOA: num(cpf),
       propertyKind: kind, loanSource, absdPct: pct(absd, 0), msrPct: pct(msr, AFFORD_DEFAULTS.msrPct),
+      age: opt(age), otherHomeLoans: loanSource === 'bank' ? Number(otherLoans) : 0,
       bankStressPct: loanSource === 'bank' ? pct(stress, AFFORD_DEFAULTS.bankStressPct) : undefined,
       hdbStressPct: loanSource === 'hdb' ? pct(stress, AFFORD_DEFAULTS.hdbStressPct) : undefined,
-      ltvPct: pct(ltv, AFFORD_DEFAULTS.ltvPct), minCashPct: pct(minCash, AFFORD_DEFAULTS.minCashPct),
+      ltvPct: opt(ltv), minCashPct: loanSource === 'bank' ? opt(minCash) : undefined,
     }
     const r0 = pct(rate, 0), t0 = Math.min(35, pct(tenure, 0))
     return {
-      tenures: [15, 20, 25, 30, 35].map((t) => ({ t, ...calcAffordability({ ...common, ratePct: r0, tenureYears: t }) })),
+      // Only tenures this loan allows; a longer one would just repeat the cap.
+      tenures: [15, 20, 25, 30, 35].filter((t) => t <= maxTenure).map((t) => ({ t, ...calcAffordability({ ...common, ratePct: r0, tenureYears: t }) })),
       rates: [-1, 0, 1, 2].map((d) => { const r = Math.max(0, r0 + d); return { d, r, ...calcAffordability({ ...common, ratePct: r, tenureYears: t0 }) } }),
     }
-  }, [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash])
+  }, [income, debt, cash, cpf, kind, loanSource, rate, tenure, absd, msr, stress, ltv, minCash, age, otherLoans, maxTenure])
 
   const hasInputs = num(income) > 0 && (num(cash) > 0 || num(cpf) > 0)
   const u = result.upfront
@@ -171,21 +195,28 @@ export default function AffordPage() {
             fields={[
               { name: 'interest rate', changed: differs(rate, loanSource === 'hdb' ? 2.6 : 3.5), assume: `a ${loanSource === 'hdb' ? '2.6' : '3.5'}% interest rate` },
               { name: 'loan tenure', changed: differs(tenure, 25), assume: 'a 25-year loan' },
-              { name: 'lending limits', changed: differs(stress, AFFORD_DEFAULTS.bankStressPct) || differs(ltv, AFFORD_DEFAULTS.ltvPct) || (kind !== 'private' && differs(msr, AFFORD_DEFAULTS.msrPct)) || (loanSource === 'bank' && differs(minCash, AFFORD_DEFAULTS.minCashPct)), assume: 'cautious lending limits' },
+              { name: 'your age', changed: age.trim() !== '', assume: 'the loan ends before you turn 65' },
+              ...(loanSource === 'bank' ? [{ name: 'other home loans', changed: otherLoans !== '0', assume: 'no other home loan' }] : []),
+              { name: 'lending limits', changed: differs(stress, loanSource === 'hdb' ? AFFORD_DEFAULTS.hdbStressPct : AFFORD_DEFAULTS.bankStressPct) || ltv.trim() !== '' || (kind !== 'private' && differs(msr, AFFORD_DEFAULTS.msrPct)) || (loanSource === 'bank' && minCash.trim() !== ''), assume: 'the MAS and HDB lending limits' },
             ]}
           >
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 18 }}>
             <PercentInput id="aff-rate" label="Interest rate you expect (p.a.)" hint={loanSource === 'hdb' ? 'HDB loan: 0.1% above the CPF OA rate' : 'Your bank’s package rate'} value={rate} onChange={(e: any) => setRate(e.target.value)} />
-            <NumberInput id="aff-tenure" label="Loan tenure" suffix="years" hint="Up to 35; banks and HDB set their own caps by age" value={tenure} onChange={(e: any) => setTenure(e.target.value)} />
+            <NumberInput id="aff-tenure" label="Loan tenure" suffix="years" hint={loanSource === 'hdb' ? 'HDB loan: up to 25 years, and no later than age 65' : kind === 'hdb' ? 'Bank loan on an HDB flat: up to 30 years; over 25 lowers the loan cap' : 'Bank loan: up to 35 years; over 30 lowers the loan cap'} value={tenure} onChange={(e: any) => setTenure(e.target.value)} />
+            <NumberInput id="aff-age" label="Your age" suffix="years" hint="Joint buyers: the income-weighted average age. Sets the age-65 limit" value={age} onChange={(e: any) => setAge(e.target.value)} />
+            {loanSource === 'bank' && (
+              <SelectInput id="aff-otherloans" label="Other home loans you still have" hint="Counts loans not yet repaid, yours or a co-borrower’s" value={otherLoans} onChange={(e: any) => setOtherLoans(e.target.value)}
+                options={[{ value: '0', label: 'None' }, { value: '1', label: 'One' }, { value: '2', label: 'Two or more' }]} />
+            )}
               </div>
               <p style={{ margin: '0 0 14px', fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
-                The 55% TDSR limit is fixed here. These others are published rules that change, and this tool has not re-checked them against MAS and HDB. Defaults lean cautious: confirm each with your bank or HDB.
+                These follow MAS and HDB’s published rules, checked on 1 Jan 2027. Leave the loan cap and cash share blank to use the limit for your loan; type a figure only if your lender quotes a stricter one.
               </p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
                 <PercentInput id="aff-stress" label="Stress-test rate (p.a.)" hint={loanSource === 'hdb' ? 'HDB loan sizing floor' : 'Banks size loans at no less than this'} value={stress} onChange={(e: any) => setStress(e.target.value)} />
-                <PercentInput id="aff-ltv" label="Loan-to-value cap" hint="Share of the price the loan can cover" value={ltv} onChange={(e: any) => setLtv(e.target.value)} />
+                <PercentInput id="aff-ltv" label="Loan-to-value cap" placeholder={String(rules.ltvPct)} hint={`Share of the price the loan can cover. Blank uses ${rules.ltvPct}% for this loan`} value={ltv} onChange={(e: any) => setLtv(e.target.value)} />
                 {(kind === 'hdb' || kind === 'ec') && <PercentInput id="aff-msr" label="MSR cap" hint="Home loan as % of gross income" value={msr} onChange={(e: any) => setMsr(e.target.value)} />}
-                {loanSource === 'bank' && <PercentInput id="aff-mincash" label="Minimum cash share" hint="Part of the price that must be cash, not CPF" value={minCash} onChange={(e: any) => setMinCash(e.target.value)} />}
+                {loanSource === 'bank' && <PercentInput id="aff-mincash" label="Minimum cash share" placeholder={String(rules.minCashPct)} hint={`Part of the price that must be cash, not CPF. Blank uses ${rules.minCashPct}%`} value={minCash} onChange={(e: any) => setMinCash(e.target.value)} />}
               </div>
           </MoreDetail>
         </div>
@@ -202,8 +233,14 @@ export default function AffordPage() {
             <>
               <p data-testid="afford-max" style={{ margin: '8px 0 4px', fontFamily: C.fontMono, fontSize: 40, fontWeight: 600, color: C.primary, lineHeight: 1.1 }}>{SGD(result.maxPrice)}</p>
               <p style={{ margin: '0 0 16px', fontSize: C.sm, color: C.muted }}>
-                Loan {SGD(result.maxLoan)} · about {SGD(result.monthlyPayment)}/month at {pct(rate, 0)}% over {pct(tenure, 0)} years
+                Loan {SGD(result.maxLoan)} · about {SGD(result.monthlyPayment)}/month at {pct(rate, 0)}% over {result.tenureYears} years
               </p>
+              {(result.tenureCap || LTV_COPY[result.ltvReason]) && (
+                <p role="note" data-testid="afford-limits" style={{ margin: '0 0 14px', fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
+                  {result.tenureCap && <>{result.tenureCap.reason === 'age' ? `The loan must end by age ${TENURE_LIMITS.ageLimit}, so it runs ${result.tenureCap.years} years, not ${pct(tenure, 0)}. ` : `This loan runs at most ${result.tenureCap.years} years, so that is what is used. `}</>}
+                  {LTV_COPY[result.ltvReason] && <>{LTV_COPY[result.ltvReason]} Loan cap {result.ltvPct}%{loanSource === 'bank' ? `, cash at least ${result.minCashPct}% of the price` : ''}.</>}
+                </p>
+              )}
               <p style={{ margin: '0 0 18px', padding: '10px 14px', background: C.bg, border: `1px solid ${C.border}`, borderRadius: C.r, fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
                 <strong style={{ color: C.primary }}>What stops it going higher.</strong> {BINDING_COPY[result.binding]}
               </p>
@@ -219,7 +256,7 @@ export default function AffordPage() {
                 tool: 'HouseMuch',
                 title: 'The most you could buy',
                 headline: { label: 'Most you can buy', value: SGD(result.maxPrice) },
-                sentence: `Loan ${SGD(result.maxLoan)}, about ${SGD(result.monthlyPayment)} a month at ${pct(rate, 0)}% over ${pct(tenure, 0)} years. ${BINDING_COPY[result.binding]}`,
+                sentence: `Loan ${SGD(result.maxLoan)}, about ${SGD(result.monthlyPayment)} a month at ${pct(rate, 0)}% over ${result.tenureYears} years. ${BINDING_COPY[result.binding]}`,
                 rows: [
                   { label: 'Loan', value: SGD(result.maxLoan) },
                   { label: 'Monthly repayment', value: SGD(result.monthlyPayment) },
@@ -243,7 +280,7 @@ export default function AffordPage() {
               <tbody>
                 {sensitivity.tenures.map((x) => (
                   <tr key={x.t} style={{ borderTop: `1px solid ${C.border}` }}>
-                    <th scope="row" style={{ textAlign: 'left', padding: '8px 0', fontWeight: x.t === Math.round(pct(tenure, 0)) ? 700 : 400 }}>{x.t}</th>
+                    <th scope="row" style={{ textAlign: 'left', padding: '8px 0', fontWeight: x.t === Math.round(result.tenureYears) ? 700 : 400 }}>{x.t}{x.ltvPct !== 75 && loanSource === 'bank' ? ` (${x.ltvPct}% loan cap)` : ''}</th>
                     <td style={{ textAlign: 'right', fontFamily: C.fontMono }}>{x.maxPrice > 0 ? SGD(x.maxPrice) : 'None'}</td>
                     <td style={{ textAlign: 'right', fontFamily: C.fontMono }}>{x.maxPrice > 0 ? SGD(x.monthlyPayment) : '–'}</td>
                   </tr>
@@ -268,7 +305,7 @@ export default function AffordPage() {
         )}
 
         <p style={{ marginTop: 20, fontSize: C.xs, color: C.faint, lineHeight: 1.6 }}>
-          This is a ceiling from the rules, not a recommendation to borrow it. Banks also look at your age, credit record and property valuation, and HDB grants are not counted. <Link href="/house" style={{ color: 'inherit' }}>Selling a home instead? Work out the true profit.</Link>
+          This is a ceiling from the rules, not a recommendation to borrow it. Lenders also look at your credit record and the property’s valuation, haircut variable income, and may cap the loan by the lease left. HDB grants are not counted. <Link href="/house" style={{ color: 'inherit' }}>Selling a home instead? Work out the true profit.</Link>
         </p>
       </div>
     </div>

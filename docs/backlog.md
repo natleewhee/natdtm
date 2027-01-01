@@ -199,13 +199,9 @@ builds skipped for `claude/*` branches (`ignoreCommand` in `vercel.json`).
 
 Still open:
 
-- **Lending assumptions in `/house/afford` are unverified.** MSR 30%, bank
-  stress rate 4%, HDB floor 3%, LTV 75% (sources disagree with 80%) and the
-  5% minimum cash are recorded in `docs/statutory-sources.md` as
-  assumptions. Confirm against MAS, HDB and MoneySense, then promote them to
-  dated `_AS_OF` constants so the CI currency check covers them.
-- **HDB grants and age/tenure-based LTV** are not in the affordability
-  engine; add once the rules above are verified.
+- ~~**Lending assumptions in `/house/afford` are unverified.**~~ Checked against MAS and HDB on 2027-01-01 and recorded under `LENDING_RULES_AS_OF`: MSR 30%, stress floors 4% (bank) and 3% (HDB), LTV 75% for HDB loans too (cut from 80% in Aug 2024), 5% minimum cash. TDSR no longer applies to HDB loans.
+- ~~**Age/tenure-based LTV**~~ Added with the check above: the 55% / 10% limits past 30 years (25 for HDB flats) or age 65, the 45% / 35% limits for a second or third loan, and HDB's 25-year and age-65 tenure caps.
+- **HDB grants** are not in the affordability engine yet.
 - ~~**Dashboard tile for affordability**~~ MyLedger now saves its cash savings (`flow.liquidSavings`), `/house/afford` prefills cash from it, and the `home-ceiling` insight shows a rough ceiling on the home. It still rests on the unverified lending defaults above, and says so; a full tile can follow once they are confirmed.
 - ~~**Results coverage** for DriveReady's compare view and MyLedger's Sankey.~~ Added to `e2e/results-screens.js` (2026-12-19); the compare view's slot A total was invisible in dark mode and is fixed.
 - ~~**Shareable image for individual calculators.**~~ `/me/summary` and every calculator's result (TaxWise, RetireWell, HouseMuch sale and affordability, DriveReady, MyLedger's capacity result, and InsureCheck from its share sheet) have "Save as image" (`SaveResultImage`, `src/lib/shared/resultImage.ts`). DriveReady's compare view, Renew or Replace and MyLedger's scenario comparison are covered too, so every results screen has it.
