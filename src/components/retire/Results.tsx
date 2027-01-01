@@ -110,7 +110,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         <Row label="Years to retirement" value={`${yearsToRetirement}`} />
         <Row label="Required nest egg" value={SGD(requiredNestEgg)} />
         <Row label="CPF Ordinary Account" value={SGD(oaFinal)} />
-        <Row label="CPF Special Account" value={SGD(saFinal)} />
+        <Row label={retirementAge >= 55 ? 'CPF Retirement Account' : 'CPF Special Account'} value={SGD(saFinal)} />
         <Row label="CPF MediSave Account" value={SGD(maFinal)} />
         <Row label="Total CPF" value={SGD(cpfTotalFinal)} bold />
         <Row label="Money market investments" value={SGD(investmentFinal)} bold />
@@ -179,7 +179,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
           <div style={{ height: 10 }} />
           <Row label="Money market investments" value={SGD(investmentFinal)} />
           <Row label="+ CPF Ordinary Account" value={`+${SGD(oaFinal)}`} indent />
-          <Row label="+ CPF Special Account" value={`+${SGD(saFinal)}`} indent />
+          <Row label={retirementAge >= 55 ? '+ CPF Retirement Account' : '+ CPF Special Account'} value={`+${SGD(saFinal)}`} indent />
           <Row label="Projected combined portfolio" value={SGD(projectedPortfolio)} bold />
           <div style={{ height: 10 }} />
           <Row label={(gap ?? 0) <= 0 ? 'Surplus' : 'Gap'} value={SGD(Math.abs(gap ?? 0))} bold tone={(gap ?? 0) <= 0 ? 'green' : 'red'} />

@@ -358,3 +358,47 @@ export function creditWithMaOverflow(balances: {oa: number, sa: number, ma: numb
   balances.ma += maCredited
   return balances
 }
+
+// ─── Age 55: the Retirement Account ─────────────────────────────────────
+// From 2025 the Special Account closes at 55. On the 55th birthday CPF
+// creates the Retirement Account from SA savings first, then OA, up to the
+// Full Retirement Sum. SA above the FRS moves to the OA; OA above it stays
+// there. Short of the FRS, up to S$5,000 is left in the OA. After 55, the
+// RA share of new contributions goes to the OA once the RA holds the FRS.
+// CPF Board, "Reaching age 55" and "Closure of the Special Account";
+// recorded in docs/statutory-sources.md. The projection keeps the RA in
+// the `sa` slot (same 4% rate), so callers need no new balance.
+
+/** Left in the OA at 55 when the savings fall short of the FRS. */
+export const CPF_RA_SHORTFALL_OA_KEEP = 5_000
+
+/**
+ * Forms the Retirement Account at 55 in place: `sa` becomes the RA.
+ * @returns the same, mutated balances object.
+ */
+export function formRetirementAccount(balances: {oa: number, sa: number, ma: number}, frs: number): {oa: number, sa: number, ma: number} {
+  const ra = Math.min(balances.sa, frs)
+  balances.oa += balances.sa - ra
+  balances.sa = ra
+  const need = Math.max(0, frs - balances.sa)
+  const keep = balances.sa + balances.oa >= frs ? 0 : Math.min(CPF_RA_SHORTFALL_OA_KEEP, balances.oa)
+  const fromOa = Math.min(need, Math.max(0, balances.oa - keep))
+  balances.oa -= fromOa
+  balances.sa += fromOa
+  return balances
+}
+
+/**
+ * Credits a contribution after 55: like creditWithMaOverflow, but the RA
+ * share (and any MediSave overflow) goes to the OA once the RA holds the FRS.
+ */
+export function creditAfter55(balances: {oa: number, sa: number, ma: number}, contrib: {oa: number, sa: number, ma: number}, bhs: number, frs: number): {oa: number, sa: number, ma: number} {
+  const room = Math.max(0, bhs - balances.ma)
+  const maCredited = Math.min(contrib.ma, room)
+  const raShare = contrib.sa + contrib.ma - maCredited
+  const toRa = Math.min(raShare, Math.max(0, frs - balances.sa))
+  balances.ma += maCredited
+  balances.sa += toRa
+  balances.oa += contrib.oa + raShare - toRa
+  return balances
+}

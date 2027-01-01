@@ -10,13 +10,15 @@ import { calcCpfAccess, type CpfAccess } from './access.ts'
 import { estimateCpfLife, projectRaAt55, type CpfLifeEstimate } from './cpfLife.ts'
 import {
   monthlyCpfContribution, monthlyCpfInterest, splitContribution, creditWithMaOverflow,
+  formRetirementAccount, creditAfter55,
   CPF_OW_CEILING, CPF_ANNUAL_CEILING, prevailingFRS, prevailingBHS,
 } from './cpf.ts'
 
 // ─── Accumulation: now → retirement age ─────────────────────────────────
-// CPF's actual Retirement Account sweep at 55 and the CPF LIFE annuity
-// it eventually funds are out of scope — OA/SA simply keep compounding
-// at their own rates straight through retirement age, and the
+// At 55 the Retirement Account is formed as CPF does it (formRetirementAccount
+// in cpf.ts: SA then OA up to the FRS) and held in the `sa` slot; after 55,
+// contributions meant for a full RA go to the OA (creditAfter55). The CPF
+// LIFE annuity it funds is estimated separately (cpfLife.ts), and the
 // retirement target check (below) treats OA+SA as part of one combined,
 // self-managed portfolio alongside investments rather than modeling CPF
 // LIFE's real lifetime-annuity payout mechanics (see the-math page).
@@ -32,9 +34,9 @@ import {
  * from now to retirement age. Salary/bonus escalate annually, RSTU
  * top-ups are credited to SA up to the applicable (cohort-frozen) FRS,
  * MediSave overflow past the applicable (cohort-frozen) BHS spills into
- * SA, and OA can be drawn down monthly for housing. CPF's Retirement
- * Account sweep at 55 and CPF LIFE's real annuity mechanics are out of
- * scope — OA/SA simply keep compounding through retirement age.
+ * SA, and OA can be drawn down monthly for housing. At 55 the SA becomes
+ * the Retirement Account (SA then OA, up to the FRS; the rest in the OA),
+ * still held as `sa`. CPF LIFE's annuity mechanics are out of scope here.
  * @param {object} inputs - Accumulation inputs: currentAge, retirementAge, currentYear,
  *   salary, salaryGrowthRate, annualBonus, startingOA, startingSA, startingMA,
  *   housingOaMonthly, housingOaMonths, rstuAmount, rstuFrequency,
@@ -88,6 +90,11 @@ export function simulateAccumulation(inputs: Record<string, any>): Record<string
   let frozenBHS = Number.isFinite(frozenBHSIn) ? Number(frozenBHSIn) : null
   let frozenFRS = Number.isFinite(frozenFRSIn) ? Number(frozenFRSIn) : null
   let bhsApplicableAtEnd = prevailingBHS(currentYear)
+  // Someone past 55 already has an RA (held in `sa`); otherwise it is formed in
+  // the first month at 55 (so a projection, or a segment, starting at exactly 55 forms it).
+  let raFormed = currentAge > 55
+  const credit = (c: {oa: number, sa: number, ma: number}, bhs: number, frs: number) =>
+    raFormed ? creditAfter55(balances, c, bhs, frs) : creditWithMaOverflow(balances, c, bhs)
 
   for (let m = 0; m < months; m++) {
     const ageNow = currentAge + m / 12
@@ -97,6 +104,10 @@ export function simulateAccumulation(inputs: Record<string, any>): Record<string
     const effectiveBHS = frozenBHS ?? prevailingBHS(yearNow)
     const effectiveFRS = frozenFRS ?? prevailingFRS(yearNow)
     bhsApplicableAtEnd = effectiveBHS
+    if (!raFormed && ageNow >= 55) {
+      formRetirementAccount(balances, effectiveFRS)
+      raFormed = true
+    }
 
     // Salary and bonus both escalate once per year (not on month 0,
     // which uses the starting figures as given) — bonuses are typically
@@ -110,7 +121,7 @@ export function simulateAccumulation(inputs: Record<string, any>): Record<string
     if (contrib.ma > Math.max(0, effectiveBHS - balances.ma) && maCappedAtAge == null) {
       maCappedAtAge = Math.round(ageNow * 10) / 10
     }
-    creditWithMaOverflow(balances, contrib, effectiveBHS)
+    credit(contrib, effectiveBHS, effectiveFRS)
     ordinaryWagesThisYear += Math.min(Math.max(0, currentSalary), CPF_OW_CEILING)
 
     // Bonus/AWS and an annual RSTU top-up are both credited once a year.
@@ -122,7 +133,7 @@ export function simulateAccumulation(inputs: Record<string, any>): Record<string
       if (bonusContrib.ma > Math.max(0, effectiveBHS - balances.ma) && maCappedAtAge == null) {
         maCappedAtAge = Math.round(ageNow * 10) / 10
       }
-      creditWithMaOverflow(balances, bonusContrib, effectiveBHS)
+      credit(bonusContrib, effectiveBHS, effectiveFRS)
     }
     if (isYearEnd) ordinaryWagesThisYear = 0
 
