@@ -171,13 +171,13 @@ export function buildRetireAssumptions(myNumbers: Record<string,any>, fields: Re
   }
 }
 
-// The reference living-expenses figure: FlowState's measured monthly
-// spend when the profile carries one (> 0), else the user's own field.
+// What you plan to spend a month in retirement: the figure typed for it, else
+// what you spend now.
 export function resolveReference(myNumbers: any, userField: number) {
-  const flow = Number(myNumbers?.flow?.livingExpenses) || 0
-  if (flow > 0) return { reference: flow, source: 'flow' }
   const own = Number(userField) || 0
-  return { reference: own, source: own > 0 ? 'user' : 'none' }
+  if (own > 0) return { reference: own, source: 'user' }
+  const flow = Number(myNumbers?.flow?.livingExpenses) || 0
+  return { reference: flow, source: flow > 0 ? 'flow' : 'none' }
 }
 
 // Which synced slots are stale enough to warn about. Returns

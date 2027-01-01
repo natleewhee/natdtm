@@ -98,8 +98,9 @@ export default function ProfileSwitcher() {
     setEditingId(null)
   }
 
-  function handleDelete(id: string) {
-    deleteProfile(id)
+  function handleDelete(p: { id: string, name: string }) {
+    if (!window.confirm(`Delete "${p.name}" and every number saved in it? This can't be undone.`)) return
+    deleteProfile(p.id)
   }
 
   function submitCreate() {
@@ -198,7 +199,7 @@ export default function ProfileSwitcher() {
                   <div className="shell-profile-actions">
                     <button type="button" className="shell-profile-action" onClick={() => startRename(p)} aria-label={`Rename ${p.name}`}>Rename</button>
                     {profiles.length > 1 && (
-                      <button type="button" className="shell-profile-action shell-profile-action--danger" onClick={() => handleDelete(p.id)} aria-label={`Delete ${p.name}`}>Delete</button>
+                      <button type="button" className="shell-profile-action shell-profile-action--danger" onClick={() => handleDelete(p)} aria-label={`Delete ${p.name}`}>Delete</button>
                     )}
                   </div>
                 </>

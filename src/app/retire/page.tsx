@@ -17,6 +17,7 @@ import ToolDisclaimer from '@/components/shared/ToolDisclaimer'
 import FormNote from '@/components/shared/FormNote'
 import Button from '@/components/shared/Button'
 import { knownBasics, orKnown } from '@/lib/shared/basics'
+import { DEFAULT_MORTGAGE } from '@/lib/shared/onboarding'
 import MoreDetail from '@/components/shared/MoreDetail'
 import { hasAmount, differs } from '@/lib/shared/moreDetail'
 import CalcButton from '@/components/shared/CalcButton'
@@ -68,7 +69,10 @@ export default function RetireWellPage() {
 
   const [houseNumbers, setHouseNumbers] = useState<any>(null)
   const [driveNumbers, setDriveNumbers] = useState<any>(null)
-  const [houseApplied, setHouseApplied] = useState(false)
+  // Sale proceeds counted on top of the balances below, as a what-if. Never
+  // mixed into the fields: those are what you have, and net worth already
+  // counts the home that would be sold.
+  const [sale, setSale] = useState<{ cash: number, cpf: number } | null>(null)
   const [houseDismissed, setHouseDismissed] = useState(false)
 
   // Pull in whatever HouseMuch/DriveReady last saved locally (nothing is
@@ -84,13 +88,13 @@ export default function RetireWellPage() {
 
   const applyHouseNumbers = () => {
     if (!houseNumbers) return
-    setInvestmentStart(String(Math.round(houseNumbers.cashProceeds)))
-    setStartingOA(String(Math.round(houseNumbers.totalCPFRefund)))
-    setHouseApplied(true)
+    setSale({ cash: Math.round(houseNumbers.cashProceeds), cpf: Math.round(houseNumbers.totalCPFRefund) })
   }
 
   const [restoredFromSave, setRestoredFromSave] = useState(false)
   const [filled, setFilled] = useState(false)
+  // The home loan CPF is already paying, when it was filled in rather than typed.
+  const [homeDraw, setHomeDraw] = useState<{ monthly: string, years: number } | null>(null)
   const [spendFromNow, setSpendFromNow] = useState('')
   const [hasRestored, setHasRestored] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
@@ -117,6 +121,7 @@ export default function RetireWellPage() {
       setHasHousingDraw(!!saved.hasHousingDraw)
       setHousingOaMonthly(saved.housingOaMonthly ?? '')
       setHousingOaUntilAge(saved.housingOaUntilAge ?? '')
+      setSale(saved.sale ?? null)
       setHasRstu(!!saved.hasRstu)
       setRstuAmount(saved.rstuAmount ?? '')
       setRstuFrequency(saved.rstuFrequency ?? 'monthly')
@@ -136,6 +141,16 @@ export default function RetireWellPage() {
     setCurrentAge((v) => orKnown(v, known.age))
     setSalary((v) => orKnown(v, known.monthlySalary))
     setAnnualBonus((v) => orKnown(v, known.annualBonus))
+    // CPF already paying the home loan can't also pay for retirement. Only when
+    // nothing was entered here: an amount with the switch off was your choice.
+    if (known.housingCpf && known.residency !== 'foreigner' && !saved?.hasHousingDraw && !saved?.housingOaMonthly) {
+      const years = num(known.housingCpfYears) || DEFAULT_MORTGAGE.remainingYears
+      const age = num(saved?.currentAge) || num(known.age)
+      setHasHousingDraw(true)
+      setHousingOaMonthly(known.housingCpf)
+      if (age > 0) setHousingOaUntilAge(String(age + years))
+      else setHomeDraw({ monthly: known.housingCpf, years })
+    }
     // A retirement budget from MyLedger's planner beats today's spending.
     setDesiredMonthlyWithdrawal((v) => orKnown(v, known.retirementSpend || known.monthlySpend))
     setSpendFromNow(known.retirementSpend ? '' : known.monthlySpend)
@@ -157,7 +172,10 @@ export default function RetireWellPage() {
       hasRstu, rstuAmount, rstuFrequency,
       investmentStart, investmentMonthly, investmentReturn,
       hasSrs, srsBalance, srsMonthly,
-      desiredMonthlyWithdrawal, inflationRate, swr, calculated,
+      // Filled in from today's spending, not a plan: saved blank so it follows
+      // that figure, and so MyLedger doesn't take it for a retirement budget.
+      desiredMonthlyWithdrawal: spendFromNow !== '' && desiredMonthlyWithdrawal === spendFromNow ? '' : desiredMonthlyWithdrawal,
+      inflationRate, swr, calculated, sale,
     })
     // Only flash "Saved" when the write actually landed — see tax/page.js.
     if (ok) {
@@ -170,7 +188,7 @@ export default function RetireWellPage() {
     hasRstu, rstuAmount, rstuFrequency,
     investmentStart, investmentMonthly, investmentReturn,
     hasSrs, srsBalance, srsMonthly,
-    desiredMonthlyWithdrawal, inflationRate, swr, calculated,
+    desiredMonthlyWithdrawal, spendFromNow, inflationRate, swr, calculated, sale,
   ])
 
   useEffect(() => {
@@ -179,6 +197,9 @@ export default function RetireWellPage() {
     const t = setTimeout(() => setJustSaved(false), 1400)
     return () => clearTimeout(t)
   }, [savedTick])
+
+  // Before Jan 2027 the sale replaced these two fields, so a form saved then already holds it.
+  const saleTypedIn = !!houseNumbers && num(investmentStart) > 0 && num(investmentStart) === Math.round(houseNumbers.cashProceeds) && num(startingOA) === Math.round(houseNumbers.totalCPFRefund)
 
   const missing = [
     ...(num(currentAge) > 0 ? [] : [{ id: 'current-age', label: 'your age' }]),
@@ -196,11 +217,13 @@ export default function RetireWellPage() {
   const result = calculated && isReady ? calcRetirement({
     currentAge: num(currentAge), retirementAge: num(retirementAge), lifeExpectancy: num(lifeExpectancy) || 95, cpfLifeStartAge: num(cpfLifeStartAge) || 65, isForeigner,
     salary: num(salary), salaryGrowthRate: num(salaryGrowthRate), annualBonus: num(annualBonus),
-    startingOA: num(startingOA), startingSA: num(startingSA), startingMA: num(startingMA),
-    housingOaMonthly: hasHousingDraw ? num(housingOaMonthly) : 0,
-    housingOaUntilAge: hasHousingDraw && housingOaUntilAge !== '' ? num(housingOaUntilAge) : null,
+    startingOA: num(startingOA) + (sale?.cpf ?? 0), startingSA: num(startingSA), startingMA: num(startingMA),
+    // A sold home has no instalment left for CPF to pay.
+    housingOaMonthly: hasHousingDraw && !sale ? num(housingOaMonthly) : 0,
+    housingOaUntilAge: !hasHousingDraw ? null : housingOaUntilAge !== '' ? num(housingOaUntilAge)
+      : homeDraw?.monthly === housingOaMonthly ? num(currentAge) + homeDraw.years : null,
     rstuAmount: hasRstu ? num(rstuAmount) : 0, rstuFrequency,
-    investmentStart: num(investmentStart), investmentMonthly: num(investmentMonthly), investmentReturn: num(investmentReturn),
+    investmentStart: num(investmentStart) + (sale?.cash ?? 0), investmentMonthly: num(investmentMonthly), investmentReturn: num(investmentReturn),
     desiredMonthlyWithdrawal: num(desiredMonthlyWithdrawal), inflationRate: num(inflationRate), swr: num(swr),
   }) : null
 
@@ -258,14 +281,14 @@ export default function RetireWellPage() {
       </ToolDisclaimer>
 
       <div className="tool-body">
-        {houseNumbers && !houseApplied && !houseDismissed && (
+        {houseNumbers && !sale && !houseDismissed && !saleTypedIn && (
           <div style={{ background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.rL, padding: '14px 18px', marginBottom: 20, display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
             <div>
               <div style={{ fontSize: C.sm, fontWeight: 700, color: C.accent }}>
                 Found numbers from your HouseMuch sale{houseNumbers.saleDate ? ` on ${houseNumbers.saleDate}` : ''}
               </div>
               <div style={{ fontSize: C.xs, color: C.muted, marginTop: 3, lineHeight: 1.5 }}>
-                {SGD(houseNumbers.cashProceeds)} cash proceeds → starting portfolio, {SGD(houseNumbers.totalCPFRefund)} CPF refund → Ordinary Account. Nothing is applied until you say so, and you can edit any field afterward.
+                See retirement as if you had sold: {SGD(houseNumbers.cashProceeds)} cash is added to your portfolio and {SGD(houseNumbers.totalCPFRefund)} CPF refund to your Ordinary Account. You can undo it.
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
@@ -274,9 +297,9 @@ export default function RetireWellPage() {
             </div>
           </div>
         )}
-        {houseApplied && (
+        {sale && (
           <div style={{ fontSize: C.xs, color: C.muted, marginBottom: 12 }}>
-            Prefilled from your HouseMuch sale. <button type="button" onClick={() => setHouseApplied(false)} style={{ background: 'none', border: 'none', padding: 0, color: C.accent, fontWeight: 600, cursor: 'pointer', fontSize: C.xs, fontFamily: C.fontBody }}>show that banner again</button>.
+            As if you had sold: your answer also counts {SGD(sale.cash)} cash and {SGD(sale.cpf)} CPF from your HouseMuch sale, and no CPF going to that home loan. The fields below and your net worth stay as they are. <button type="button" onClick={() => setSale(null)} style={{ background: 'none', border: 'none', padding: 0, color: C.accent, fontWeight: 600, cursor: 'pointer', fontSize: C.xs, fontFamily: C.fontBody }}>Take the sale out</button>
           </div>
         )}
 

@@ -21,6 +21,9 @@ export type Basics = {
   /** Home and car instalments a month. */
   monthlyLoans: string
   propertyType: '' | 'hdb' | 'private'
+  /** The part of the home instalment paid from CPF OA a month, and the years it has left. */
+  housingCpf: string
+  housingCpfYears: string
   /** The age you plan to stop work, from RetireWell or MyLedger's planner. */
   retirementAge: string
   /** What you plan to spend a month in retirement, in today's dollars. */
@@ -58,6 +61,8 @@ export function knownBasics(d: Record<string, any> | null | undefined): Basics {
   const residency = tax.inputs?.residency ?? retire.inputs?.residency
   const propertyType = house.propertyType ?? house.inputs?.propertyType
   const ownsHome = house.propertyValue > 0 || house.outstandingBalance > 0
+  // A zero balance or instalment is a loan that is paid off; null is one nobody gave.
+  const owesHome = ownsHome && house.outstandingBalance !== 0 && house.monthlyInstalment !== 0
   const sum = (a: unknown, b: unknown) => text((Number(a) || 0) + (Number(b) || 0))
   return {
     age: freshest([synced(tax, tax.age), typed(tax, tax.inputs?.age), typed(retire, retire.inputs?.currentAge), typed(flow, flow.inputs?.age), typed(ledger, ledger.inputs?.assumptions?.currentAge)]),
@@ -68,6 +73,8 @@ export function knownBasics(d: Record<string, any> | null | undefined): Basics {
     outstandingDebt: sum(house.outstandingBalance, car.loanOutstanding),
     monthlyLoans: sum(house.monthlyInstalment, car.monthlyInstalment),
     propertyType: ownsHome && (propertyType === 'hdb' || propertyType === 'private') ? propertyType : '',
+    housingCpf: owesHome ? text(Math.min(house.monthlyInstalment ?? Infinity, house.cpfServicing ?? flow.housingCpf ?? 0)) : '',
+    housingCpfYears: ownsHome ? text(Math.ceil(Number(house.tenureRemaining) || 0)) : '',
     retirementAge: freshest([typed(retire, retire.inputs?.retirementAge), typed(ledger, ledger.inputs?.assumptions?.retirementAge)]),
     retirementSpend: freshest([typed(retire, retire.inputs?.desiredMonthlyWithdrawal), typed(ledger, ledger.inputs?.assumptions?.reference)]),
     planUntilAge: freshest([typed(retire, retire.inputs?.lifeExpectancy), typed(ledger, ledger.inputs?.assumptions?.lifeExpectancy)]),

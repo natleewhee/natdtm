@@ -216,7 +216,7 @@ test('year-end reliefs: the sample household is unaffected', () => {
 })
 
 test('thin-runway appears only when cash savings cover under three months', () => {
-  const flow = (m: number | null) => ({ livingExpenses: 3000, savedAt: NOW, runwayMonths: m })
+  const flow = (m: number | null) => ({ livingExpenses: 3000, savedAt: NOW, liquidSavings: m == null ? null : m * 3000, runwayMonths: 99 })
   assert.ok(ids(buildInsights({ retire: base.retire, flow: flow(2.04) }, { now: NOW, limit: 10 })).includes('thin-runway'))
   assert.ok(!ids(buildInsights({ retire: base.retire, flow: flow(3) }, { now: NOW, limit: 10 })).includes('thin-runway'))
   assert.ok(!ids(buildInsights({ retire: base.retire, flow: flow(null) }, { now: NOW, limit: 10 })).includes('thin-runway'))
@@ -225,6 +225,13 @@ test('thin-runway appears only when cash savings cover under three months', () =
   assert.equal(i.priority, 85)
   const j = buildInsights({ retire: base.retire, flow: flow(2.04) }, { now: NOW, limit: 10 }).find((x) => x.id === 'thin-runway')!
   assert.match(j.title, /about 2 months/)
+  const one = buildInsights({ flow: flow(1) }, { now: NOW, limit: 10 }).find((x) => x.id === 'thin-runway')!
+  assert.match(one.title, /about 1 month of/)
+  // Loans and premiums are outgoings too, less the part CPF pays.
+  const house = { monthlyInstalment: 1500, cpfServicing: 1200 }
+  const k = buildInsights({ house, insure: { monthlyPremium: 200, savedAt: NOW }, flow: flow(3.5) }, { now: NOW, limit: 10 })
+  assert.ok(!ids(k).includes('thin-runway'))
+  assert.ok(ids(buildInsights({ house: { monthlyInstalment: 1500 }, flow: flow(3.5) }, { now: NOW, limit: 10 })).includes('thin-runway'))
 })
 
 test('car loan insight converts the flat rate to a reducing-balance rate', () => {
@@ -262,4 +269,11 @@ test('home ceiling insight needs salary, CPF OA and cash savings, and states its
   const older = { ...data(120_000), tax: { age: 50, savedAt: NOW } }
   assert.ok(ceiling(older) <= ceiling(data(120_000)))
   assert.match(find(older)!.fact, /and age/)
+})
+
+test('the SRS insight counts what is already going in, and stops once the room is used', () => {
+  const find = (srsContribution: string) => buildInsights({ tax: { ...base.tax, inputs: { srsContribution } } }, { now: JUNE, limit: 10 }).find((i) => i.id === 'srs-per-thousand')
+  assert.match(find('5300')!.fact, /You have S\$10,000 of that left/)
+  assert.ok(!/left/.test(find('')!.fact))
+  assert.equal(find('15300'), undefined)
 })

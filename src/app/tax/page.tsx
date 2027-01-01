@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, type SetStateAction } from 'react'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcTax, taxYearLabel, incomeYearOptions, defaultIncomeYear, NSMAN_RELIEF, PARENT_RELIEF_LIVING_WITH, PARENT_RELIEF_NOT_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_LIVING_WITH, HANDICAPPED_PARENT_RELIEF_NOT_LIVING_WITH, PARENT_RELIEF_MAX_DEPENDANTS, PARENT_RELIEF_INCOME_LIMIT, SRS_CAP_CITIZEN_PR, SRS_CAP_FOREIGNER, RSTU_RELIEF_CAP_SELF, RSTU_RELIEF_CAP_FAMILY } from '@/lib/tax/calc'
-import { loadMyNumbers, saveTaxNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
+import { loadMyNumbers, saveTaxNumbers, saveModule, clearSynced, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
+import { applyOnboarding } from '@/lib/shared/onboarding'
+import { planSalary } from '@/lib/shared/salary'
 import { MoneyInput, NumberInput, SectionDivider, Segmented } from '@/components/shared/inputs'
 import TaxResults from '@/components/tax/Results'
 import ReliefsOptimiser from '@/components/tax/ReliefsOptimiser'
@@ -55,6 +57,9 @@ export default function TaxWisePage() {
   // Results come back with the page, but only a press or an edit counts as a
   // fresh check: re-saving on load would reset "Checked 3 months ago".
   const skipHandoff = useRef(false)
+  // The salary this page opened with, or last shared. Only a change to it is
+  // news for the other tools; one of them may hold a newer figure.
+  const sharedSalary = useRef<number | null>(null)
   const [calcTick, setCalcTick] = useState(0)
   const { ref: resultsRef, reveal } = useRevealResult()
 
@@ -124,6 +129,7 @@ export default function TaxWisePage() {
     setMonthlySalary((v) => orKnown(v, known.monthlySalary))
     setAnnualBonus((v) => orKnown(v, known.annualBonus))
     if (!saved?.residency && known.residency) setResidency(known.residency)
+    sharedSalary.current = num(saved?.monthlySalary) || num(known.monthlySalary)
     setFilled((!saved?.age && !!known.age) || (!saved?.monthlySalary && !!known.monthlySalary))
     setHasRestored(true)
   }, [])
@@ -197,8 +203,11 @@ export default function TaxWisePage() {
       age: num(age),
       ya: result.ya,
     })
+    if (sharedSalary.current === num(monthlySalary)) return
+    sharedSalary.current = num(monthlySalary)
+    applyOnboarding(planSalary(loadMyNumbers(), num(monthlySalary)), { saveModule, saveToolInputs, clearSynced })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally keyed off primitives, not `result` itself (a new object every render)
-  }, [result?.monthlyTakeHome, result?.tax, result?.marginal, result?.ya, age, fromShare, calcTick])
+  }, [result?.monthlyTakeHome, result?.tax, result?.marginal, result?.ya, age, monthlySalary, fromShare, calcTick])
 
   const share = async () => {
     const url = buildShareUrl('tax', {

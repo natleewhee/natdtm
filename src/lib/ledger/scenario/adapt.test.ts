@@ -80,8 +80,9 @@ test('buildRetireAssumptions uses canonical investment capacity, ignoring Retire
   assert.equal(b.investmentMonthly, expectedCapacity)
 })
 
-test('resolveReference uses FlowState living expenses when present, else the user field', () => {
-  assert.deepEqual(resolveReference(MY_NUMBERS, 5000), { reference: 3800, source: 'flow' })
+test('resolveReference uses the retirement spend you typed, else what you spend now', () => {
+  assert.deepEqual(resolveReference(MY_NUMBERS, 5000), { reference: 5000, source: 'user' })
+  assert.deepEqual(resolveReference(MY_NUMBERS, 0), { reference: 3800, source: 'flow' })
   assert.deepEqual(resolveReference({ flow: { livingExpenses: 0 } }, 4200), { reference: 4200, source: 'user' })
   assert.deepEqual(resolveReference({}, 0), { reference: 0, source: 'none' })
 })
