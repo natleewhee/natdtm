@@ -136,8 +136,12 @@ export default function RetireWellPage() {
     setCurrentAge((v) => orKnown(v, known.age))
     setSalary((v) => orKnown(v, known.monthlySalary))
     setAnnualBonus((v) => orKnown(v, known.annualBonus))
-    setDesiredMonthlyWithdrawal((v) => orKnown(v, known.monthlySpend))
-    setSpendFromNow(known.monthlySpend)
+    // A retirement budget from MyLedger's planner beats today's spending.
+    setDesiredMonthlyWithdrawal((v) => orKnown(v, known.retirementSpend || known.monthlySpend))
+    setSpendFromNow(known.retirementSpend ? '' : known.monthlySpend)
+    // MyLedger's retirement age and plan-until age, when RetireWell has none saved.
+    if (!saved?.retirementAge && known.retirementAge) setRetirementAge(known.retirementAge)
+    if (!saved?.lifeExpectancy && known.planUntilAge) setLifeExpectancy(known.planUntilAge)
     setFilled((!saved?.currentAge && !!known.age) || (!saved?.salary && !!known.monthlySalary))
     setHasRestored(true)
   }, [])
