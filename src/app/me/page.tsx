@@ -9,7 +9,8 @@ import { useRef, useState, useSyncExternalStore } from 'react'
 import qrcode from 'qrcode-generator'
 import ShellHeader from '@/components/shared/ShellHeader'
 import ProfileScope from '@/components/shared/ProfileScope'
-import { listProfiles, exportProfiles, importProfiles, readStoreSnapshot, subscribeToNumbers } from '@/lib/shared/profile'
+import { clearProfileWarning } from '@/components/shared/ProfileSwitcher'
+import { listProfiles, clearActiveProfile, exportProfiles, importProfiles, readStoreSnapshot, subscribeToNumbers } from '@/lib/shared/profile'
 import { buildTransferLink, markBackedUp, lastBackedUpAt } from '@/lib/shared/transfer'
 import { relativeAge } from '@/lib/ledger/summary'
 
@@ -22,16 +23,16 @@ function qrSvg(url: string) {
   return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })
 }
 
-function MePanel() {
+function MePanel({ message, setMessage }: { message: any; setMessage: (m: any) => void }) {
   const snapshot = useSyncExternalStore(subscribeToNumbers, readStoreSnapshot, () => SERVER)
   const [transfer, setTransfer] = useState<any>(null)
   const [copied, setCopied] = useState(false)
-  const [message, setMessage] = useState<any>(null)
   const fileRef = useRef<any>(null)
 
   if (snapshot === SERVER) return <div className="me-wrap" aria-busy="true" />
 
   const profiles = listProfiles()
+  const activeName = profiles.find((p) => p.isActive)?.name ?? ''
   const last = lastBackedUpAt()
 
   const download = () => {
@@ -55,6 +56,14 @@ function MePanel() {
     setMessage(res.ok
       ? { tone: 'ok', text: `Restored ${res.imported} profile${res.imported === 1 ? '' : 's'}${res.truncated ? ` (${res.truncated} over the limit of 3 were left out)` : ''}.` }
       : { tone: 'error', text: res.error })
+  }
+
+  const clear = () => {
+    if (!window.confirm(clearProfileWarning(activeName))) return
+    setMessage(clearActiveProfile()
+      ? { tone: 'ok', text: `Cleared. "${activeName}" is empty and ready to start again.` }
+      : { tone: 'error', text: 'Could not clear your numbers in this browser.' })
+    window.scrollTo({ top: 0 })
   }
 
   const makeLink = async () => {
@@ -84,7 +93,7 @@ function MePanel() {
             </li>
           ))}
         </ul>
-        <p className="me-hint">Switch, rename or add profiles (up to 3) from the <strong>{profiles.find((p) => p.isActive)?.name}</strong> menu at the top of any page.</p>
+        <p className="me-hint">Switch, rename or add profiles (up to 3) from the <strong>{activeName}</strong> menu at the top of any page.</p>
         <Link href="/start" className="me-link">Update my numbers →</Link>
         {' '}
         <Link href="/me/summary" className="me-link">Print a one-page summary →</Link>
@@ -121,15 +130,26 @@ function MePanel() {
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={restore} aria-label="Backup file to restore" />
         </div>
       </section>
+
+      <section className="me-card" aria-labelledby="me-clear">
+        <h2 id="me-clear" className="me-h2">Start over</h2>
+        <p className="me-hint">
+          Empties <strong>{activeName}</strong> in every tool, including its history and goal.{profiles.length > 1 ? ' Your other profiles are not touched.' : ''}
+        </p>
+        <button type="button" className="me-btn me-btn--danger" onClick={clear}>Clear my numbers</button>
+      </section>
     </div>
   )
 }
 
 export default function MePage() {
+  // Held outside ProfileScope: clearing a profile remounts the panel, which
+  // would drop the message confirming it.
+  const [message, setMessage] = useState<any>(null)
   return (
     <ProfileScope>
       <ShellHeader title="Me" />
-      <MePanel />
+      <MePanel message={message} setMessage={setMessage} />
     </ProfileScope>
   )
 }

@@ -28,3 +28,41 @@ test('creating and switching a profile does not reload the page', async ({ page 
   await expect(page.getByTitle('Switch profile')).toContainText(/my numbers/i)
   expect(await page.evaluate(() => window.__noReloadSentinel)).toBe('here')
 })
+
+test('clearing from the profile menu empties the open tool, address bar included', async ({ page }) => {
+  await page.goto('/drive?salary=7000')
+  const store = () => page.evaluate(() => JSON.parse(localStorage.getItem('ndtm_my_numbers_v1')))
+  await expect.poll(async () => (await store()).profiles[0].data.drive?.inputs?.salaryRaw).toBe('7000')
+
+  // Saying no changes nothing.
+  page.once('dialog', (d) => d.dismiss())
+  await page.getByTitle('Switch profile').click()
+  await page.getByRole('button', { name: 'Clear my numbers' }).click()
+  expect((await store()).profiles[0].data.drive.inputs.salaryRaw).toBe('7000')
+
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Clear my numbers' }).click()
+  await expect.poll(async () => (await store()).profiles[0].data.drive?.inputs?.salaryRaw || '').toBe('')
+  await expect(page).not.toHaveURL(/salary=/)
+
+  await page.reload()
+  await expect(page.getByTitle('Switch profile')).toContainText(/my numbers/i)
+  expect(JSON.stringify(await store())).not.toContain('7000')
+})
+
+test('clearing from /me confirms it and brings the home page back to its first-visit state', async ({ page }) => {
+  await page.goto('/me')
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('ndtm_my_numbers_v1'))
+    s.profiles[0].data.flow = { source: 'manual', savedAt: Date.now(), liquidSavings: 43210, livingExpenses: 2000 }
+    localStorage.setItem('ndtm_my_numbers_v1', JSON.stringify(s))
+  })
+  await page.reload()
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Clear my numbers' }).click()
+  await expect(page.getByRole('status')).toContainText('Cleared.')
+  expect(await page.evaluate(() => localStorage.getItem('ndtm_my_numbers_v1'))).not.toContain('43210')
+
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Set up my numbers' })).toBeVisible()
+})

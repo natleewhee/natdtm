@@ -21,6 +21,9 @@ export default function ProfileScope({ children }: { children?: any; }) {
       const next = getActiveProfileId()
       if (next !== idRef.current) {
         idRef.current = next
+        // Inputs in the address bar (DriveReady keeps its form there) belong
+        // to the previous profile, and would refill the new one on remount.
+        if (window.location.search) window.history.replaceState(null, '', window.location.pathname)
         setGen((g) => g + 1)
       }
     })

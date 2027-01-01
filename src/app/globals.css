@@ -451,6 +451,8 @@ main { min-height: 60vh; }
   font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--color-accent);
 }
 .shell-profile-add-btn:hover { background: var(--color-accent-bg); }
+.shell-profile-clear-btn { color: var(--color-red-text); }
+.shell-profile-clear-btn:hover { background: var(--color-red-bg); }
 
 /* Light/dark toggle — src/components/shared/ThemeToggle.js. A sun/moon
    pill switch, same shape sketched in the palette mockup; the thumb's
@@ -911,6 +913,7 @@ main { min-height: 60vh; }
   cursor: pointer; text-decoration: none;
 }
 .me-btn--ghost { background: none; border: 1.5px solid var(--color-border); color: var(--color-primary); }
+.me-btn--danger { background: none; border: 1.5px solid var(--color-red-text); color: var(--color-red-text); }
 .me-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .me-link { display: inline-flex; align-items: center; min-height: var(--tap-min); font-size: 13.5px; font-weight: 600; color: var(--color-accent); text-decoration: none; }
 .me-msg { padding: 10px 14px; border-radius: 12px; font-size: 13.5px; margin-bottom: 14px; }
