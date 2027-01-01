@@ -54,6 +54,10 @@ Personal Income Tax Rebate: IRAS's tax-rates page (checked 2026-11-30) lists a r
 | `CPF_WITHDRAWAL_AGE` / `CPF_MIN_WITHDRAWAL` (`src/lib/retire/access.ts`, `CPF_ACCESS_AS_OF = '2026-01-01'`) | From 55: savings above the Full Retirement Sum, or $5,000 if the FRS isn't met. The property pledge (setting aside the Basic Retirement Sum with a property) is not modelled | [CPFB — Withdrawals from 55 to 64](https://www.cpf.gov.sg/service/article/how-much-cpf-savings-can-i-withdraw-from-age-55-to-64) | 2026-12-26 ✓ |
 | `CPF_PAYOUT_AGE` | 65 (born 1954 or later) | [CPFB — Guide to retirement planning](https://www.cpf.gov.sg/member/infohub/educational-resources/your-complete-guide-to-retirement-planning-in-singapore), [MOM — What is CPF](https://www.mom.gov.sg/employment-practices/central-provident-fund/what-is-cpf) | 2026-12-26 ✓ |
 
+| Constant | Value | Source | Verified |
+|---|---|---|---|
+| `formRetirementAccount` / `creditAfter55` / `CPF_RA_SHORTFALL_OA_KEEP` | At 55 (SA closed from 2025): the RA is created from SA savings first, then OA, up to the FRS; SA above the FRS moves to the OA; OA above it stays there; short of the FRS, up to $5,000 stays in the OA. After 55, contributions meant for the RA go to the OA once the RA holds the FRS | [CPFB — Reaching age 55](https://www.cpf.gov.sg/member/retirement-income/milestones/reaching-age-55), [CPFB — Closure of the SA for members 55 and above](https://www.cpf.gov.sg/service/article/what-is-the-closure-of-special-account-for-members-aged-55-and-above-about) | 2027-01-01 ✓ |
+
 `CPF_FRS_GROWTH_RATE` (3.5% p.a.) and `CPF_BHS_GROWTH_RATE` (4.75% p.a.) are the app's own forward-projection assumptions off the labeled base year, not statutory figures.
 
 ## CPF LIFE — `src/lib/retire/cpfLife.ts` (`CPF_LIFE_AS_OF = '2026-06-16'`)
