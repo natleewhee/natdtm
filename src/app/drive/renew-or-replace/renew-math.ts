@@ -21,7 +21,7 @@ export { MAINTENANCE_BY_BRAND, getAnnualMaintenance, getTotalMaintenance }
 // and they had drifted out of sync with page.js's copy (which used the wrong
 // PARF percentages) — see src/lib/calc.js for the corrected, tested version.
 import { SGD } from '@/lib/shared/money'
-import { calcARF, parfPct, calcPARF, calcCOERebate, calcEEAI, parfRegimeFor, parfRegimeForAge, registrationDateForAge } from '@/lib/drive/calc'
+import { calcARF, parfPct, calcPARF, calcCOERebate, calcEEAI, parfRegimeFor, parfRegimeForAge, registrationDateForAge, exciseAndGst, REGISTRATION_FEE } from '@/lib/drive/calc'
 export {
   calcARF, parfPct, calcPARF, calcCOERebate, calcEEAI, parfRegimeFor, parfRegimeForAge, registrationDateForAge,
 }
@@ -136,8 +136,8 @@ export function calcBuyNewOption(inputs: Record<string, any>) {
   const parfAtHorizon = calcPARF(netArf, years, parfRegimeFor(now))
   // COE rebate: if years < 10, some COE months remain
   // Assume COE paid ≈ price - (omv + netArf + duty + regFee)
-  const duty = (omv || 20000) * 0.308
-  const estCOEPaid = Math.max(0, price - (omv || 20000) - netArf - duty - 350)
+  const duty = exciseAndGst(omv || 20000)
+  const estCOEPaid = Math.max(0, price - (omv || 20000) - netArf - duty - REGISTRATION_FEE)
   const monthsRemainingAtHorizon = Math.max(0, 120 - years * 12)
   const coeRebateAtHorizon = calcCOERebate(estCOEPaid, monthsRemainingAtHorizon)
   const recoveryAtEnd = parfAtHorizon + coeRebateAtHorizon

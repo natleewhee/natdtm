@@ -86,6 +86,14 @@ RetireWell shows a CPF LIFE estimate beside its verdict; the verdict itself stil
 | `calcSSD` schedules (`SSD_AS_OF = '2025-07-03'`, `SSD_REGIME_CUTOVER_DATE = '2025-07-04'`) | old: 12/8/4% over 3 yrs; new: 16/12/8/4% over 4 yrs (purchases on/after 4 Jul 2025) | [IRAS — Seller's Stamp Duty](https://www.iras.gov.sg/taxes/stamp-duty/for-property/selling-or-disposing-property/seller's-stamp-duty-(ssd)-for-residential-property) | 2026-11-30 ✓ |
 | `HDB_MOP_YEARS` | 5 years | [HDB — Minimum Occupation Period](https://www.hdb.gov.sg/residential/selling-a-flat/eligibility) | 2026-11-30 ✓ |
 
+## Upfront taxes on a new car — `src/lib/drive/calc.ts` (`ARF_AS_OF = '2023-02-15'`)
+
+| Constant | Value | Source | Verified |
+|---|---|---|---|
+| `calcARF` | ARF on OMV: 100% of the first S$20,000, 140% of S$20,001–40,000, 190% of S$40,001–60,000, 250% of S$60,001–80,000, 320% above S$80,000 (COEs from 15 Feb 2023) | [OneMotoring — Tax structure](https://onemotoring.lta.gov.sg/content/onemotoring/home/buying/upfront-vehicle-costs/tax-structure.html) | 2027-01-01 ✓ |
+| `EXCISE_DUTY_RATE` / `REGISTRATION_FEE` | 20% of OMV / S$350 | same | 2027-01-01 ✓ |
+| `GST_RATE` (`exciseAndGst`) | 9% from 1 Jan 2024, levied on imports on the customs value plus all duties, so 20% + 9% × 120% = 30.8% of OMV | [IRAS — Prevailing GST rate](https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/charging-gst-(output-tax)/when-to-charge-goods-and-services-tax-(gst)/prevailing-rate-of-9), [Singapore Customs — GST](https://www.customs.gov.sg/doing-business/valuation-duties-and-fees/goods-and-services-tax-gst/) | 2027-01-01 ✓ |
+
 ## PARF rebate — `src/lib/drive/calc.ts` (`PARF_AS_OF = '2026-02-16'`)
 
 Two schedules, chosen by when the car's COE was issued (`parfRegimeFor` / `parfRegimeForAge`). `PARF_AS_OF` is the first day of the 2nd Feb 2026 COE bidding exercise, the first COE the revised schedule applies to.

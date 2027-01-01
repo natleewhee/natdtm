@@ -203,6 +203,22 @@ export function isCoeFallbackStale(now: Date = new Date()): boolean {
   return ageDays > 45
 }
 
+// ─── Upfront taxes on a new car ─────────────────────────────────────────────
+// OneMotoring "Tax structure" (cars): ARF tiers for COEs from 15 Feb 2023,
+// excise duty 20% of OMV, registration fee S$350. Singapore Customs levies
+// import GST on the customs value plus all duties, at IRAS's prevailing 9%
+// (from 1 Jan 2024). Recorded in docs/statutory-sources.md.
+export const ARF_AS_OF = '2023-02-15'
+export const EXCISE_DUTY_RATE = 0.2
+export const GST_RATE = 0.09
+export const REGISTRATION_FEE = 350
+
+/** Excise duty plus import GST on it and the OMV: 20% + 9% × 120% = 30.8% of OMV. */
+export function exciseAndGst(omv: number): number {
+  const v = Math.max(0, Number(omv) || 0)
+  return v * EXCISE_DUTY_RATE + v * (1 + EXCISE_DUTY_RATE) * GST_RATE
+}
+
 /**
  * Additional Registration Fee on a tiered schedule of Open Market Value
  * (effective Feb 2023): 100% on the first $20k, 140% on the next $20k,
@@ -374,8 +390,8 @@ export function calcGovtCosts(car: Record<string, any>, liveCOEPremium: number |
   const pureEV = isPureEV(car)
   const ves = newCarVes(car)
   const { grossArf, vesAmount, eeai, netArf } = calcNetARF(car.omv, ves, pureEV)
-  const duty = car.omv * 0.308
-  const regFee = 350
+  const duty = exciseAndGst(car.omv)
+  const regFee = REGISTRATION_FEE
   const coe = getCOEPremium(car, liveCOEPremium)
   return { grossArf, vesAmount, eeai, netArf, duty, regFee, coe,
            total: car.omv + netArf + duty + regFee + coe }
