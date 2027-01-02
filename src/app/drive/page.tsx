@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react'
 import { useState, useRef, useEffect, type SetStateAction } from 'react'
 import { C } from '@/lib/drive/theme'
 import { SGD, parseMoneyOrNull } from '@/lib/shared/money'
-import { calc, calcCeiling, resolveJointSharePct, COE_FALLBACK, COE_FALLBACK_AS_OF, isCoeFallbackStale, omvToLtv } from '@/lib/drive/calc'
+import { calc, calcCeiling, resolveJointSharePct, COE_FALLBACK, COE_FALLBACK_AS_OF, isCoeFallbackStale, withCategoryAndLoan } from '@/lib/drive/calc'
 import { COE_ENDPOINT, CAR_CATALOG_ENDPOINT } from '@/lib/drive/endpoints'
 import { calcUsed } from '@/lib/drive/used-car'
 import { useDebounce } from '@/lib/drive/hooks'
@@ -52,13 +52,10 @@ export default function DriveReadyPage() {
   const [coeStatus,   setCoeStatus]   = useState<any>(null)      // 'live' | 'no_key' | 'auth_rejected' | …
   const [coeLoading,  setCoeLoading]  = useState(true)
 
-  // loanCap/coe are re-derived from omv here rather than trusted verbatim
-  // from cars.json — those were separately hand-maintained fields that
-  // could (and did, for 9 cars) disagree with the car's own OMV, which
-  // silently told a user they qualified for a 70% loan a bank would only
-  // give at 60%. This is the one point every car passes through, so it
-  // can't drift again. See omvToLtv in calc.js.
-  const allCars = baseCars.map(car => ({ ...car, ...omvToLtv(car.omv) }))
+  // loanCap is worked out from omv here rather than trusted from the
+  // catalogue, so nobody is shown a 70% loan a bank would only give at 60%.
+  // This is the one point every car passes through.
+  const allCars = baseCars.map(withCategoryAndLoan)
 
   const top5Cars = allCars.filter(c => c.top5).sort((a,b) => a.rank - b.rank)
 

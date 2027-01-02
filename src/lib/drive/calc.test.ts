@@ -1,11 +1,12 @@
 // src/lib/drive/calc.test.ts
 import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import {
   calcARF, parfPct, calcPARF, calcCOERebate, isPureEV, calcNetARF,
   getCOEPremium, calcGovtCosts, calcPriceGap, calcDepr, calc, calcCeiling,
   isCoeFallbackStale, PARF_CAP, TDSR_LIMIT, COE_FALLBACK, COE_FALLBACK_AS_OF,
-  omvToLtv, minDownFor, resolveJointSharePct,
+  omvToLtv, withCategoryAndLoan, minDownFor, resolveJointSharePct,
   PARF_SCHEDULES, PARF_AS_OF, PARF_REGIME_CURRENT, EEAI_END,
   parfRegimeFor, parfRegimeForAge, registrationDateForAge, calcEEAI,
 } from './calc.ts'
@@ -463,13 +464,13 @@ test('calcCeiling reports which constraint binds', () => {
 
   const tdsrBound = calcCeiling(10_000, 100_000, 7, 5_000)
   assert.equal(tdsrBound!.tdsrBinding, true)
-  assert.ok(tdsrBound!.catA < comfortBound!.catA)
+  assert.ok(tdsrBound!.loan70 < comfortBound!.loan70)
 })
 
 test('calcCeiling allows a bigger Cat A car than Cat B at the same budget', () => {
   // Cat A permits a 70% loan against Cat B's 60%, so the same cash goes further.
   const c = calcCeiling(10_000, 100_000, 7, 0)
-  assert.ok(c!.catA > c!.catB)
+  assert.ok(c!.loan70 > c!.loan60)
 })
 
 // ─── Data freshness ──────────────────────────────────────────────────────
@@ -495,6 +496,22 @@ test('omvToLtv: Cat A / 70% loan at or below the S$20,000 threshold', () => {
 test('omvToLtv: Cat B / 60% loan above the S$20,000 threshold', () => {
   assert.deepEqual(omvToLtv(20001), { coe: 'Cat B', loanCap: 60 })
   assert.deepEqual(omvToLtv(27152), { coe: 'Cat B', loanCap: 60 }) // real Corolla Altis omv
+})
+
+test('withCategoryAndLoan: the real COE category stands, the loan limit follows OMV', () => {
+  // A 110kW Tesla Model 3: Cat A COE, but a 60% loan because its OMV is high.
+  assert.deepEqual(withCategoryAndLoan({ omv: 41_559, coe: 'Cat A', loanCap: 70 }), { omv: 41_559, coe: 'Cat A', loanCap: 60 })
+  // A 2.0L Mazda CX-5: Cat B COE, 70% loan.
+  assert.deepEqual(withCategoryAndLoan({ omv: 18_371, coe: 'Cat B' }), { omv: 18_371, coe: 'Cat B', loanCap: 70 })
+  assert.equal(withCategoryAndLoan({ omv: 25_000 } as Record<string, any>).coe, 'Cat B', 'unknown: guessed from OMV')
+})
+
+test('every catalogue car carries a COE category and the loan limit for its OMV', () => {
+  const { cars } = JSON.parse(readFileSync(new URL('../../../public/data/cars.json', import.meta.url), 'utf8'))
+  for (const c of cars) {
+    assert.match(c.coe, /^Cat [AB]$/, c.id)
+    assert.equal(c.loanCap, omvToLtv(c.omv).loanCap, c.id)
+  }
 })
 
 test('omvToLtv: missing/nullish omv does not throw and defaults to Cat A', () => {
@@ -561,7 +578,7 @@ test('calcCeiling: a joint loan affords a proportionally higher full instalment 
   const solo = calcCeiling(6000, 60_000, 7)
   const joint = calcCeiling(6000, 60_000, 7, 0, 50) // your TDSR budget now only has to cover half the instalment
   approx(joint!.maxMonthlyTdsr, solo!.maxMonthlyTdsr * 2)
-  assert.ok(joint!.catA >= solo!.catA)
+  assert.ok(joint!.loan70 >= solo!.loan70)
 })
 
 test('calc: an explicit 0% share means none of the instalment counts against your TDSR', () => {
@@ -588,7 +605,7 @@ test('calcCeiling agrees with calc: a car at the ceiling is affordable, one well
   const loanTiers = ['ice', 'green']
   for (const [salary, down, tenure, debt] of [[6_000, 120_000, 7, 0], [7_000, 100_000, 7, 0], [10_000, 150_000, 5, 0], [10_000, 60_000, 7, 4_000], [2_000, 400_000, 7, 0]]) {
     const c = calcCeiling(salary, down, tenure, debt)!
-    for (const [price, loanCap] of [[c.catA, 70], [c.catB, 60]]) {
+    for (const [price, loanCap] of [[c.loan70, 70], [c.loan60, 60]]) {
       for (const rateTier of loanTiers) {
         const r = calc(salary, down, tenure, { ...CAR, price, loanCap, rateTier }, null, debt)!
         assert.equal(r.verdict, 'Affordable', `${salary}/${down} at ${price}`)

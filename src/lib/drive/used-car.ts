@@ -21,7 +21,7 @@
 
 import { C, RATE_TIERS } from './theme.ts'
 import {
-  isPureEV, calcNetARF, getCOEPremium, calcPARF, calcCOERebate, TDSR_LIMIT, omvToLtv, minDownFor,
+  isPureEV, calcNetARF, getCOEPremium, calcPARF, calcCOERebate, TDSR_LIMIT, withCategoryAndLoan, minDownFor,
   parfRegimeForAge, registrationDateForAge,
 } from './calc.ts'
 
@@ -102,8 +102,8 @@ export function calcUsed(salary: number, down: number, tenure: number, usedCar: 
   tenure = Math.min(tenure, maxTenureFromCoe, 7)
 
   const tier = RATE_TIERS.find(t => t.id === usedCar.rateTier) ?? RATE_TIERS[0]
-  const { loanCap, coe: coeCategory } = omvToLtv(usedCar.omv)
-  const car: Record<string, any> = { ...usedCar, loanCap, coe: coeCategory, isUsed: true }
+  const car: Record<string, any> = { ...withCategoryAndLoan(usedCar), isUsed: true }
+  const { loanCap, coe: coeCategory } = car
 
   const maxLoan = car.price * (loanCap / 100)
   const minDown = minDownFor(car.price, loanCap)

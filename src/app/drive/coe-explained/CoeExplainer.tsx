@@ -39,13 +39,17 @@ function Callout({ color = C.accentBg, border = C.accent, children }: { color?: 
   )
 }
 
+/** The COE price already inside this car's list price, where the slider starts. */
+const coeFor = (car: DemoCar) => car.coe === 'Cat A' ? COE_FALLBACK.catA : COE_FALLBACK.catB
+
 export default function CoeExplainer({ cars, asOf }: { cars: DemoCar[], asOf: string }) {
   const [selectedCar, setSelectedCar] = useState(cars[0])
   const vesYear = Number(asOf.slice(0, 4))
   const vesA = vesForBand('A', asOf) ?? 0
   const vesC1 = vesForBand('C1', asOf) ?? 0
   const vesC3 = vesForBand('C3', asOf) ?? 0
-  const [coe, setCoe] = useState(COE_FALLBACK.catA)
+  const [movedCoe, setCoe] = useState<number | null>(null)
+  const coe = movedCoe ?? coeFor(selectedCar)
 
   const result = calcTotal(selectedCar, coe, asOf)
   const resultLow = calcTotal(selectedCar, 80000, asOf)
@@ -75,7 +79,7 @@ export default function CoeExplainer({ cars, asOf }: { cars: DemoCar[], asOf: st
         </p>
         <Callout>
           <p style={{ fontSize: C.sm, color: C.accentText, margin: 0, lineHeight: 1.6 }}>
-            <strong>Category A vs B:</strong>{' '}Cat A covers cars with OMV ≤ S$20,000 (broadly, mass-market). Cat B covers cars with OMV &gt; S$20,000 (broadly, larger or more premium). Cat B COE is typically more expensive. Most EVs qualify for Cat A despite their price because their OMV (what LTA values the car at, roughly the manufacturer&apos;s export price) is low.
+            <strong>Category A vs B:</strong>{' '}Cat A covers cars up to 1,600cc and 97kW, and fully electric cars up to 110kW. Anything bigger or more powerful is Cat B. Price plays no part, so a BMW X1 and the 110kW Tesla Model 3 are both Cat A. Cat B usually costs more, but not always: Cat A has closed higher when more people bid for small cars. Your loan limit is a separate rule, set by the car&apos;s OMV (what LTA values the car at, roughly the manufacturer&apos;s export price).
           </p>
         </Callout>
 

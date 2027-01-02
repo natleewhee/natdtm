@@ -63,6 +63,16 @@ test('calcUsed uses a 60% loan cap and Cat B for OMV above $20k', () => {
   assert.equal(r!.car.coe, 'Cat B')
 })
 
+test('calcUsed: a COE category from the log card replaces the OMV guess, and only changes the COE refund', () => {
+  const live = { catA: 115_000, catB: 90_000 }
+  const guess = calcUsed(10_000, 30_000, 2, { ...USED_CAR, omv: 25_000, price: 60_000 }, live)!
+  const real = calcUsed(10_000, 30_000, 2, { ...USED_CAR, omv: 25_000, price: 60_000, coe: 'Cat A' }, live)!
+  assert.equal(real.car.coe, 'Cat A')
+  assert.equal(real.loanCap ?? real.car.loanCap, 60)
+  assert.equal(real.monthly, guess.monthly)
+  approx(real.deprAtTenure.coeRebate / guess.deprAtTenure.coeRebate, 115 / 90)
+})
+
 // ─── Guard clauses ─────────────────────────────────────────────────────────
 
 test('calcUsed rejects a car with no COE months remaining', () => {

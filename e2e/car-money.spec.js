@@ -60,3 +60,19 @@ test('a cheap used car that pays for itself still gets a verdict', async ({ page
   await compare(page)
   await expect(page.locator('#ror-results')).toContainText('Buying used is meaningfully cheaper')
 })
+
+test('/drive: the COE category comes from the car, the loan limit from its OMV', async ({ page }) => {
+  await page.goto('/drive')
+  await page.waitForLoadState('networkidle')
+  const search = page.getByPlaceholder(/Tesla, BYD/).first()
+  await search.fill('Tesla Model 3')
+  await expect(page.getByRole('button', { name: /^Tesla Model 3 ?Electric/ })).toContainText('Cat A · 60% loan')
+  await search.fill('CX-5')
+  await expect(page.getByRole('button', { name: /Mazda CX-5/ })).toContainText('Cat B · 70% loan')
+})
+
+test('/drive: a car out of reach points to the real ceiling', async ({ page }) => {
+  await page.goto('/drive?salary=6000&down=40000&carA=bmwx5&go=1')
+  const hint = page.getByText(/affordability ceiling is roughly/)
+  await expect(hint).toContainText(/roughly S\$1\d\d,\d{3}/)
+})

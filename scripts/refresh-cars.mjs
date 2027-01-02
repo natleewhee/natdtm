@@ -28,7 +28,7 @@ import {
   getPdfNumbers, extractPdfText, parseLTARows, buildPriceMaps, matchToId, isLowCoverage, MIN_COVERAGE,
 } from '../src/lib/drive/lta-parse.ts'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { omvToLtv } from '../src/lib/drive/calc.ts'
+import { withCategoryAndLoan } from '../src/lib/drive/calc.ts'
 import { carToDbRow } from '../src/lib/drive/carCatalog.ts'
 import { getSupabaseWriteClient } from '../src/lib/shared/supabase.ts'
 
@@ -168,7 +168,7 @@ async function main() {
   // PREVIOUS (more expensive) trim's OMV attached to the new cheapest
   // price, which is how cars.json ended up with loanCap/coe fields that
   // disagreed with their own omv (see omvToLtv's comment in calc.ts).
-  const { priceMap, omvMap, vesMap } = buildPriceMaps(rows)
+  const { priceMap, omvMap, vesMap, coeMap } = buildPriceMaps(rows)
 
   const matchedCars = Object.keys(priceMap).length
   console.log(`Parsed ${pdfUsed}: ${rows.length} rows, matched ${matchedCars} cars (${((matchedCars / rows.length) * 100).toFixed(0)}% coverage).`)
@@ -179,8 +179,8 @@ async function main() {
   }
 
   if (DRY_RUN) {
-    console.log('--dry-run: sample matches (id: price / omv / ves):')
-    for (const id of Object.keys(priceMap).slice(0, 25)) console.log(`  ${id}: ${priceMap[id]} / ${omvMap[id] ?? '-'} / ${vesMap[id] ?? '-'}`)
+    console.log('--dry-run: sample matches (id: price / omv / ves / COE category):')
+    for (const id of Object.keys(priceMap).slice(0, 200)) console.log(`  ${id}: ${priceMap[id]} / ${omvMap[id] ?? '-'} / ${vesMap[id] ?? '-'} / ${coeMap[id] ?? '-'}`)
     console.log(`--dry-run: every parsed row (id <- name = price / omv):\n  ${rows.map((r) => `${matchToId(r.name) ?? '-'} <- ${r.name} = ${r.sellingPrice} / ${r.omv}`).join('\n  ')}`)
     const unmatched = rows.filter((r) => !matchToId(r.name)).map((r) => `${r.name} = ${r.sellingPrice}`)
     console.log(`--dry-run: ${unmatched.length} unmatched LTA rows:\n  ${unmatched.join('\n  ')}`)
@@ -214,14 +214,11 @@ async function main() {
       car.ves = vesMap[car.id]
       changed = true
     }
-    // loanCap/coe are DERIVED from omv, not independently editable — an
-    // omv update that crosses the S$20,000 Cat A/B threshold without this
-    // is exactly how cars.json ended up with a loanCap that disagreed
-    // with the car's own omv (some cars over-lent by 10 percentage
-    // points as a result). Recomputed on every run, not just when omv
-    // changed, so a car whose fields already drifted apart self-heals
-    // the next time this script runs rather than staying wrong forever.
-    const ltv = omvToLtv(car.omv)
+    // The COE category comes from LTA's own column for the trim that sets the
+    // price; a car LTA doesn't quote keeps the one on file. loanCap is DERIVED
+    // from omv on every run, so an omv that crosses S$20,000 can't leave a
+    // stale loan limit behind.
+    const ltv = withCategoryAndLoan({ ...car, coe: coeMap[car.id] ?? car.coe })
     if (car.loanCap !== ltv.loanCap || car.coe !== ltv.coe) {
       car.loanCap = ltv.loanCap
       car.coe = ltv.coe

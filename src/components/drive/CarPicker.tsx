@@ -76,9 +76,9 @@ export function CarPicker({ value, onChange, slot, ceiling, down, allCars = [], 
     if (parsed != null) setPriceText(parsed.toLocaleString('en-SG'))
   }
   const slotCol = slot === 'A' ? C.ndtm : C.blue
-  const hasCeiling = ceiling && (ceiling.catA > 0 || ceiling.catB > 0)
+  const hasCeiling = ceiling && (ceiling.loan70 > 0 || ceiling.loan60 > 0)
   const budgetCars = hasCeiling ? allCars.filter((car: any) => {
-    const cap = car.coe === 'Cat A' ? ceiling.catA : ceiling.catB
+    const cap = car.loanCap === 70 ? ceiling.loan70 : ceiling.loan60
     const minDown = minDownFor(car.price, car.loanCap)
     return car.price <= cap && (down||0) >= minDown
   }).sort((a: any,b: any) => { if (a.top5 && !b.top5) return -1; if (!a.top5 && b.top5) return 1; if (a.top5&&b.top5) return a.rank-b.rank; return b.price-a.price }).slice(0,5) : []

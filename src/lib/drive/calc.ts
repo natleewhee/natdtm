@@ -295,25 +295,33 @@ export function isPureEV(car: {rateTier?: string, type?: string}): boolean {
   return type.includes('Electric')
 }
 
-// MAS LTV/COE-category threshold: OMV ≤ S$20,000 → Cat A, 70% max loan;
-// above → Cat B, 60% max loan. This must be the ONLY place that decides
-// loanCap/COE category from OMV — cars.json used to carry loanCap and coe
-// as separately hand-maintained fields that could (and did, for 9 cars)
-// disagree with each other and with the car's own OMV, silently telling a
-// user they qualified for a loan a bank would reject. Every caller that
-// needs either value should derive it from OMV via this function rather
-// than trust a stored field.
+// The loan limit and the COE category are two different rules. MAS sets the
+// loan limit by OMV (S$20,000 or less: 70%, above: 60%), so it is always
+// worked out here and never trusted from a stored field. LTA sets the COE
+// category by engine size and power (Cat A: up to 1,600cc and 97kW, or up to
+// 110kW for a fully electric car), so a S$45,000-OMV electric SUV can be
+// Cat A. The category comes from LTA's price list; OMV only gives a guess
+// for a car whose category isn't known.
 /**
- * MAS LTV/COE-category threshold derived from OMV — the single source of
- * truth for whether a car is Cat A or Cat B, and its maximum loan
- * percentage. Every caller should derive this from OMV rather than trust
- * a separately stored field.
+ * The maximum loan percentage for an OMV, and a guess at the COE category
+ * for a car whose real one isn't known. Use withCategoryAndLoan() for a car
+ * from the catalogue.
  * @param {?number} omv - Open Market Value in dollars.
- * @returns {{coe: string, loanCap: number}} 'Cat A' (≤$20,000 OMV, 70% max loan) or 'Cat B' (60% max loan).
+ * @returns {{coe: string, loanCap: number}} The guessed category and the loan limit (70% up to $20,000 OMV, else 60%).
  */
 export function omvToLtv(omv: number | null): {coe: string, loanCap: number} {
   const catA = (omv ?? 0) <= 20000
   return { coe: catA ? 'Cat A' : 'Cat B', loanCap: catA ? 70 : 60 }
+}
+
+/**
+ * A car with its real COE category (a guess from OMV when it has none) and
+ * the loan limit for its OMV.
+ */
+export function withCategoryAndLoan<T extends Record<string, any>>(car: T): T & { coe: string, loanCap: number } {
+  const byOmv = omvToLtv(car.omv)
+  const coe = car.coe === 'Cat A' || car.coe === 'Cat B' ? car.coe : byOmv.coe
+  return { ...car, coe, loanCap: byOmv.loanCap }
 }
 
 // Minimum downpayment for a car at its own loanCap, rounded to cents rather
@@ -621,16 +629,17 @@ export function calc(salary: number, down: number, tenure: number, car: Record<s
 /**
  * Reverse-solves the maximum affordable car price, given salary,
  * downpayment, and tenure, under both the comfort limit (30% of
- * take-home) and the TDSR limit — whichever binds — for both Cat A and Cat B.
+ * take-home) and the TDSR limit, whichever binds, for cars with a 70% loan
+ * limit (OMV up to $20,000) and a 60% one (above).
  * @param {number} salary - Gross monthly salary in dollars.
  * @param {number} down - Downpayment available, in dollars.
  * @param {number} tenure - Loan tenure in years.
  * @param {number} [existingDebt=0] - Existing monthly debt obligations, in dollars.
  * @param {number} [mySharePct=100] - Your share (0-100) of the loan-to-be's instalment for TDSR purposes — see resolveJointSharePct(). 100 (the default) means you alone service the full instalment.
- * @returns {?{catA: number, catB: number, takeHome: number, maxMonthly: number, maxMonthlyComfort: number, maxMonthlyTdsr: number, tdsrBinding: boolean}}
- *   Affordable price ceilings for each COE category (rounded down to the nearest $1,000), or null if inputs are invalid.
+ * @returns {?{loan70: number, loan60: number, takeHome: number, maxMonthly: number, maxMonthlyComfort: number, maxMonthlyTdsr: number, tdsrBinding: boolean}}
+ *   Affordable price ceilings for each loan limit (rounded down to the nearest $1,000), or null if inputs are invalid.
  */
-export function calcCeiling(salary: number, down: number, tenure: number, existingDebt: number = 0, mySharePct: number = 100): {catA: number, catB: number, takeHome: number, maxMonthly: number, maxMonthlyComfort: number, maxMonthlyTdsr: number, tdsrBinding: boolean} | null {
+export function calcCeiling(salary: number, down: number, tenure: number, existingDebt: number = 0, mySharePct: number = 100): {loan70: number, loan60: number, takeHome: number, maxMonthly: number, maxMonthlyComfort: number, maxMonthlyTdsr: number, tdsrBinding: boolean} | null {
   salary = Number(salary); down = Number(down); tenure = Number(tenure)
   existingDebt = Number(existingDebt)
   if (!Number.isFinite(existingDebt) || existingDebt < 0) existingDebt = 0
@@ -656,7 +665,7 @@ export function calcCeiling(salary: number, down: number, tenure: number, existi
   // cash plus the largest loan you can service must cover the whole price.
   // With no cash given yet, assume the smallest downpayment allowed.
   const afford = (ltv: number) => down > 0 ? Math.min(down / (1 - ltv), down + maxLoan) : maxLoan / ltv
-  const affordA = afford(0.70), affordB = afford(0.60)
-  return { catA:Math.floor(affordA/1000)*1000, catB:Math.floor(affordB/1000)*1000,
+  const afford70 = afford(0.70), afford60 = afford(0.60)
+  return { loan70:Math.floor(afford70/1000)*1000, loan60:Math.floor(afford60/1000)*1000,
            takeHome, maxMonthly, maxMonthlyComfort, maxMonthlyTdsr, tdsrBinding }
 }
