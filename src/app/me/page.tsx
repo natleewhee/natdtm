@@ -27,6 +27,7 @@ function MePanel({ message, setMessage }: { message: any; setMessage: (m: any) =
   const snapshot = useSyncExternalStore(subscribeToNumbers, readStoreSnapshot, () => SERVER)
   const [transfer, setTransfer] = useState<any>(null)
   const [copied, setCopied] = useState(false)
+  const [shown, setShown] = useState(0)
   const fileRef = useRef<any>(null)
 
   if (snapshot === SERVER) return <div className="me-wrap" aria-busy="true" />
@@ -68,7 +69,8 @@ function MePanel({ message, setMessage }: { message: any; setMessage: (m: any) =
 
   const makeLink = async () => {
     const t = await buildTransferLink(exportProfiles(), window.location.origin)
-    setTransfer({ ...t, svg: t.qrOk ? qrSvg(t.url) : null })
+    setTransfer({ ...t, codes: t.codes.map((c) => ({ ...c, svg: c.url ? qrSvg(c.url) : null })) })
+    setShown(0)
     setCopied(false)
     markBackedUp()
   }
@@ -76,6 +78,8 @@ function MePanel({ message, setMessage }: { message: any; setMessage: (m: any) =
   const copy = async () => {
     try { await navigator.clipboard.writeText(transfer!.url); setCopied(true) } catch { setCopied(false) }
   }
+
+  const code = transfer?.codes[shown]
 
   return (
     <div className="me-wrap">
@@ -107,11 +111,20 @@ function MePanel({ message, setMessage }: { message: any; setMessage: (m: any) =
         {!transfer && <button type="button" className="me-btn" onClick={makeLink}>Make a transfer link</button>}
         {transfer && (
           <div className="me-transfer">
-            {transfer.svg
-              ? <div className="me-qr" role="img" aria-label="QR code for the transfer link" dangerouslySetInnerHTML={{ __html: transfer.svg }} />
-              : <p className="me-hint">Too much data for a QR code. Copy the link and open it on the other device.</p>}
+            {code.svg
+              ? <div className="me-qr" role="img" aria-label={code.name ? `QR code for ${code.name}` : 'QR code for the transfer link'} dangerouslySetInnerHTML={{ __html: code.svg }} />
+              : <p className="me-hint">{code.name ? `“${code.name}” holds` : 'There is'} too much for a QR code. Copy the link and open it on the other device.</p>}
             <div>
-              <p className="me-hint">Scan with your phone camera, or copy the link.{transfer.activeOnly ? ' Only the active profile fits, so switch profiles and repeat for the others.' : ''}</p>
+              {transfer.codes.length > 1 ? (
+                <>
+                  <p className="me-hint">All your profiles don&apos;t fit in one QR code, so each has its own. Scan them one at a time, or copy the link, which carries them all.</p>
+                  <div className="me-row" role="group" aria-label="Profile to scan" style={{ marginBottom: 10 }}>
+                    {transfer.codes.map((c: any, i: number) => (
+                      <button key={i} type="button" className={`me-btn${i === shown ? '' : ' me-btn--ghost'}`} aria-pressed={i === shown} onClick={() => setShown(i)}>{c.name}</button>
+                    ))}
+                  </div>
+                </>
+              ) : <p className="me-hint">{code.svg ? 'Scan with your phone camera, or copy the link.' : 'The link carries everything.'}</p>}
               <button type="button" className="me-btn me-btn--ghost" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
               <p className="me-warn">Anyone with this link or QR code can read these numbers. Send it only to yourself.</p>
             </div>

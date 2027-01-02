@@ -10,7 +10,7 @@ import PrintSummary from '@/components/insure/PrintSummary'
 import { getBandColor, explainPillar, computeGaps, generateActionPlan, formatSGD, BENCHMARKS } from '@/lib/insure/calc'
 import { SITE_URL } from '@/lib/shared/site'
 import { loadScoreHistory } from '@/lib/insure/scoreHistory'
-import { saveInsureNumbers } from '@/lib/shared/profile'
+import { getActiveProfileId, saveInsureNumbers } from '@/lib/shared/profile'
 import { downloadRecheckReminder } from '@/lib/insure/recheckReminder'
 import ShellHeader from '@/components/shared/ShellHeader'
 import SaveResultImage from '@/components/shared/SaveResultImage'
@@ -423,6 +423,9 @@ export default function ResultsPage() {
       const raw = sessionStorage.getItem('iga_result')
       if (!raw) { router.push('/insure/check'); return }
       const parsed = JSON.parse(raw)
+      // Another profile's answer: showing it here would also save its premium
+      // and score over this profile's.
+      if (parsed.profileId && parsed.profileId !== getActiveProfileId()) { router.push('/insure/check'); return }
       // Must run post-mount: sessionStorage doesn't exist during SSR.
       setData(parsed)
 

@@ -919,10 +919,11 @@ main { min-height: 60vh; }
 .me-msg { padding: 10px 14px; border-radius: 12px; font-size: 13.5px; margin-bottom: 14px; }
 .me-msg--ok { background: var(--color-green-bg, var(--color-accent-bg)); color: var(--color-green-text, var(--color-primary)); }
 .me-msg--error { background: var(--color-red-bg); color: var(--color-red-text); }
-.me-transfer { display: grid; grid-template-columns: 180px 1fr; gap: 16px; align-items: start; }
-.me-qr { background: #fff; border-radius: 12px; padding: 6px; width: 180px; }
+.me-transfer { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
+/* Big enough for a phone camera to read the densest code we make. */
+.me-qr { background: #fff; border-radius: 12px; padding: 6px; width: 280px; max-width: 100%; }
 .me-qr svg { display: block; width: 100%; height: auto; }
-@media (max-width: 480px) { .me-transfer { grid-template-columns: 1fr; } .me-qr { margin: 0 auto; } }
+@media (max-width: 640px) { .me-transfer { grid-template-columns: 1fr; } .me-qr { margin: 0 auto; } }
 
 /* ── share links (src/lib/shared/share.js) ─────────────────────────── */
 .share-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; }

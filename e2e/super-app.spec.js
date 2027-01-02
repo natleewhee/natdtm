@@ -100,7 +100,7 @@ test('Send to my phone: the link restores the numbers on another device, and the
   await p2.goto(url)
   await expect(p2.getByText('This link carries:')).toBeVisible()
   await expect(p2).toHaveURL(/\/import$/) // fragment cleared from the address bar
-  await p2.getByRole('button', { name: 'Replace and import' }).click()
+  await p2.getByRole('button', { name: 'Import', exact: true }).click()
   await expect(p2).toHaveURL(/\/$/)
   await expect(p2.getByRole('heading', { name: /^Your money/ })).toBeVisible()
   const payload = url.split('#')[1]
@@ -442,4 +442,31 @@ test('/house/afford: an HDB loan ends 20 years before the lease, and singles get
   await page.getByLabel('Who is buying').selectOption('single')
   // S$4,000: Enhanced grant S$10,000 plus the S$40,000 resale grant.
   await expect(page.getByTestId('afford-grants')).toContainText('S$50,000')
+})
+
+test('profiles too big for one QR code each get their own, and the link carries them all', async ({ page, browser }) => {
+  let seed = 7 // random-looking text, so it does not compress
+  const noise = (n) => Array.from({ length: n }, () => String.fromCharCode(97 + ((seed = (seed * 48271) % 2147483647) % 26))).join('')
+  const profiles = ['Me', 'Joint', 'Mum'].map((name, i) => ({
+    id: `p${i}`, name, createdAt: 1, updatedAt: 2, data: { version: 8, tax: { monthlyTakeHome: 7600, savedAt: 1, inputs: { note: noise(1200 + i) + i } } },
+  }))
+  await page.addInitScript((s) => localStorage.setItem('ndtm_my_numbers_v1', s), JSON.stringify({ schemaVersion: 1, activeProfileId: 'p0', profiles }))
+  await page.goto('/me')
+  await page.getByRole('button', { name: 'Make a transfer link' }).click()
+  await expect(page.getByRole('img', { name: 'QR code for Me' })).toBeVisible()
+  await page.getByRole('group', { name: 'Profile to scan' }).getByRole('button', { name: 'Mum' }).click()
+  await expect(page.getByRole('img', { name: 'QR code for Mum' })).toBeVisible()
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  const url = await page.evaluate(() => navigator.clipboard.readText())
+
+  const phone = await browser.newContext()
+  const p2 = await phone.newPage()
+  await p2.goto(url)
+  await expect(p2.locator('.me-profiles li')).toHaveCount(3)
+  await expect(p2.locator('.me-warn')).toHaveCount(0) // nothing here to lose
+  await p2.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(p2).toHaveURL(/\/$/)
+  expect(await p2.evaluate(() => JSON.parse(localStorage.getItem('ndtm_my_numbers_v1')).profiles.map((p) => p.name))).toEqual(['Me', 'Joint', 'Mum'])
+  await phone.close()
 })

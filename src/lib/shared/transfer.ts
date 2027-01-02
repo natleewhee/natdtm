@@ -36,19 +36,17 @@ async function pipe(bytes: BlobPart, stream: ReadableWritablePair<any,Uint8Array
 }
 
 /**
- * Compact a store JSON string, optionally keeping only the active profile.
+ * Compact a store JSON string, optionally keeping one profile, which is then
+ * marked `partial` so importing it adds to the other device's profiles
+ * instead of replacing them.
  * @param {string} storeJson - exportProfiles() output
- * @param {{ activeOnly?: boolean }} [opts]
+ * @param {string} [onlyId] - the profile to keep
  * @returns {string} compact JSON
  */
-export function compactStore(storeJson: string, { activeOnly = false }: { activeOnly?: boolean } = {}): string {
+export function compactStore(storeJson: string, onlyId?: string): string {
   const store = JSON.parse(storeJson)
-  if (activeOnly && Array.isArray(store.profiles)) {
-    const active = store.profiles.find((p: any) => p.id === store.activeProfileId) || store.profiles[0]
-    store.profiles = active ? [active] : []
-    store.activeProfileId = active?.id ?? null
-  }
-  return JSON.stringify(store)
+  if (onlyId == null) return JSON.stringify(store)
+  return JSON.stringify({ ...store, partial: true, activeProfileId: onlyId, profiles: store.profiles.filter((p: any) => p.id === onlyId) })
 }
 
 /** @param {string} json @returns {Promise<string>} "v1.<base64url>" */
@@ -80,21 +78,26 @@ export async function decodeTransfer(fragment: string): Promise<string> {
   return text
 }
 
+/** One QR code to show: every profile (name null) or one of them; url is null when it can't fit. */
+export type TransferCode = { name: string | null, url: string | null }
+
 /**
- * Build the transfer link, falling back to the active profile only when
- * every profile together would be too large for a QR code.
+ * Build the transfer link, which always carries every profile, and the QR
+ * codes: one for everything if it fits, otherwise one per profile.
  * @param {string} storeJson
  * @param {string} origin - e.g. location.origin
- * @returns {Promise<{ url: string, activeOnly: boolean, qrOk: boolean }>}
  */
-export async function buildTransferLink(storeJson: string, origin: string): Promise<{ url: string, activeOnly: boolean, qrOk: boolean }> {
-  for (const activeOnly of [false, true]) {
-    const url = `${origin}${IMPORT_PATH}#${await encodeTransfer(compactStore(storeJson, { activeOnly }))}`
-    if (url.length <= QR_MAX_URL_CHARS || activeOnly) {
-      return { url, activeOnly, qrOk: url.length <= QR_MAX_URL_CHARS }
-    }
-  }
-  throw new Error('unreachable')
+export async function buildTransferLink(storeJson: string, origin: string): Promise<{ url: string, codes: TransferCode[] }> {
+  const link = async (onlyId?: string) => `${origin}${IMPORT_PATH}#${await encodeTransfer(compactStore(storeJson, onlyId))}`
+  const url = await link()
+  if (url.length <= QR_MAX_URL_CHARS) return { url, codes: [{ name: null, url }] }
+  const { profiles } = JSON.parse(storeJson) as { profiles: { id: string, name: string }[] }
+  if (profiles.length < 2) return { url, codes: [{ name: null, url: null }] }
+  const codes = await Promise.all(profiles.map(async (p) => {
+    const one = await link(p.id)
+    return { name: p.name, url: one.length <= QR_MAX_URL_CHARS ? one : null }
+  }))
+  return { url, codes }
 }
 
 /**
@@ -107,7 +110,8 @@ export function describeTransfer(json: string) {
   const profiles = Array.isArray(store.profiles) ? store.profiles : [{ name: 'My Numbers', data: store }]
   return profiles.map((p: any) => ({
     name: p.name || 'My Numbers',
-    tools: ['insure', 'drive', 'house', 'retire', 'tax', 'flow', 'ledger'].filter((k) => p.data?.[k]),
+    tools: ['insure', 'drive', 'house', 'afford', 'renew', 'retire', 'tax', 'flow', 'ledger'].filter((k) => p.data?.[k] || (k === 'drive' && p.garage?.length)),
+    other: ['netWorthGoal', 'netWorthHistory', 'insureHistory'].some((k) => p.data?.[k]),
   }))
 }
 
