@@ -651,6 +651,12 @@ assert('scoreLife with a zero target (trivially met) scores 100', lifeZeroTarget
 const ciZeroTargetWithAmount = scoreCIBase('yes', 50000, null, 0, 0);
 assert('scoreCIBase with a zero target and positive amount caps at 100, not Infinity', ciZeroTargetWithAmount.score === 100);
 
+// ─── "No" is an answer, not an estimate ───
+assert('CI no → not estimated', scoreCIBase('no', null, null, 60000).isEstimated === false);
+assert('CI unsure → estimated', scoreCIBase('unsure', null, null, 60000).isEstimated === true);
+assert('Life no → not estimated', scoreLife('no', null, null, 60000, 0).isEstimated === false);
+assert('Life unsure → estimated', scoreLife('unsure', null, null, 60000, 0).isEstimated === true);
+
 // ---------------------------------------------------------------------------
 console.log(`\n${'─'.repeat(40)}`);
 console.log(`Results: ${passed} passed, ${failed} failed`);

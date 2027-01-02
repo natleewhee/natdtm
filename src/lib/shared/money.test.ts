@@ -50,7 +50,7 @@ test('SGD formats rounded dollars and never prints NaN', () => {
   assert.equal(SGD(0), 'S$0')
   assert.equal(SGD(undefined), 'S$0')
   assert.equal(SGD(NaN), 'S$0')
-  assert.equal(SGD(-2500), 'S$-2,500')
+  assert.equal(SGD(-2500), '−S$2,500')
 })
 
 test('SGDCompact', () => {

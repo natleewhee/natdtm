@@ -3,15 +3,18 @@
 // /house/afford — the buy-side companion to HouseMuch: given income, debts,
 // cash and CPF, what is the most home the lending rules let you buy?
 // Results update as you type. Prefills from the active profile when it has
-// numbers; nothing is saved from this page, so it never overwrites the sale
-// calculator's saved inputs.
+// numbers. What you change is kept in its own slot, so it never touches the
+// sale calculator's inputs or any figure another tool reads.
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { calcAffordability, lendingLimits, AFFORD_DEFAULTS, AFFORD_TDSR_LIMIT, TENURE_LIMITS, type PropertyKind, type LoanSource, type LtvReason } from '@/lib/house/afford'
-import { loadMyNumbers } from '@/lib/shared/profile'
+import { loadMyNumbers, loadToolInputs } from '@/lib/shared/profile'
+import { fillKnown } from '@/lib/shared/basics'
+import { useKeepForm } from '@/components/shared/useKeepForm'
+import FormNote from '@/components/shared/FormNote'
 import { calcHdbGrants, type FlatPurchase, type FlatSize, type Proximity } from '@/lib/house/grants'
 import { buildBaselineState, calcTDSR } from '@/lib/ledger/calc'
 import { MoneyInput, PercentInput, NumberInput, SelectInput, Segmented, SectionDivider } from '@/components/shared/inputs'
@@ -68,39 +71,14 @@ export default function AffordPage() {
   const [ltv, setLtv] = useState('')
   const [minCash, setMinCash] = useState('')
   const [prefilled, setPrefilled] = useState(false)
-
-  // Prefill once from the active profile: salary, the CPF OA balance and the
-  // monthly loans already being serviced. Everything stays editable.
-  useEffect(() => {
-    const data = loadMyNumbers()
-    const s = buildBaselineState(data)
-    const t = calcTDSR(s)
-    let filled = false
-    if (s.salary > 0) { setIncome(String(Math.round(s.salary))); filled = true }
-    if (s.cpf.oa > 0) { setCpf(String(Math.round(s.cpf.oa))); filled = true }
-    if (t.obligations > 0) { setDebt(String(Math.round(t.obligations))); filled = true }
-    if (Number(data.flow?.liquidSavings) > 0) { setCash(String(Math.round(Number(data.flow.liquidSavings)))); filled = true }
-    const savedAge = Number(data.tax?.age)
-    if (savedAge >= 18 && savedAge < 100) { setAge(String(Math.round(savedAge))); filled = true }
-    // A link from the sale calculator carries the proceeds to reinvest; those win
-    // over the saved profile. Values are digits only, so anything else is ignored.
-    const q = new URLSearchParams(window.location.search)
-    const fromLink = (key: string, set: (v: string) => void) => {
-      const v = q.get(key)
-      if (v && /^\d{1,9}(\.\d{1,2})?$/.test(v)) { set(v); filled = true }
-    }
-    fromLink('cash', setCash)
-    fromLink('cpf', setCpf)
-    fromLink('income', setIncome)
-    fromLink('debt', setDebt)
-    fromLink('absd', setAbsd)
-    const kindParam = q.get('kind')
-    if (kindParam === 'hdb' || kindParam === 'ec' || kindParam === 'private') {
-      setKind(kindParam)
-      if (kindParam !== 'hdb') { setLoanSource('bank'); setRate('3.50') }
-    }
-    setPrefilled(filled)
-  }, [])
+  const [restored, setRestored] = useState(false)
+  const [filledFrom, setFilledFrom] = useState<Record<string, string>>({})
+  const [ready, setReady] = useState(false)
+  const [fromALink, setFromALink] = useState(false)
+  useKeepForm('afford', ready, {
+    kind, loanSource, income, debt, cash, cpf, rate, tenure, absd, age, otherLoans,
+    grantWho, lease, purchase, flatSize, proximity, msr, stress, ltv, minCash, filledFrom,
+  }, fromALink)
 
   const onKind = (k: PropertyKind) => {
     setKind(k)
@@ -112,6 +90,61 @@ export default function AffordPage() {
     setRate(s === 'hdb' ? '2.60' : '3.50')
     setStress(String(s === 'hdb' ? AFFORD_DEFAULTS.hdbStressPct : AFFORD_DEFAULTS.bankStressPct))
   }
+
+  // Start from what was typed here last time, then fill the blanks from the
+  // active profile: salary, the CPF OA balance, savings and the loans already
+  // being serviced. A figure you typed yourself stays; one that was filled in
+  // follows your numbers. Everything stays editable.
+  useEffect(() => {
+    const data = loadMyNumbers()
+    const s = buildBaselineState(data)
+    const t = calcTDSR(s)
+    const whole = (n: unknown) => (Number(n) > 0 ? String(Math.round(Number(n))) : '')
+    const savedAge = Number(data.tax?.age)
+    const known = {
+      income: whole(s.salary), cpf: whole(s.cpf.oa), debt: whole(t.obligations),
+      cash: whole(data.flow?.liquidSavings), age: savedAge >= 18 && savedAge < 100 ? whole(savedAge) : '',
+    }
+    const saved = loadToolInputs('afford')
+    const set: Record<string, (v: any) => void> = {
+      kind: setKind, loanSource: setLoanSource, income: setIncome, debt: setDebt, cash: setCash, cpf: setCpf,
+      rate: setRate, tenure: setTenure, absd: setAbsd, age: setAge, otherLoans: setOtherLoans, grantWho: setGrantWho,
+      lease: setLease, purchase: setPurchase, flatSize: setFlatSize, proximity: setProximity, msr: setMsr,
+      stress: setStress, ltv: setLtv, minCash: setMinCash,
+    }
+    const start = fillKnown({ income: '', cpf: '', debt: '', cash: '', age: '', ...saved }, known, saved?.filledFrom)
+    for (const [k, v] of Object.entries(start.form)) if (typeof v === 'string') set[k]?.(v)
+    setFilledFrom(known)
+    setRestored(!!saved)
+    let filled = start.filled
+    let fromUrl = false
+    // A link from the sale calculator carries the proceeds to reinvest; those win
+    // over the saved profile. Values are digits only, so anything else is ignored.
+    const q = new URLSearchParams(window.location.search)
+    const fromLink = (key: string, set: (v: string) => void) => {
+      const v = q.get(key)
+      if (v && /^\d{1,9}(\.\d{1,2})?$/.test(v)) { set(v); filled = true; fromUrl = true }
+    }
+    fromLink('cash', setCash)
+    fromLink('cpf', setCpf)
+    fromLink('income', setIncome)
+    fromLink('debt', setDebt)
+    fromLink('absd', setAbsd)
+    const kindParam = q.get('kind')
+    if (kindParam === 'hdb' || kindParam === 'ec' || kindParam === 'private') {
+      setKind(kindParam)
+      if (kindParam !== 'hdb' && saved?.loanSource === 'hdb') onSource('bank')
+    }
+    setPrefilled(filled)
+    setFromALink(fromUrl)
+    setReady(true)
+  }, [])
+
+  // The link's figures are saved by now. Left in the address, a refresh would
+  // put them back over whatever you changed since.
+  useEffect(() => {
+    if (ready && window.location.search) window.history.replaceState(null, '', window.location.pathname)
+  }, [ready])
 
   const grants = useMemo(() => (kind === 'hdb' && grantWho !== 'none')
     ? calcHdbGrants({ firstTimers: grantWho === 'first' || grantWho === 'single', household: grantWho === 'single' ? 'single' as const : 'family' as const, monthlyIncome: num(income), purchase, size: flatSize, proximity })
@@ -179,6 +212,7 @@ export default function AffordPage() {
 
       <div className="tool-body">
         <div className="tool-card">
+          {!prefilled && <FormNote restored={restored} />}
           {prefilled && (
             <p role="status" style={{ margin: '0 0 16px', padding: '10px 14px', background: C.accentBg, border: `1px solid ${C.accent}55`, borderRadius: C.r, fontSize: C.xs, color: C.accentText, fontWeight: 600 }}>
               Prefilled from your saved numbers or the link you followed. Edit anything.
@@ -208,6 +242,12 @@ export default function AffordPage() {
             <MoneyInput id="aff-cpf" label="CPF Ordinary Account you can use" hint="Combined, for joint buyers" value={cpf} onChange={(e: any) => setCpf(e.target.value)} />
             <PercentInput id="aff-absd" label="Additional Buyer’s Stamp Duty (ABSD)" hint="0% for a citizen’s first home; see the table under The Math" value={absd} onChange={(e: any) => setAbsd(e.target.value)} />
           </div>
+
+          {hasInputs && result.maxPrice > 0 && (
+            <p data-testid="afford-quick" style={{ margin: '18px 0 0', padding: '12px 14px', background: C.bg, border: `1px solid ${C.border}`, borderRadius: C.r, fontSize: C.sm, color: C.muted, lineHeight: 1.6 }}>
+              You could buy up to <strong style={{ color: C.primary, fontFamily: C.fontMono }}>{SGD(result.maxPrice)}</strong>. <a href="#afford-result" style={{ color: C.accentText }}>See what limits it</a>
+            </p>
+          )}
 
           <MoreDetail
             title="Loan terms and lending rules"
@@ -291,7 +331,9 @@ export default function AffordPage() {
             <p style={{ margin: '12px 0 0', fontSize: C.sm, color: C.muted }}>Enter an income and some cash or CPF above.</p>
           ) : result.maxPrice === 0 ? (
             <p role="status" style={{ margin: '12px 0 0', fontSize: C.sm, color: C.redText, fontWeight: 600 }}>
-              At these numbers no price passes the tests: {result.incomeBudgetPerMonth <= 0 ? 'existing repayments already use up the allowed share of income.' : 'the cash and CPF entered cannot cover even a small downpayment and fees.'}
+              At these numbers no price passes the tests: {result.incomeBudgetPerMonth <= 0 ? 'existing repayments already use up the allowed share of income.'
+                : result.noPrice === 'cash' ? `a bank loan needs at least ${result.minCashPct}% of the price in cash, which CPF cannot pay. Enter more cash${kind === 'hdb' ? ', or choose an HDB loan, which has no cash minimum' : ''}.`
+                : `the cash and CPF entered cannot cover even a small downpayment and about ${SGD(u.legalFees)} of legal and other fees.`}
             </p>
           ) : (
             <>
@@ -321,6 +363,9 @@ export default function AffordPage() {
               <div style={row}><span>Legal and other fees</span><strong>{SGD(u.legalFees)}</strong></div>
               <div style={{ ...row, color: C.primary, fontWeight: 600 }}><span>Total to pay upfront</span><strong>{SGD(u.total)}</strong></div>
               <div style={{ ...row, borderBottom: 'none' }}><span>Of that, in cash (the rest can come from {u.grant > 0 ? 'grants and CPF' : 'CPF'})</span><strong>{SGD(u.cashNeeded)}</strong></div>
+              {num(cpf) > 0 && (
+                <p style={{ margin: '4px 0 14px', fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>CPF can pay stamp duties and legal fees too. For a completed home you usually pay the stamp duty in cash first and claim it back from CPF, so keep {SGD(u.bsd + u.absd)} within reach.</p>
+              )}
               <SaveResultImage card={{
                 tool: 'HouseMuch',
                 title: 'The most you could buy',

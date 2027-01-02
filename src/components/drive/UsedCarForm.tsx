@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { C, RATE_TIERS } from '@/lib/drive/theme'
 import { parseMoneyOrNull } from '@/lib/shared/money'
 import { MAINTENANCE_BY_BRAND } from '@/lib/drive/maintenance'
+import type { UsedForm } from '@/lib/drive/persist'
 import { coePaidFor } from '@/lib/drive/coe-history'
 import { SGD } from '@/lib/shared/money'
 import { useCoeHistory } from './useCoeHistory'
@@ -18,7 +19,11 @@ const BRAND_OPTIONS = Object.entries(MAINTENANCE_BY_BRAND)
 // LTA), so unlike CarPicker this is pure user input. Calls onChange with a
 // car-shaped object (or null while required fields are incomplete) matching
 // what src/lib/used-car.js's calcUsed() expects.
-export function UsedCarForm({ slot, onChange }: { slot?: any; onChange?: any; }) {
+//
+// The page holds `form`, so what was typed survives a switch to a new car
+// and a refresh. onForm fires when a field is edited, onChange whenever the
+// car it describes changes (also when the COE history arrives).
+export function UsedCarForm({ slot, form, onForm, onChange }: { slot?: any; form: UsedForm; onForm: (f: UsedForm) => void; onChange?: any; }) {
   // priceText/omvText hold the literal typed text — never reformatted
   // mid-typing. Reformatting on every keystroke (the previous approach)
   // corrupted decimals: converting "1." to "1" the instant it's typed
@@ -26,21 +31,18 @@ export function UsedCarForm({ slot, onChange }: { slot?: any; onChange?: any; })
   // "1.2m" into "12m". parseMoneyOrNull is applied fresh wherever the actual
   // number is needed; the field only snaps to a clean formatted number
   // on blur, once typing is done.
-  const [priceText, setPriceText] = useState('')
-  const [omvText, setOmvText] = useState('')
-  const [ageNow, setAgeNow] = useState(5)
-  const [monthsRemaining, setMonthsRemaining] = useState(60)
-  const [mileage, setMileage] = useState(60000)
-  const [brandKey, setBrandKey] = useState('toyota')
-  const [rateTier, setRateTier] = useState('ice')
-  const [isElectric, setIsElectric] = useState(false)
+  const { priceText, omvText, ageNow, monthsRemaining, mileage, brandKey, rateTier, isElectric } = form
+  const change = <K extends keyof UsedForm>(key: K) => (v: UsedForm[K]) => onForm({ ...form, [key]: v })
+  const setPriceText = change('priceText'), setOmvText = change('omvText'), setAgeNow = change('ageNow')
+  const setMonthsRemaining = change('monthsRemaining'), setMileage = change('mileage'), setBrandKey = change('brandKey')
+  const setRateTier = change('rateTier'), setIsElectric = change('isElectric')
 
   const history = useCoeHistory()
   const coePaid = history ? coePaidFor(history, { monthsRemaining, ageYears: ageNow }) : null
   const coeCat = (parseMoneyOrNull(omvText) ?? 0) <= 20000 ? 'catA' : 'catB'
 
-  const blurPrice = () => { const p = parseMoneyOrNull(priceText); if (p != null) setPriceText(p.toLocaleString('en-SG')) }
-  const blurOmv = () => { const p = parseMoneyOrNull(omvText); if (p != null) setOmvText(p.toLocaleString('en-SG')) }
+  const blurPrice = () => { const p = parseMoneyOrNull(priceText)?.toLocaleString('en-SG'); if (p && p !== priceText) onForm({ ...form, priceText: p }) }
+  const blurOmv = () => { const p = parseMoneyOrNull(omvText)?.toLocaleString('en-SG'); if (p && p !== omvText) onForm({ ...form, omvText: p }) }
 
   useEffect(() => {
     const price = parseMoneyOrNull(priceText)

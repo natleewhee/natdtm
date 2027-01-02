@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  serializeToParams, deserializeFromParams, sanitizeState, deserializeFromJSON, mergeRestoredState,
+  serializeToParams, EMPTY_USED_FORM, deserializeFromParams, sanitizeState, deserializeFromJSON, mergeRestoredState,
 } from './persist.ts'
 
 test('serializeToParams only sets params that differ from the default', () => {
@@ -72,4 +72,27 @@ test('mergeRestoredState: URL values win over storage values for the same key', 
   const merged = mergeRestoredState({ salaryRaw: '5000', tenure: 5 }, { salaryRaw: '9000' })
   assert.equal(merged.salaryRaw, '9000', 'URL wins')
   assert.equal(merged.tenure, 5, 'storage value survives when the URL does not specify it')
+})
+
+test('a used car is kept in storage but stays out of the link', () => {
+  const usedFormA = { ...EMPTY_USED_FORM, priceText: '80,000', omvText: '27,000', ageNow: 6 }
+  const state = { mode: 'single', carAId: 'x', customPriceA: '150000', conditionA: 'used', usedFormA }
+  const kept = sanitizeState(JSON.parse(JSON.stringify(state)))
+  assert.equal(kept.conditionA, 'used')
+  assert.deepEqual(kept.usedFormA, usedFormA)
+  assert.equal(serializeToParams(state).toString(), '')
+  assert.deepEqual(sanitizeState({ usedFormA: { priceText: 5, ageNow: '6' } }).usedFormA, EMPTY_USED_FORM)
+})
+
+test('a link naming a new car wins over the used car typed here', () => {
+  const stored = { conditionA: 'used', conditionB: 'used' }
+  assert.deepEqual(mergeRestoredState(stored, { carAId: 'y' }), { carAId: 'y', conditionA: 'new', conditionB: 'used' })
+  assert.deepEqual(mergeRestoredState(stored, {}), stored)
+})
+
+test('an answer shared without its car does not show the reader their own car', () => {
+  const merged = mergeRestoredState({ conditionA: 'used', carAId: 'mine', calculated: true }, { salaryRaw: '7000', calculated: true })
+  assert.equal(merged.conditionA, 'new')
+  assert.equal(merged.carAId, null)
+  assert.equal(merged.calculated, false)
 })

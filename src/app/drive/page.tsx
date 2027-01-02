@@ -8,7 +8,7 @@ import { calc, calcCeiling, resolveJointSharePct, COE_FALLBACK, COE_FALLBACK_AS_
 import { COE_ENDPOINT, CAR_CATALOG_ENDPOINT } from '@/lib/drive/endpoints'
 import { calcUsed } from '@/lib/drive/used-car'
 import { useDebounce } from '@/lib/drive/hooks'
-import { STORAGE_KEY, serializeToParams, deserializeFromParams, sanitizeState, deserializeFromJSON, mergeRestoredState } from '@/lib/drive/persist'
+import { type UsedForm, EMPTY_USED_FORM, sameUsedCar, STORAGE_KEY, serializeToParams, deserializeFromParams, sanitizeState, deserializeFromJSON, mergeRestoredState } from '@/lib/drive/persist'
 import { loadGarage, saveGarage, makeGarageEntry, addEntry, removeEntry, renameEntry, defaultEntryName } from '@/lib/drive/garage'
 import { loadMyNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { SectionDivider, MoneyInput, Segmented, PercentInput } from '@/components/shared/inputs'
@@ -41,6 +41,9 @@ import AutosaveIndicator from '@/components/shared/AutosaveIndicator'
 // COE premiums come from /drive/api/coe (live from data.gov.sg's mirror of LTA's COE dataset)
 
 // ─── MAIN APP ─────────────────────────────────────────────────────────────────
+/** The last query string this page wrote itself, for this tab. */
+const MIRROR_KEY = 'driveready:mirror'
+
 export default function DriveReadyPage() {
   // ── Live data state ────────────────────────────────────────────────────────
   const [baseCars,    setBaseCars]    = useState<any[]>([])  // loaded from /drive/api/car-catalog
@@ -108,14 +111,12 @@ export default function DriveReadyPage() {
   const [carB,      setCarB]      = useState<any>(null)
   const [customPriceA, setCustomPriceA] = useState('')
   const [customPriceB, setCustomPriceB] = useState('')
-  // New-vs-used per slot. Used-car scenarios are session-only right now —
-  // not persisted to localStorage/URL/garage like new-car inputs are, since
-  // that would mean extending every persistence schema (persist.js,
-  // garage.js's restore path) for a manual multi-field form. A reasonable
-  // scope cut, but a real one: reloading or sharing a link loses used-car
-  // inputs even though it keeps new-car ones.
+  // New-vs-used per slot. Used-car details are kept with this profile's other
+  // inputs, but not in a shared link or the garage, which hold car IDs only.
   const [conditionA, setConditionA] = useState('new') // 'new' | 'used'
   const [conditionB, setConditionB] = useState('new')
+  const [usedFormA,  setUsedFormA]  = useState<UsedForm>(EMPTY_USED_FORM)
+  const [usedFormB,  setUsedFormB]  = useState<UsedForm>(EMPTY_USED_FORM)
   const [usedCarA,   setUsedCarA]   = useState<any>(null)
   const [usedCarB,   setUsedCarB]   = useState<any>(null)
   const [calculated,setCalculated]= useState(false)
@@ -157,6 +158,10 @@ export default function DriveReadyPage() {
     setCustomPriceA(restored.customPriceA || '')
     setCustomPriceB(restored.customPriceB || '')
     setCalculated(!!restored.calculated)
+    setConditionA(restored.conditionA === 'used' ? 'used' : 'new')
+    setConditionB(restored.conditionB === 'used' ? 'used' : 'new')
+    if (restored.usedFormA) setUsedFormA(restored.usedFormA)
+    if (restored.usedFormB) setUsedFormB(restored.usedFormB)
     setPendingCarIds({ a: restored.carAId ?? null, b: restored.carBId ?? null })
   }
 
@@ -174,7 +179,10 @@ export default function DriveReadyPage() {
         window.localStorage.removeItem(STORAGE_KEY)
       }
     }
-    const fromUrl = deserializeFromParams(new URLSearchParams(window.location.search))
+    // The address also mirrors this form. Our own mirror is no link: it may be
+    // older than the saved figures, or belong to the profile you switched from.
+    const mirrored = window.sessionStorage.getItem(MIRROR_KEY) === window.location.search
+    const fromUrl = mirrored ? {} : deserializeFromParams(new URLSearchParams(window.location.search))
     const restored = mergeRestoredState(fromStorage, fromUrl)
     if (Object.keys(restored).length > 0) applyRestoredState(restored)
     const knownSalary = knownBasics(loadMyNumbers()).monthlySalary
@@ -195,7 +203,7 @@ export default function DriveReadyPage() {
   // to whichever profile is active, same as every other tool.
   useEffect(() => {
     if (!hasRestored) return
-    const state = { salaryRaw, downRaw, existingDebtRaw, isJointCarLoan, carShareMode, coBorrowerIncomeRaw, manualCarSharePctRaw, tenure, mode, carAId: carA?.id ?? null, carBId: carB?.id ?? null, customPriceA, customPriceB, calculated }
+    const state = { salaryRaw, downRaw, existingDebtRaw, isJointCarLoan, carShareMode, coBorrowerIncomeRaw, manualCarSharePctRaw, tenure, mode, carAId: carA?.id ?? null, carBId: carB?.id ?? null, customPriceA, customPriceB, calculated, conditionA, conditionB, usedFormA, usedFormB }
     const ok = saveToolInputs('drive', state)
     // Only flash "Saved" when the write actually landed — saveToolInputs
     // returns false on a silently-swallowed quota/private-browsing failure.
@@ -205,7 +213,8 @@ export default function DriveReadyPage() {
     const params = serializeToParams(state)
     const qs = params.toString()
     window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname)
-  }, [hasRestored, salaryRaw, downRaw, existingDebtRaw, isJointCarLoan, carShareMode, coBorrowerIncomeRaw, manualCarSharePctRaw, tenure, mode, carA?.id, carB?.id, customPriceA, customPriceB, calculated])
+    try { window.sessionStorage.setItem(MIRROR_KEY, qs ? `?${qs}` : '') } catch {}
+  }, [hasRestored, salaryRaw, downRaw, existingDebtRaw, isJointCarLoan, carShareMode, coBorrowerIncomeRaw, manualCarSharePctRaw, tenure, mode, carA?.id, carB?.id, customPriceA, customPriceB, calculated, conditionA, conditionB, usedFormA, usedFormB])
 
   useEffect(() => {
     if (savedTick === 0) return
@@ -483,8 +492,8 @@ export default function DriveReadyPage() {
                       customPrice={customPriceA} onCustomPrice={(v: SetStateAction<string>) => { setCustomPriceA(v); setCalculated(false) }}/>
                   ) : (
                     <>
-                      <UsedCarForm slot="A" onChange={(c: SetStateAction<null>) => { setUsedCarA(c); setCalculated(false) }}/>
-                      <p style={{marginTop:8,fontSize: '12px',color:C.faint,lineHeight:1.5}}>Used-car inputs aren&apos;t saved to your garage or a shareable link yet, so they reset if you leave the page.</p>
+                      <UsedCarForm slot="A" form={usedFormA} onForm={(f) => { setUsedFormA(f); if (!sameUsedCar(f, usedFormA)) setCalculated(false) }} onChange={setUsedCarA}/>
+                      <p style={{marginTop:8,fontSize: '12px',color:C.faint,lineHeight:1.5}}>Kept in this browser. Your garage and shared links hold new cars only.</p>
                     </>
                   )}
                 </div>
@@ -506,8 +515,8 @@ export default function DriveReadyPage() {
                         customPrice={customPriceB} onCustomPrice={(v: SetStateAction<string>) => { setCustomPriceB(v); setCalculated(false) }}/>
                     ) : (
                       <>
-                        <UsedCarForm slot="B" onChange={(c: SetStateAction<null>) => { setUsedCarB(c); setCalculated(false) }}/>
-                        <p style={{marginTop:8,fontSize: '12px',color:C.faint,lineHeight:1.5}}>Used-car inputs aren&apos;t saved to your garage or a shareable link yet, so they reset if you leave the page.</p>
+                        <UsedCarForm slot="B" form={usedFormB} onForm={(f) => { setUsedFormB(f); if (!sameUsedCar(f, usedFormB)) setCalculated(false) }} onChange={setUsedCarB}/>
+                        <p style={{marginTop:8,fontSize: '12px',color:C.faint,lineHeight:1.5}}>Kept in this browser. Your garage and shared links hold new cars only.</p>
                       </>
                     )}
                   </div>

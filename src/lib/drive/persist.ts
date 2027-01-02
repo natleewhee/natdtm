@@ -4,7 +4,31 @@
 // from the DOM/storage side effects (in page.js) so the encoding logic is
 // unit-testable without a browser environment.
 
+import { parseMoneyOrNull } from '../shared/money.ts'
+
 export const STORAGE_KEY = 'driveready:inputs:v1'
+
+/** What was typed about a used car. The two amounts are the literal text. */
+export type UsedForm = {
+  priceText: string; omvText: string; ageNow: number; monthsRemaining: number
+  mileage: number; brandKey: string; rateTier: string; isElectric: boolean
+}
+export const EMPTY_USED_FORM: UsedForm = {
+  priceText: '', omvText: '', ageNow: 5, monthsRemaining: 60, mileage: 60000, brandKey: 'toyota', rateTier: 'ice', isElectric: false,
+}
+
+/** Whether two forms describe the same car, however the amounts are typed. */
+export const sameUsedCar = (a: UsedForm, b: UsedForm): boolean => (Object.keys(EMPTY_USED_FORM) as (keyof UsedForm)[])
+  .every((k) => (k === 'priceText' || k === 'omvText' ? parseMoneyOrNull(a[k]) === parseMoneyOrNull(b[k]) : a[k] === b[k]))
+
+function sanitizeUsedForm(raw: any): UsedForm | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const out: Record<string, any> = { ...EMPTY_USED_FORM }
+  for (const k of Object.keys(out)) {
+    if (typeof raw[k] === typeof out[k] && !Number.isNaN(raw[k])) out[k] = raw[k]
+  }
+  return out as UsedForm
+}
 
 // Fields that round-trip through both localStorage and the URL.
 // carAId/carBId are IDs, not full car objects — the caller resolves them
@@ -20,10 +44,12 @@ export function serializeToParams(state: Record<string, any>) {
   if (state.manualCarSharePctRaw) params.set('sharePct', state.manualCarSharePctRaw)
   if (state.tenure && state.tenure !== 7) params.set('tenure', String(state.tenure))
   if (state.mode && state.mode !== 'single') params.set('mode', state.mode)
-  if (state.carAId) params.set('carA', state.carAId)
-  if (state.carBId) params.set('carB', state.carBId)
-  if (state.customPriceA) params.set('priceA', state.customPriceA)
-  if (state.customPriceB) params.set('priceB', state.customPriceB)
+  // A used car stays out of the link, and so does the new car it replaced.
+  const aUsed = state.conditionA === 'used', bUsed = state.conditionB === 'used'
+  if (state.carAId && !aUsed) params.set('carA', state.carAId)
+  if (state.carBId && !bUsed) params.set('carB', state.carBId)
+  if (state.customPriceA && !aUsed) params.set('priceA', state.customPriceA)
+  if (state.customPriceB && !bUsed) params.set('priceB', state.customPriceB)
   if (state.calculated) params.set('go', '1')
   return params
 }
@@ -100,6 +126,11 @@ export function sanitizeState(parsed: any) {
   if (typeof parsed.customPriceA === 'string' && /^\d*$/.test(parsed.customPriceA)) out.customPriceA = parsed.customPriceA
   if (typeof parsed.customPriceB === 'string' && /^\d*$/.test(parsed.customPriceB)) out.customPriceB = parsed.customPriceB
   if (typeof parsed.calculated === 'boolean') out.calculated = parsed.calculated
+  for (const slot of ['A', 'B']) {
+    if (parsed[`condition${slot}`] === 'used' || parsed[`condition${slot}`] === 'new') out[`condition${slot}`] = parsed[`condition${slot}`]
+    const used = sanitizeUsedForm(parsed[`usedForm${slot}`])
+    if (used) out[`usedForm${slot}`] = used
+  }
   return out
 }
 
@@ -116,5 +147,11 @@ export function deserializeFromJSON(raw: string|null) {
 // following a shared link is a more deliberate signal than a stale local
 // session, but only for keys the URL actually specifies.
 export function mergeRestoredState(fromStorage: Record<string, any>, fromUrl: Record<string, any>) {
-  return { ...fromStorage, ...fromUrl }
+  const out: Record<string, any> = { ...fromStorage, ...fromUrl }
+  // An answer shared without its car (a used one) must not show yours instead.
+  if (fromUrl.calculated && !fromUrl.carAId) Object.assign(out, { conditionA: 'new', carAId: null, customPriceA: '', calculated: false })
+  // A link that names a new car shows that car, not the used one typed here.
+  if (fromUrl.carAId) out.conditionA = 'new'
+  if (fromUrl.carBId) out.conditionB = 'new'
+  return out
 }

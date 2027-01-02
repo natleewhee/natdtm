@@ -11,8 +11,10 @@ import ShellHeader from '@/components/shared/ShellHeader'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { MoneyInput, Slider, SelectInput } from '@/components/shared/inputs'
 import { C } from '@/lib/drive/theme'
-import { loadMyNumbers } from '@/lib/shared/profile'
-import { knownBasics } from '@/lib/shared/basics'
+import { loadMyNumbers, loadToolInputs } from '@/lib/shared/profile'
+import { fillKnown, knownBasics } from '@/lib/shared/basics'
+import { useKeepForm } from '@/components/shared/useKeepForm'
+import FormNote from '@/components/shared/FormNote'
 import MoreDetail from '@/components/shared/MoreDetail'
 import { hasAmount } from '@/lib/shared/moreDetail'
 import { useRevealResult } from '@/components/shared/useRevealResult'
@@ -163,7 +165,6 @@ export default function RenewOrReplacePage() {
   const [newOmvRaw,    setNewOmvRaw]    = useState('27000')
   const [newIsEV,      setNewIsEV]      = useState(false)
   const [newBrand,     setNewBrand]     = useState('toyota')
-  const [newCoeType,   setNewCoeType]   = useState('catA')
   const [salary,       setSalary]       = useState('')
   const [downpayment,  setDownpayment]  = useState('')
   const [tenure,       setTenure]       = useState(7)
@@ -194,8 +195,41 @@ export default function RenewOrReplacePage() {
   // The loan limit is a rule set by the car's OMV, not a choice.
   const loanCap = omvToLtv(num(newOmvRaw)).loanCap
 
-  // Your salary is already known from setup or another tool.
-  useEffect(() => { setSalary(knownBasics(loadMyNumbers()).monthlySalary) }, [])
+  // What you typed here last time, with a blank salary filled from setup or
+  // another tool.
+  const [ready, setReady] = useState(false)
+  const [restored, setRestored] = useState(false)
+  const [filledFrom, setFilledFrom] = useState<Record<string, string>>({})
+  useKeepForm('renew', ready, {
+    carAge, monthsLeft, brandKey, omvRaw, pqpOverride, coeType, isEVCurrent, maintOverride,
+    newPrice, newOmvRaw, newIsEV, newBrand, salary, downpayment, tenure,
+    usedPrice, usedAge, usedMonths, usedMileage, usedBrand, usedOmvRaw,
+    showRenew5, showRenew10, showNew, showUsed, filledFrom,
+  })
+  useEffect(() => {
+    const saved = loadToolInputs('renew')
+    const known = { salary: knownBasics(loadMyNumbers()).monthlySalary }
+    const { form } = fillKnown({ salary: '', ...saved }, known, saved?.filledFrom)
+    const texts: Record<string, (v: string) => void> = {
+      brandKey: setBrandKey, omvRaw: setOmvRaw, pqpOverride: setPqpOverride, coeType: setCoeType, maintOverride: setMaintOverride,
+      newPrice: setNewPrice, newOmvRaw: setNewOmvRaw, newBrand: setNewBrand, salary: setSalary, downpayment: setDownpayment,
+      usedPrice: setUsedPrice, usedBrand: setUsedBrand, usedOmvRaw: setUsedOmvRaw,
+    }
+    const numbers: Record<string, (v: number) => void> = {
+      carAge: setCarAge, monthsLeft: setMonthsLeft, tenure: setTenure, usedAge: setUsedAge, usedMonths: setUsedMonths, usedMileage: setUsedMileage,
+    }
+    const flags: Record<string, (v: boolean) => void> = {
+      isEVCurrent: setIsEVCurrent, newIsEV: setNewIsEV, showRenew5: setShowRenew5, showRenew10: setShowRenew10, showNew: setShowNew, showUsed: setShowUsed,
+    }
+    for (const [k, v] of Object.entries(form as Record<string, unknown>)) {
+      if (typeof v === 'string') texts[k]?.(v)
+      else if (typeof v === 'number' && Number.isFinite(v)) numbers[k]?.(v)
+      else if (typeof v === 'boolean') flags[k]?.(v)
+    }
+    setFilledFrom(known)
+    setRestored(!!saved)
+    setReady(true)
+  }, [])
 
   const activePQP = num(pqpOverride) > 0 ? num(pqpOverride) : pqp[coeType]
   // The rebate for unused months is a share of what this car's COE cost, not of today's price.
@@ -297,6 +331,7 @@ export default function RenewOrReplacePage() {
         </div>
 
         {/* What to compare */}
+        <FormNote restored={restored} />
         <Card>
           <SectionTitle>What do you want to compare?</SectionTitle>
           <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>

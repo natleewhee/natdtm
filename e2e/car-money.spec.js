@@ -24,6 +24,7 @@ test('renewing costs the average of the last three months of bids, and the rebat
 
 test('Renew or Replace understands 180k and never invents a price', async ({ page }) => {
   await page.goto('/drive/renew-or-replace')
+  await page.waitForLoadState('networkidle')
   const price = page.getByLabel('Car price (incl. COE)')
   await price.fill('180k')
   await price.blur()

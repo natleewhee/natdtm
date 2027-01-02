@@ -65,7 +65,7 @@ test('upfront costs add up: downpayment + BSD + ABSD + fees', () => {
   assert.ok(Math.abs(u.total - (u.downpayment + u.bsd + u.absd + u.legalFees)) <= 2)
 })
 
-test('ABSD lowers the reachable price because it is paid in cash', () => {
+test('ABSD lowers the reachable price', () => {
   const none = calcAffordability({ ...base, cash: 120_000 })
   const some = calcAffordability({ ...base, cash: 120_000, absdPct: 20 })
   assert.ok(some.maxPrice < none.maxPrice)
@@ -222,4 +222,24 @@ test('HDB loan: checks the household income ceiling (S$16,000 families, S$8,000 
   // The check is reported on an empty result too, and never for bank loans.
   assert.equal(calcAffordability({ ...hdb, household: 'single', grossMonthlyIncome: 9_000, cash: 0, cpfOA: 0 }).hdbLoanIncome?.ok, false)
   assert.equal(calcAffordability({ ...base, propertyKind: 'hdb' }).hdbLoanIncome, null)
+})
+
+test('CPF pays the whole upfront sum on an HDB loan, so a buyer without cash gets a price', () => {
+  const r = calcAffordability({ ...base, cash: 0, cpfOA: 150_000, propertyKind: 'hdb', loanSource: 'hdb', ratePct: 2.6 })
+  assert.ok(r.maxPrice > 300_000)
+  assert.equal(r.upfront.cashNeeded, 0)
+  assert.equal(r.noPrice, null)
+})
+
+test('a bank loan needs cash, and says that is what is missing', () => {
+  const r = calcAffordability({ ...base, cash: 0, cpfOA: 150_000 })
+  assert.equal(r.maxPrice, 0)
+  assert.equal(r.noPrice, 'cash')
+  assert.equal(calcAffordability({ ...base, cash: 3_000, cpfOA: 0 }).noPrice, 'funds')
+  assert.equal(calcAffordability({ ...base, existingMonthlyDebt: 9_000 }).noPrice, 'income')
+})
+
+test('CPF covers ABSD and legal fees: cash is only what CPF cannot reach', () => {
+  const r = calcAffordability({ ...base, cash: 100_000, cpfOA: 900_000, absdPct: 20 })
+  assert.ok(Math.abs(r.upfront.cashNeeded - (r.upfront.total - 900_000)) <= 2)
 })

@@ -214,13 +214,13 @@ test('/house/afford: sizes the most you can buy and shows what stops it', async 
 })
 
 test('/house/afford: a link from the sale calculator carries the proceeds over', async ({ page }) => {
+  // Junk values are ignored rather than trusted.
+  await page.goto('/house/afford?cash=abc&cpf=-5')
+  await expect(page.getByLabel('Cash you can put in')).toHaveValue('')
   await page.goto('/house/afford?cash=250000&cpf=90000&kind=hdb&bogus=1')
   await expect(page.getByLabel('Cash you can put in')).toHaveValue(/250,?000/)
   await expect(page.getByLabel('CPF Ordinary Account you can use')).toHaveValue(/90,?000/)
   await expect(page.getByRole('button', { name: 'HDB flat' })).toHaveAttribute('aria-pressed', 'true')
-  // Junk values are ignored rather than trusted.
-  await page.goto('/house/afford?cash=abc&cpf=-5')
-  await expect(page.getByLabel('Cash you can put in')).toHaveValue('')
 })
 
 test('net worth history: one point a day, a change line on the home page, and a history page', async ({ page }) => {

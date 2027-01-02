@@ -206,7 +206,8 @@ export default function HouseMuchPage() {
     ...(num(purchasePrice) > 0 ? [] : [{ id: 'purchase-price', label: 'the price you paid' }]),
     ...(purchaseDate ? [] : [{ id: 'purchase-date', label: 'your purchase date' }]),
     ...(num(salePrice) > 0 ? [] : [{ id: 'sale-price', label: 'your sale price' }]),
-    ...(saleDate ? [] : [{ id: 'sale-date', label: 'your sale date' }]),
+    ...(!saleDate ? [{ id: 'sale-date', label: 'your sale date' }] : purchaseDate && saleDate <= purchaseDate ? [{ id: 'sale-date', label: 'a sale date after the day you bought' }] : []),
+    ...(num(purchasePrice) > 0 && num(loanTaken) > num(purchasePrice) ? [{ id: 'loan-taken', label: 'a loan no bigger than the price you paid' }] : []),
   ]
   const isReady = missing.length === 0
 
