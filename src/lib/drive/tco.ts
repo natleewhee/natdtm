@@ -79,6 +79,7 @@ export function estimateInsurance(omv: number | null, pureEV: boolean): number {
 // Rover Sport" contains neither "landrover" nor "land rover".
 const BRAND_ALIASES: Record<string, any> = {
   'range rover': 'landrover',
+  denza: 'byd',
 }
 
 // Guess a maintenance brand key from a car's display name by matching

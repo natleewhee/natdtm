@@ -219,10 +219,10 @@ Still open:
 
 - ~~**DriveReady guesses the COE category from OMV.**~~ Fixed: `coe` in
   `public/data/cars.json` is the real category, refreshed from LTA's price list.
-- **Some catalogue cars take the price of a different model.** `MATCH_TERMS` in
-  `src/lib/drive/lta-parse.ts` maps, for example, the Jimny to "Suzuki Vitara
-  Hybrid" and the 116 to "BMW 118i". Their names need to follow the row that
-  sets the price.
+- ~~**Some catalogue cars take the price of a different model.**~~ Fixed: each
+  car is matched only to its own model, and LTA's quoted models that were
+  missing are in the catalogue. Cars LTA doesn't quote keep an older dealer
+  price.
 
 ## New-year pass (2027-01-01)
 
