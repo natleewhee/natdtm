@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { calcRetirement } from './calc.ts'
-import { calcCpfAccess, withdrawableAt55 } from './access.ts'
+import { calcCpfAccess, withdrawableAt55, withdrawableAfter55 } from './access.ts'
 import { prevailingFRS } from './cpf.ts'
 
 const near = (a: number, b: number, tol = 1) => assert.ok(Math.abs(a - b) <= tol, `${a} ≈ ${b}`)
@@ -52,7 +52,7 @@ test('someone living off investments alone until 65 stays on track', () => {
 })
 
 test('retiring between 55 and 65 can spend only what is above the frozen FRS', () => {
-  const acc = { oaFinal: 200_000, saFinal: 100_000, maFinal: 0, investmentFinal: 50_000, frozenFRS: prevailingFRS(2026) }
+  const acc = { oaFinal: 79_600, saFinal: 220_400, maFinal: 0, investmentFinal: 50_000, frozenFRS: prevailingFRS(2026) }
   const a = calcCpfAccess({ retirementAge: 57, retirementYear: 2028, lifeExpectancy: 90, inflationRate: 0, investmentReturn: 0 }, acc, 2_000)
   near(a.spendableAtRetirement, 50_000 + 79_600)
   near(a.lockedAtRetirement, 220_400)
@@ -64,4 +64,14 @@ test('a foreigner earns no CPF contributions', () => {
   const r = calcRetirement({ ...BASE, isForeigner: true, startingOA: 0, startingSA: 0, startingMA: 0 })
   assert.equal(r.accumulation.cpfTotalFinal, 0)
   assert.ok(calcRetirement({ ...BASE, startingOA: 0, startingSA: 0, startingMA: 0 }).accumulation.cpfTotalFinal > 0)
+})
+
+test('after 55 the Retirement Account stays in, with its interest and top-ups', () => {
+  assert.equal(withdrawableAfter55(80_000, 220_400, 220_400), 80_000)
+  assert.equal(withdrawableAfter55(80_000, 270_000, 220_400), 80_000, 'interest above the FRS is not spendable')
+  assert.equal(withdrawableAfter55(30_000, 200_400, 220_400), 10_000, 'the OA fills the gap to the FRS first')
+  assert.equal(withdrawableAfter55(12_000, 100_000, 220_400), 5_000)
+  assert.equal(withdrawableAfter55(3_000, 100_000, 220_400), 3_000)
+  const r = calcRetirement({ ...BASE, currentAge: 54, retirementAge: 62 })
+  near(r.access.lockedAtRetirement, r.accumulation.saFinal)
 })

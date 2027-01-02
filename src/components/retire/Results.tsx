@@ -90,7 +90,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
             The money you can spend runs out at age {shortfallAge}
           </div>
           <div style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
-            When you stop work at {retirementAge}, you can spend {SGD(spendableAtRetirement)}. The other {SGD(lockedAtRetirement)} is in your CPF. Nothing can be withdrawn before 55. From 55 to 65 you can take out what is left after setting aside your Full Retirement Sum (or S$5,000, if that is more), and the rest starts paying out from 65.
+            When you stop work at {retirementAge}, you can spend {SGD(spendableAtRetirement)}. The other {SGD(lockedAtRetirement)} is in your CPF. Nothing can be withdrawn before 55. From 55 to 65 you can take out what is left after setting aside your Full Retirement Sum (or S$5,000, if that is more). The Retirement Account, with its interest and any top-ups, stays in and starts paying out from 65.
           </div>
         </div>
       )}
@@ -98,10 +98,10 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
       {rstuCappedAtAge != null && (
         <div style={{ background: C.amberBg, border: `1px solid ${C.amber}44`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>
           <div style={{ fontSize: C.sm, fontWeight: 700, color: C.amberText, marginBottom: 4 }}>
-            Your RSTU top-ups stop being accepted at age {rstuCappedAtAge}
+            Your RSTU top-ups {rstuCappedAtAge < 55 && retirementAge > 55 ? 'pause' : 'stop being accepted'} at age {rstuCappedAtAge}
           </div>
           <div style={{ fontSize: C.xs, color: C.muted, lineHeight: 1.6 }}>
-            That&apos;s when your Special Account is projected to hit your applicable Full Retirement Sum. CPF rejects (returns) top-ups beyond that ceiling, so contributions after this age aren&apos;t credited in this projection.
+            That&apos;s when your {rstuCappedAtAge >= 55 ? 'Retirement Account is projected to hit the year’s Enhanced Retirement Sum' : 'Special Account is projected to hit the year’s Full Retirement Sum'}. CPF rejects (returns) top-ups beyond that ceiling, which rises a little each year{rstuCappedAtAge < 55 && retirementAge > 55 ? ' and doubles from 55, when your top-ups count again' : ''}. Only what fits is credited in this projection.
           </div>
         </div>
       )}
@@ -125,7 +125,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
 
       {cpfLife && cpfLife.monthlyAtStart > 0 && (
         <ExploreSection title={`CPF LIFE from ${cpfLife.startAge}`}>
-          <Row label={`Retirement Account set aside at 55 (${cpfLife.year65 - 10})`} value={SGD(cpfLife.raAt55)} />
+          <Row label={retirementAge > 55 ? 'Your Retirement Account, as if set aside at 55' : `Retirement Account set aside at 55 (${cpfLife.year65 - 10})`} value={SGD(cpfLife.raAt55)} />
           <Row label={`Monthly payout from ${cpfLife.startAge} (${cpfLife.yearStart})`} value={SGD(cpfLife.monthlyAtStart)} bold tone="blue" />
           {cpfLife.startAge !== 65 && <Row label="If you start at 65" value={SGD(cpfLife.monthlyFrom65)} />}
           {cpfLife.startAge !== 70 && <Row label="If you start at 70" value={SGD(cpfLife.monthlyFrom70)} />}
@@ -133,7 +133,9 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
             <Row label={`Share of your ${SGD(Math.round(cpfLife.withdrawalAtStart))} a month at ${cpfLife.startAge}`} value={`${Math.round(cpfLife.shareOfWithdrawal * 100)}%`} />
           )}
           <p data-testid="cpf-life-note" style={{ fontSize: C.xs, color: C.faint, lineHeight: 1.6, marginTop: 10 }}>
-            An estimate read off CPF Board&apos;s own table for the Standard Plan, in {cpfLife.yearStart} dollars{cpfLife.startAge > 65 && cpfLife.startAge < 70 ? ', between its figures for 65 and 70' : ''}. It pays for life, but the Standard Plan doesn&apos;t rise with prices, so the verdict counts it at about {SGD(Math.round(cpfLife.valueInRetirementDollars))} a month in your first year of retirement. It assumes your OA and SA at 55 fill your Retirement Account up to the Full Retirement Sum ({SGD(Math.round(cpfLife.frs))}) and nothing is added after 55. Topping up to the Enhanced sum raises it; a property pledge lowers it. CPF&apos;s payout estimator gives your own figure.
+            An estimate read off CPF Board&apos;s own table for the Standard Plan, in {cpfLife.yearStart} dollars{cpfLife.startAge > 65 && cpfLife.startAge < 70 ? ', between its figures for 65 and 70' : ''}. It pays for life, but the Standard Plan doesn&apos;t rise with prices, so the verdict counts it at about {SGD(Math.round(cpfLife.valueInRetirementDollars))} a month in your first year of retirement. {retirementAge > 55
+              ? 'It follows what your Retirement Account holds when you stop work, or at 65 if that is sooner, top-ups included.'
+              : `It assumes your OA and SA at 55 fill your Retirement Account up to the Full Retirement Sum (${SGD(Math.round(cpfLife.frs))}) and nothing is added after 55.`} Topping up to the Enhanced sum raises it; a property pledge lowers it. CPF&apos;s payout estimator gives your own figure.
           </p>
         </ExploreSection>
       )}
@@ -152,7 +154,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         </div>
         <p style={{ fontSize: C.sm, color: C.muted, lineHeight: 1.6, margin: 0 }}>
           {maCappedAtAge != null
-            ? 'From this age on, new CPF contributions that would have gone to MediSave are redirected to your Special Account instead. MediSave itself keeps earning interest, but stops growing from new contributions.'
+            ? 'From this age on, new CPF contributions that would have gone to MediSave are redirected to your Special Account (from 55, your Retirement or Ordinary Account) instead. MediSave itself keeps earning interest, but stops growing from new contributions.'
             : 'Your projected MediSave balance stays below this cap for the whole projection, so no contributions get redirected.'}
           {' '}This is your Basic Healthcare Sum. It rises each year until you turn 65, then locks in for life at whatever it was that year.
         </p>

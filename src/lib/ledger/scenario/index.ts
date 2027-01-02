@@ -23,16 +23,25 @@ const TYPE_RANK: Record<string, number> = { 'sell-property': 0, 'buy-property': 
 // change at or past retirement is dropped by the projector, so it is
 // dropped (with a warning) here too, or the asset-mix line would diverge
 // from the liquid projection.
-function resolveTimeline(moves: any[] = [], retireYears = Infinity) {
+//
+// Homes are followed one by one, so a sale frees the payment of the home it
+// sells: `original` is today's, the rest were bought along the way. A sale
+// names its home by purchase date: one after this year can only be a later buy.
+type Home = { boughtYear: number; monthly: number; endYear: number; entry: Record<string, any> }
+
+function resolveTimeline(moves: any[] = [], retireYears = Infinity, currentYear = new Date().getFullYear()) {
   const sorted = [...moves].sort((a, b) => {
     const dy = (Number(a.year) || 0) - (Number(b.year) || 0)
     return dy !== 0 ? dy : (TYPE_RANK[a.type] ?? 2) - (TYPE_RANK[b.type] ?? 2)
   })
   const proceedsByYear = new Map()
-  const dated = []
+  const dated: Record<string, any>[] = []
+  const bought: Home[] = []
+  let originalSale: { year: number; instalment: number } | null = null
   const warnings: Record<string, any>[] = []
-  let property = undefined // undefined = unchanged from baseline; null = sold, no replacement
-  let mortgage = undefined
+  // undefined = unchanged from baseline; null = sold, no replacement
+  let property: { value: number; boughtYear: number } | null | undefined = undefined
+  let mortgage: Record<string, any> | null | undefined = undefined
 
   for (const move of sorted) {
     const year = Math.max(0, Math.trunc(Number(move.year) || 0))
@@ -74,15 +83,39 @@ function resolveTimeline(moves: any[] = [], retireYears = Infinity) {
       })
     }
 
-    if (d.propertyChange?.type === 'removed') { property = null; mortgage = null }
+    if (d.propertyChange?.type === 'removed') {
+      const entry = dated[dated.length - 1]
+      const purchaseYear = Number(String(move.inputs?.purchaseDate ?? '').slice(0, 4))
+      if (bought.length > 0 && (originalSale || purchaseYear > currentYear)) {
+        // The home whose purchase is nearest the date given.
+        const home = [...bought].sort((a, b) => Math.abs(currentYear + a.boughtYear - purchaseYear) - Math.abs(currentYear + b.boughtYear - purchaseYear))[0]
+        bought.splice(bought.indexOf(home), 1)
+        // Free what this home was costing, once: here, or when its loan ended.
+        if (home.endYear > year) { home.entry.payoff = undefined; entry.monthlyContribution = home.monthly }
+        else entry.monthlyContribution = 0
+      } else {
+        // Today's home: runScenario knows what it really costs a month.
+        originalSale ??= { year, instalment: d.monthlyContributionDelta }
+        entry.monthlyContribution = 0
+      }
+      const left = bought[bought.length - 1]
+      if (!left) { property = originalSale ? null : undefined; mortgage = originalSale ? null : undefined }
+      else { property = left.entry.property; mortgage = left.entry.mortgage }
+    }
     if (d.propertyChange?.type === 'set') {
+      const entry = dated[dated.length - 1]
       property = { value: d.propertyChange.value, boughtYear: year }
       mortgage = d.mortgageChange?.type === 'set' ? d.mortgageChange : null
+      Object.assign(entry, { property, mortgage })
+      bought.push({ boughtYear: year, monthly: -(d.monthlyContributionDelta || 0), endYear: payoffYear ?? Infinity, entry })
     }
   }
 
-  return { dated, warnings, property, mortgage }
+  return { dated, warnings, property, mortgage, originalSale }
 }
+
+/** Years left as a year to act on: under half a year still ends, next year. 0 = unknown. */
+const wholeYears = (v: unknown) => (Number(v) > 0 ? Math.max(1, Math.round(Number(v))) : 0)
 
 // The enough / tight / short verdict. Exposed so the surface can re-label
 // an already-solved band against a live reference without re-running the
@@ -104,14 +137,40 @@ export function labelRead(bandBase: number, bandConservative: number, reference:
 //   housingOaMonthly, housingOaUntilAge, swr }
 export function runScenario(baseState: Record<string, any> = {}, scenario: Record<string, any> = {}, bundles: Record<string, any> = {}, retireAssumptions: Record<string, any> = {}, reference = 0) {
   const retireYears = Math.max(0, Math.round((retireAssumptions.retirementAge || 0) - (retireAssumptions.currentAge || 0)))
-  const { dated, warnings, property: propChange, mortgage: mortChange } = resolveTimeline(scenario.moves || [], retireYears)
+  const { dated, warnings, property: propChange, mortgage: mortChange, originalSale } = resolveTimeline(scenario.moves || [], retireYears, retireAssumptions.currentYear)
 
   // Current car / personal loans: when they finish, that monthly payment
   // frees up for investing. Applies to every path including the baseline.
   const loanMonthly = baseState.currentLoans?.monthly || 0
-  const loanYearsLeft = Math.round(baseState.currentLoans?.yearsLeft || 0)
-  if (loanMonthly > 0 && loanYearsLeft > 0 && loanYearsLeft < retireYears) {
-    dated.push({ year: loanYearsLeft, investmentLump: 0, cash: 0, cpfOa: 0, monthlyContribution: loanMonthly })
+  const loanYearsLeft = wholeYears(baseState.currentLoans?.yearsLeft)
+  const ending: { year: number; monthly: number }[] = []
+  if (loanMonthly > 0 && loanYearsLeft > 0 && loanYearsLeft < retireYears) ending.push({ year: loanYearsLeft, monthly: loanMonthly })
+
+  // Today's home loan frees its cash part once: when it ends, or when the home
+  // is sold if that comes first. What CPF pays of it was never cash.
+  const homeLoan = baseState.currentMortgage
+  let housingOaMonthly = retireAssumptions.housingOaMonthly || 0
+  let housingOaUntilAge = retireAssumptions.housingOaUntilAge ?? null
+  const homeEnds = homeLoan?.paidOff ? 0 : wholeYears(homeLoan?.yearsLeft) || Infinity
+  const known = homeLoan?.monthly > 0 || housingOaMonthly > 0
+  if (originalSale && originalSale.year < homeEnds) {
+    // With no loan on record, the sale's own figures say what it was costing.
+    const freed = homeLoan && known ? homeLoan.monthly : Math.max(0, originalSale.instalment - housingOaMonthly)
+    ending.push({ year: originalSale.year, monthly: freed })
+  } else if (homeLoan?.monthly > 0 && homeEnds < retireYears) {
+    ending.push({ year: homeEnds, monthly: homeLoan.monthly })
+  }
+  if (originalSale) {
+    const soldAt = (retireAssumptions.currentAge || 0) + originalSale.year
+    if (housingOaUntilAge == null || housingOaUntilAge > soldAt) housingOaUntilAge = soldAt
+  }
+  if (homeLoan?.paidOff) housingOaMonthly = 0
+  // Someone spending more than they bring home has nothing to invest until the
+  // freed payment has covered that gap.
+  let gap = baseState.monthlyShortfall || 0
+  for (const e of ending.sort((a, b) => a.year - b.year)) {
+    dated.push({ year: e.year, investmentLump: 0, cash: 0, cpfOa: 0, monthlyContribution: Math.max(0, e.monthly - gap) })
+    gap = Math.max(0, gap - e.monthly)
   }
 
   // Which property is held at retirement, and from when.
@@ -140,8 +199,8 @@ export function runScenario(baseState: Record<string, any> = {}, scenario: Recor
     investmentMonthly: retireAssumptions.investmentMonthly || 0,
     rstuAmount: retireAssumptions.rstuAmount || 0,
     rstuFrequency: retireAssumptions.rstuFrequency || 'monthly',
-    housingOaMonthly: retireAssumptions.housingOaMonthly || 0,
-    housingOaUntilAge: retireAssumptions.housingOaUntilAge ?? null,
+    housingOaMonthly,
+    housingOaUntilAge,
   }
 
   const band: Record<string, any> = {}
@@ -170,7 +229,7 @@ export function runScenario(baseState: Record<string, any> = {}, scenario: Recor
     // and its payout is income from 65.
     const life = retireAssumptions.isForeigner ? null : cpfLifeFromRetirementBalances({
       currentAge: projAssumptions.currentAge, retirementAge: projAssumptions.retirementAge, currentYear: projAssumptions.currentYear,
-      oa: proj.oaFinal, sa: proj.saFinal, ma: proj.maFinal,
+      oa: proj.oaFinal, sa: proj.saFinal, ma: proj.maFinal, saAt65: proj.saAt65,
     })
     const { monthly } = solveSustainableWithdrawal(Math.max(0, liquidBase - (life?.committed ?? 0)), {
       cpfLifeMonthly: life?.monthlyFrom65 ?? 0,

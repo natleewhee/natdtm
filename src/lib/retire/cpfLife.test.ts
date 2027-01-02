@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { estimateCpfLife, projectRaAt55, payoutAtStartAge, CPF_LIFE_TABLE_2026, CPF_LIFE_RA_GROWTH_55_TO_65 } from './cpfLife.ts'
+import { estimateCpfLife, projectRaAt55, raFromRetirementBalance, cpfLifeFromRetirementBalances, payoutAtStartAge, CPF_LIFE_TABLE_2026, CPF_LIFE_RA_GROWTH_55_TO_65 } from './cpfLife.ts'
 import { calcRetirement } from './calc.ts'
 import { prevailingFRS, CPF_FRS_BASE } from './cpf.ts'
 
@@ -27,18 +27,18 @@ test('a later cohort at its own FRS gets the FRS payout scaled by the same growt
 })
 
 test('RA at 55 is OA + SA up to the FRS, grown to 55 on interest when retiring early', () => {
-  const full = projectRaAt55({ currentAge: 40, currentYear: 2027, at55: { oa: 300_000, sa: 200_000 } })
+  const full = projectRaAt55({ currentAge: 40, currentYear: 2027, atRetirement: { oa: 300_000, sa: 200_000, ma: 0, age: 55 } })
   assert.equal(full?.year55, 2042)
   assert.equal(Math.round(full!.raAt55), Math.round(prevailingFRS(2042)))
-  const part = projectRaAt55({ currentAge: 40, currentYear: 2027, at55: { oa: 30_000, sa: 50_000 } })
+  const part = projectRaAt55({ currentAge: 40, currentYear: 2027, atRetirement: { oa: 30_000, sa: 50_000, ma: 0, age: 55 } })
   assert.equal(part?.raAt55, 80_000)
   const early = projectRaAt55({ currentAge: 40, currentYear: 2027, atRetirement: { oa: 20_000, sa: 40_000, ma: 30_000, age: 50 } })
   assert.ok(early!.raAt55 > 60_000 && early!.raAt55 < 80_000)
-  assert.equal(projectRaAt55({ currentAge: 66, currentYear: 2027, saNow: 300_000 }), null)
+  assert.equal(raFromRetirementBalance({ currentAge: 66, currentYear: 2027, age: 66, sa: 300_000 }), null)
 })
 
 test('someone already 60 has their SA read as the RA and discounted back to 55', () => {
-  const r = projectRaAt55({ currentAge: 60, currentYear: 2027, saNow: 220_400 * Math.sqrt(CPF_LIFE_RA_GROWTH_55_TO_65) })
+  const r = raFromRetirementBalance({ currentAge: 60, currentYear: 2027, age: 60, sa: 220_400 * Math.sqrt(CPF_LIFE_RA_GROWTH_55_TO_65) })
   assert.equal(Math.round(r!.raAt55), 220_400)
   assert.equal(r!.year55, 2022)
 })
@@ -55,8 +55,9 @@ test('calcRetirement reports CPF LIFE beside the verdict and leaves the verdict 
   assert.equal(r.cpfLife!.year65, 2057)
   assert.ok(r.cpfLife!.monthlyFrom65 > 1_000)
   assert.ok(r.cpfLife!.shareOfWithdrawal > 0 && r.cpfLife!.shareOfWithdrawal < 2)
-  // The RA can't exceed that cohort's FRS by default, so neither can the payout exceed the FRS payout.
-  assert.ok(r.cpfLife!.raAt55 <= r.cpfLife!.frs + 1)
+  // Without top-ups the RA can't exceed that cohort's FRS. Read back from 60 on
+  // CPF's rounded growth figure, it lands within half a percent of it.
+  assert.ok(Math.abs(r.cpfLife!.raAt55 / r.cpfLife!.frs - 1) < 0.005)
   assert.equal(calcRetirement({ ...inputs, isForeigner: true, startingOA: 0, startingSA: 0, startingMA: 0 }).cpfLife, null)
 })
 
@@ -127,4 +128,38 @@ test('RetireWell: a later CPF LIFE start pays more a month, from later, and the 
   const at = (rows: { age: number, balance: number }[], age: number) => rows.find((r) => r.age === age)?.balance ?? 0
   assert.equal(at(d70, 65), at(d65, 65))
   assert.ok(at(d70, 70) < at(d65, 70))
+})
+
+const WORKING = {
+  currentAge: 57, retirementAge: 65, lifeExpectancy: 90, currentYear: 2027, salary: 7_000, salaryGrowthRate: 2,
+  startingOA: 60_000, startingSA: 120_000, startingMA: 60_000, investmentStart: 100_000, investmentMonthly: 500,
+  investmentReturn: 3, desiredMonthlyWithdrawal: 3_000, inflationRate: 2.5, swr: 3,
+}
+
+test('between 55 and 64, work still to come and top-ups raise the CPF LIFE payout', () => {
+  const stopNow = calcRetirement({ ...WORKING, retirementAge: 58 }).cpfLife!
+  const workOn = calcRetirement(WORKING).cpfLife!
+  const topUps = calcRetirement({ ...WORKING, rstuAmount: 24_000, rstuFrequency: 'annual' }).cpfLife!
+  assert.ok(workOn.monthlyFrom65 > stopNow.monthlyFrom65)
+  assert.ok(topUps.monthlyFrom65 > workOn.monthlyFrom65 + 300)
+})
+
+test('RetireWell and the MyLedger planner read the same CPF LIFE from the same balances', () => {
+  for (const [currentAge, retirementAge] of [[35, 50], [35, 55], [35, 60], [54, 62], [57, 65], [57, 68]]) {
+    const r = calcRetirement({ ...WORKING, currentAge, retirementAge })
+    const a = r.accumulation
+    const planner = cpfLifeFromRetirementBalances({
+      currentAge, retirementAge, currentYear: 2027, oa: a.oaFinal, sa: a.saFinal, ma: a.maFinal,
+      saAt65: a.timeline.find((t: any) => t.age >= 64.95)?.sa,
+    })!
+    assert.equal(planner.monthlyFrom65, r.cpfLife!.monthlyFrom65, `${currentAge} to ${retirementAge}`)
+    assert.ok(Math.abs(planner.committed - r.cpfLife!.committedAtRetirement) < 1)
+  }
+})
+
+test('money added to the Retirement Account after 65 stays in the pot you draw on', () => {
+  const at = (rstuAmount: number) => calcRetirement({ ...WORKING, currentAge: 64, retirementAge: 67, rstuAmount, rstuFrequency: 'annual' })
+  const plain = at(0), topped = at(20_000)
+  assert.ok(topped.accumulation.saFinal - topped.cpfLife!.committedAtRetirement > 40_000)
+  assert.ok(topped.target.gap! < plain.target.gap! - 30_000)
 })

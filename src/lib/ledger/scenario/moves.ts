@@ -58,6 +58,8 @@ function resolveSell(move: Record<string, any>) {
   d.cashDelta += sale.cashProceeds
   d.cpfOaDelta += sale.totalCPFRefund
   // The mortgage instalment this property was costing is freed for investing.
+  // The timeline (index.ts) corrects this when it knows what was really being
+  // paid, or that the loan had already ended.
   d.monthlyContributionDelta += sale.monthlyInstalment || 0
   d.propertyChange = { type: 'removed' }
   d.mortgageChange = { type: 'cleared' }
@@ -96,6 +98,11 @@ function resolveBuy(move: Record<string, any>, context: Record<string, any>) {
     tenureYears: Number(inp.newLoanTenure) || 0,
   }
   d.propertyChange = { type: 'set', value: Number(inp.newPrice) || 0 }
+  // When the loan is paid off its instalment is freed for investing.
+  const tenure = Number(inp.newLoanTenure) || 0
+  if (tenure > 0 && next.newMonthlyInstalment > 0) {
+    d.payoff = { year: (Number(move.year) || 0) + Math.round(tenure), monthlyContributionDelta: next.newMonthlyInstalment }
+  }
   return d
 }
 

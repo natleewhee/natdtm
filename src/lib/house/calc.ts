@@ -204,7 +204,8 @@ export function calcSale(inputs: Record<string, any>): Record<string, any> {
   // history synthetically, which is exactly what breaks whenever reality
   // (a lump-sum repayment, CPF top-ups) deviated from a plain schedule.
   const saleIsInFuture = !!(saleDate && today < saleDate)
-  const asOfDate = saleIsInFuture ? today : saleDate
+  // A home not bought yet (a planned purchase) has no today's numbers: start at the purchase.
+  const asOfDate = !saleIsInFuture ? saleDate : purchaseDate && purchaseDate > today ? purchaseDate : today
   const monthsPurchaseToAsOf = yearsBetween(purchaseDate, asOfDate) * 12
   const monthsAsOfToSale = saleIsInFuture ? yearsBetween(asOfDate, saleDate) * 12 : 0
   const remainingTenureYears = Math.max(0, (Number(loanTenure) || 0) - yearsBetween(purchaseDate, asOfDate))

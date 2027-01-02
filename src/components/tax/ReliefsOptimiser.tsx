@@ -99,7 +99,7 @@ export default function ReliefsOptimiser({ inputs, tax }: { inputs?: any; tax?: 
             />
             <MoneyInput
               id="opt-ra-room" label="SA/RA room" grouped
-              hint="Full Retirement Sum minus your SA (or RA) balance. Blank assumes enough room."
+              hint="Full Retirement Sum minus your SA. From 55, Enhanced Retirement Sum minus your RA. Blank assumes enough room."
               value={raRoom} onChange={(e: any) => setRaRoom(e.target.value)}
             />
           </div>

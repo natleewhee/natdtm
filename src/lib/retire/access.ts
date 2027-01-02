@@ -34,6 +34,15 @@ export function withdrawableAt55(oaPlusSa: number, frs: number): number {
 }
 
 /**
+ * How much can be withdrawn once the Retirement Account exists (after 55). What
+ * the RA holds stays there, its interest and top-ups too, until payouts start;
+ * the OA is free once the RA holds the Full Retirement Sum.
+ */
+export function withdrawableAfter55(oa: number, ra: number, frs: number): number {
+  return Math.min(oa, Math.max(CPF_MIN_WITHDRAWAL, oa - Math.max(0, frs - ra)))
+}
+
+/**
  * Walks from retirement to 65 on money that can really be spent. Uses the
  * same yearly step as simulateDepletion (grow, then withdraw; withdrawals
  * escalate with inflation) so the two checks are comparable.
@@ -53,7 +62,10 @@ export function calcCpfAccess(inputs: Record<string, any>, accumulation: Record<
     return { shortfallAge: null, extraAtRetirement: 0, spendableAtRetirement: investments + cpf.oa + cpf.sa, lockedAtRetirement: 0 }
   }
 
-  const release = (age: number, year: number) => withdrawableAt55(cpf.oa + cpf.sa, accumulation.frozenFRS ?? prevailingFRS(year - Math.max(0, Math.floor(age - CPF_WITHDRAWAL_AGE))))
+  const release = (age: number, year: number) => {
+    const frs = accumulation.frozenFRS ?? prevailingFRS(year - Math.max(0, Math.floor(age - CPF_WITHDRAWAL_AGE)))
+    return retirementAge > CPF_WITHDRAWAL_AGE ? withdrawableAfter55(cpf.oa, cpf.sa, frs) : withdrawableAt55(cpf.oa + cpf.sa, frs)
+  }
   let released = retirementAge >= CPF_WITHDRAWAL_AGE
   const atOnce = released ? release(retirementAge, retirementYear) : 0
   const spendableAtRetirement = investments + atOnce

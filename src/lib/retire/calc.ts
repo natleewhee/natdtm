@@ -7,11 +7,11 @@
 
 import { fvAnnuityFactor } from '../shared/loan.ts'
 import { calcCpfAccess, type CpfAccess } from './access.ts'
-import { estimateCpfLife, projectRaAt55, payoutAtStartAge, CPF_LIFE_START_AGE_MIN, CPF_LIFE_START_AGE_MAX, type CpfLifeEstimate } from './cpfLife.ts'
+import { estimateCpfLife, projectRaAt55, raFromRetirementBalance, committedRa, payoutAtStartAge, CPF_LIFE_START_AGE_MIN, CPF_LIFE_START_AGE_MAX, type CpfLifeEstimate } from './cpfLife.ts'
 import {
   monthlyCpfContribution, monthlyCpfInterest, splitContribution, creditWithMaOverflow,
   formRetirementAccount, creditAfter55,
-  CPF_OW_CEILING, CPF_ANNUAL_CEILING, prevailingFRS, prevailingBHS,
+  CPF_OW_CEILING, CPF_ANNUAL_CEILING, prevailingFRS, prevailingBHS, topUpCeiling,
 } from './cpf.ts'
 
 // ─── Accumulation: now → retirement age ─────────────────────────────────
@@ -146,7 +146,7 @@ export function simulateAccumulation(inputs: Record<string, any>): Record<string
 
     const rstuThisMonth = rstuMonthlyAmount > 0 ? rstuMonthlyAmount : (isYearEnd ? rstuAnnualAmount : 0)
     if (rstuThisMonth > 0) {
-      const room = Math.max(0, effectiveFRS - balances.sa)
+      const room = Math.max(0, topUpCeiling(ageNow, yearNow) - balances.sa)
       const credited = Math.min(rstuThisMonth, room)
       balances.sa += credited
       if (credited < rstuThisMonth && rstuCappedAtAge == null) rstuCappedAtAge = Math.round(ageNow * 10) / 10
@@ -351,14 +351,17 @@ export function calcCpfLifeFor(inputs: Record<string, any>, accumulation: Record
   const { currentAge = 0, retirementAge = 0, currentYear = new Date().getFullYear(), inflationRate = 2.5, desiredMonthlyWithdrawal = 0 } = inputs
   if (inputs.isForeigner) return null
   const tl: any[] = accumulation.timeline || []
-  const entry55 = currentAge < 55 && retirementAge >= 55 ? tl.find((t) => t.age >= 55 - 0.05) : null
-  const ra = projectRaAt55({
+  // Working past 55, contributions, top-ups and interest keep building the RA
+  // (held in `sa`), so the payout follows what it holds when work stops, or at
+  // 65 when that comes first. The same reading as MyLedger's planner.
+  const at65 = retirementAge > 65 ? tl.find((t) => t.age >= 65 - 0.05) : null
+  const ra = currentAge >= 55 || retirementAge > 55 ? raFromRetirementBalance({
+    currentAge, currentYear, age: Math.min(65, retirementAge), sa: at65 ? at65.sa : accumulation.saFinal || 0,
+  }) : projectRaAt55({
     currentAge, currentYear,
-    at55: entry55 ? { oa: entry55.oa, sa: entry55.sa } : null,
-    atRetirement: currentAge < 55 && retirementAge < 55
+    atRetirement: currentAge < 55
       ? { oa: accumulation.oaFinal || 0, sa: accumulation.saFinal || 0, ma: accumulation.maFinal || 0, age: retirementAge }
       : null,
-    saNow: inputs.startingSA,
   })
   if (!ra || !(ra.raAt55 > 0)) return null
   const est = estimateCpfLife(ra.raAt55, ra.year55)
@@ -367,12 +370,12 @@ export function calcCpfLifeFor(inputs: Record<string, any>, accumulation: Record
   const infl = 1 + (Number(inflationRate) || 0) / 100
   const withdrawalAtStart = (Number(desiredMonthlyWithdrawal) || 0) * Math.pow(infl, Math.max(0, startAge - currentAge))
 
-  // Retiring at 55 or later, the RA (held in `sa`) is what CPF LIFE is bought
-  // with. Retiring earlier, the part of OA + SA that will form it at 55, taken
+  // Retiring after 55, the RA (held in `sa`) is what CPF LIFE is bought
+  // with. Retiring by 55, the part of OA + SA that will form it at 55, taken
   // back to retirement on the RA's 4%.
   const oaSa = (accumulation.oaFinal || 0) + (accumulation.saFinal || 0)
-  const committedAtRetirement = retirementAge >= 55 || currentAge >= 55
-    ? Math.min(oaSa, accumulation.saFinal || 0)
+  const committedAtRetirement = retirementAge > 55 || currentAge >= 55
+    ? Math.min(oaSa, committedRa(accumulation.saFinal || 0, at65?.sa, retirementAge, startAge))
     : Math.min(oaSa, ra.raAt55 / Math.pow(1.04, 55 - retirementAge))
 
   // The payout in retirement-year dollars, then its average real value over the
