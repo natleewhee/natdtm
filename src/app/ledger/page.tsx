@@ -215,6 +215,7 @@ export default function MyLedgerPage() {
       lifeExpectancy: num(assumptions.lifeExpectancy) || 90,
       salary: num(assumptions.salary),
       salaryGrowthRate: num(assumptions.salaryGrowthRate),
+      mortgageYearsLeft: num(position.mortgageYearsLeft),
     })
     const sharedSig = JSON.stringify({ baseState, retireAssumptions, bundles })
 

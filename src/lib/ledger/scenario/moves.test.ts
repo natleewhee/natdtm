@@ -61,6 +61,7 @@ test('buy-property with no same-year sell draws entirely from cash and carries t
   assert.equal(d.cashDelta, -next.fundsRequired)
   assert.equal(d.mortgageChange.principal, 1_050_000)
   assert.equal(d.monthlyContributionDelta, -next.newMonthlyInstalment)
+  assert.deepEqual(d.payoff, { year: 25, monthlyContributionDelta: next.newMonthlyInstalment }, 'the loan ends')
 })
 
 test('an upgrade (sell + buy at one year) spends the CPF refund from exactly one place', () => {

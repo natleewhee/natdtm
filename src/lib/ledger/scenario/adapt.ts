@@ -4,7 +4,7 @@
 // Kept separate from the page so the mapping is unit-testable and shared
 // by /ledger and the /ledger/preview slice. Pure — no React, no fetch.
 
-import { buildBaselineState, calcInvestmentCapacity } from '../calc.ts'
+import { buildBaselineState, calcInvestmentCapacity, calcMonthlySurplus } from '../calc.ts'
 import { calcMonthlyInstalment } from '../../house/calc.ts'
 import { checkFreshness } from '../../shared/freshness.ts'
 import { parseMoney } from '../../shared/money.ts'
@@ -131,9 +131,19 @@ export function buildScenarioBaseState(myNumbers: any, position: Record<string, 
     // Held flat — feeds the net-worth line and asset mix only, never the
     // withdrawal headline (same treatment as property, KD3).
     carValue: Math.max(0, pick(p.carValue, b.car?.carValue)),
-    // Current car / personal loan payments. Today's "monthly invested"
+    // The home loan and the car / personal loan payments. Today's "monthly invested"
     // already accounts for them; what the projection would otherwise miss
     // is the step-UP in capacity when they finish.
+    // Spending above take-home today: a loan that ends covers this first.
+    monthlyShortfall: Math.max(0, -calcMonthlySurplus(b)),
+    currentMortgage: {
+      // The cash part only: what CPF pays never came out of "monthly invested".
+      monthly: Math.max(0, (house?.monthlyInstalment || 0) - (house?.cpfServicing || 0)),
+      // Typed as nothing owed: the payment is free from today.
+      paidOff: p.mortgageBalance !== '' && p.mortgageBalance != null && num(p.mortgageBalance) === 0,
+      // Unknown means it runs to retirement, as in the Capacity section.
+      yearsLeft: Math.max(0, pick(p.mortgageYearsLeft, house?.tenureRemaining)),
+    },
     currentLoans: {
       monthly: Math.max(0, pick(p.loansMonthly, b.car?.monthlyInstalment)),
       yearsLeft: Math.max(0, pick(p.loansYearsLeft, b.car?.tenureRemaining)),
@@ -149,7 +159,7 @@ export function buildRetireAssumptions(myNumbers: Record<string,any>, fields: Re
   // come out of the OA balance here, until the loan ends.
   const base = buildBaselineState(myNumbers)
   const cpfServicing = base.house?.cpfServicing || 0
-  const loanYearsLeft = base.house?.tenureRemaining || DEFAULT_MORTGAGE_TENURE
+  const loanYearsLeft = Math.max(1, Math.round(fields.mortgageYearsLeft || base.house?.tenureRemaining || DEFAULT_MORTGAGE_TENURE))
   return {
     currentAge: fields.currentAge || 0,
     retirementAge: fields.retirementAge || 0,

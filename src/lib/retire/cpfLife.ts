@@ -83,35 +83,23 @@ export function payoutAtStartAge(from65: number, from70: number, startAge: numbe
 }
 
 /**
- * The Retirement Account a projection would set aside at 55: OA + SA at 55,
- * up to the cohort's Full Retirement Sum (the default without a property
- * pledge or a top-up to the Enhanced sum). Needs the balances at 55 or, for
- * someone who stops work earlier, at retirement (grown to 55 on CPF interest
- * alone). For someone already 55 or older, `saNow` is read as their RA and
- * discounted back to 55 on CPF's own growth. Returns null past 65, when
- * payouts have already started.
+ * The Retirement Account set aside at 55 by someone who stops work by then:
+ * OA + SA at 55, up to the cohort's Full Retirement Sum (the default without a
+ * property pledge or a top-up to the Enhanced sum), from the balances at
+ * retirement grown to 55 on CPF interest alone. Working past 55 is read by
+ * raFromRetirementBalance. Returns null from 55 on.
  */
 export function projectRaAt55(p: {
   currentAge: number, currentYear: number,
-  /** OA and SA at 55, when the projection reaches 55 while working. */
-  at55?: { oa: number, sa: number } | null
   /** OA and SA at retirement, when retiring before 55. */
   atRetirement?: { oa: number, sa: number, ma: number, age: number } | null
-  /** Current SA (read as the Retirement Account from 55). */
-  saNow?: number
 }): { raAt55: number, year55: number } | null {
   const { currentAge, currentYear } = p
-  if (currentAge >= 65) return null
-  if (currentAge >= 55) {
-    const yearsSince55 = currentAge - 55
-    const raAt55 = (Number(p.saNow) || 0) / Math.pow(CPF_LIFE_RA_GROWTH_55_TO_65, yearsSince55 / 10)
-    return { raAt55, year55: currentYear - Math.floor(yearsSince55) }
-  }
+  if (currentAge >= 55) return null
   const year55 = currentYear + Math.ceil(55 - currentAge)
   const frs = prevailingFRS(year55)
   let total: number
-  if (p.at55) total = p.at55.oa + p.at55.sa
-  else if (p.atRetirement) {
+  if (p.atRetirement) {
     const b = { oa: p.atRetirement.oa, sa: p.atRetirement.sa, ma: p.atRetirement.ma }
     const months = Math.max(0, Math.round((55 - p.atRetirement.age) * 12))
     for (let m = 0; m < months; m++) {
@@ -124,25 +112,50 @@ export function projectRaAt55(p: {
 }
 
 /**
+ * The Retirement Account at 55 behind an RA holding `sa` at `age` (56 to 65),
+ * read back on CPF's own growth. Null for someone already 65, when payouts
+ * have started.
+ */
+export function raFromRetirementBalance(p: { currentAge: number, currentYear: number, age: number, sa: number }): { raAt55: number, year55: number } | null {
+  if (p.currentAge >= 65) return null
+  const since55 = Math.min(65, p.age) - 55
+  return {
+    raAt55: Math.max(0, Number(p.sa) || 0) / Math.pow(CPF_LIFE_RA_GROWTH_55_TO_65, since55 / 10),
+    year55: p.currentAge >= 55 ? p.currentYear - Math.floor(p.currentAge - 55) : p.currentYear + Math.ceil(55 - p.currentAge),
+  }
+}
+
+/**
+ * The part of an RA that CPF LIFE uses up. Work past 65 and the payout is set
+ * by the RA at 65, grown to the start age; what was added since stays yours.
+ */
+export function committedRa(sa: number, saAt65: number | null | undefined, retirementAge: number, startAge = 65): number {
+  if (!(retirementAge > 65) || saAt65 == null) return sa
+  return Math.min(sa, saAt65 * Math.pow(1.04, Math.max(0, Math.min(startAge, retirementAge) - 65)))
+}
+
+/**
  * CPF LIFE from OA / SA balances at retirement, for callers that have no
- * month-by-month timeline (the MyLedger scenario planner). Retiring at 55 or
- * later, `sa` is already the RA (see formRetirementAccount) and is read back
- * to 55 on CPF's own growth; retiring earlier, OA + SA are grown to 55 and
+ * month-by-month timeline (the MyLedger scenario planner). Retiring after
+ * 55, `sa` is already the RA (see formRetirementAccount) and is read back
+ * to 55 on CPF's own growth; retiring by then, OA + SA are grown to 55 and
  * capped at the FRS. `committed` is what leaves the drawdown pot: the RA, or
  * the part of OA + SA that will form it, in retirement-year dollars.
  */
 export function cpfLifeFromRetirementBalances(p: {
   currentAge: number, retirementAge: number, currentYear: number,
   oa: number, sa: number, ma: number,
+  /** The RA at 65, when work goes on past it: payouts are set then. */
+  saAt65?: number | null,
 }): { monthlyFrom65: number, committed: number } | null {
   const { currentAge, retirementAge, currentYear } = p
   const oa = Math.max(0, Number(p.oa) || 0), sa = Math.max(0, Number(p.sa) || 0)
   if (currentAge >= 65) return null
-  const yearAtRetirement = currentYear + Math.round(retirementAge - currentAge)
-  const ra = retirementAge >= 55
-    ? projectRaAt55({ currentAge: Math.min(retirementAge, 64.99), currentYear: yearAtRetirement, saNow: sa })
+  const formed = retirementAge > 55 || currentAge >= 55
+  const ra = formed
+    ? raFromRetirementBalance({ currentAge, currentYear, age: Math.min(65, retirementAge), sa: p.saAt65 ?? sa })
     : projectRaAt55({ currentAge, currentYear, atRetirement: { oa, sa, ma: Number(p.ma) || 0, age: retirementAge } })
   if (!ra || !(ra.raAt55 > 0)) return null
-  const committed = retirementAge >= 55 ? sa : Math.min(oa + sa, ra.raAt55 / Math.pow(1.04, 55 - retirementAge))
+  const committed = formed ? committedRa(sa, p.saAt65, retirementAge) : Math.min(oa + sa, ra.raAt55 / Math.pow(1.04, 55 - retirementAge))
   return { monthlyFrom65: estimateCpfLife(ra.raAt55, ra.year55).monthlyFrom65, committed }
 }
