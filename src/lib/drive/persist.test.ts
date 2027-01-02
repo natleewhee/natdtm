@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  serializeToParams, EMPTY_USED_FORM, deserializeFromParams, sanitizeState, deserializeFromJSON, mergeRestoredState,
+  serializeToParams, EMPTY_USED_FORM, deserializeFromParams, sanitizeState, deserializeFromJSON, mergeRestoredState, homeLoanDebt,
 } from './persist.ts'
 
 test('serializeToParams only sets params that differ from the default', () => {
@@ -95,4 +95,20 @@ test('an answer shared without its car does not show the reader their own car', 
   assert.equal(merged.conditionA, 'new')
   assert.equal(merged.carAId, null)
   assert.equal(merged.calculated, false)
+})
+
+test('existing debt follows the home loan until someone types or clears it', () => {
+  assert.equal(homeLoanDebt('', undefined, '2000'), '2000')
+  assert.equal(homeLoanDebt('2000', '2000', '2100'), '2100')
+  assert.equal(homeLoanDebt('2000', '2000', ''), '', 'home loan gone')
+  assert.equal(homeLoanDebt('2000', '2000', '2000'), null)
+  assert.equal(homeLoanDebt('2500', '2000', '2100'), null, 'typed')
+  assert.equal(homeLoanDebt('', '2000', '2100'), null, 'cleared')
+  assert.equal(homeLoanDebt('500', undefined, '2000'), null, 'saved before this existed')
+})
+
+test('a shared answer without debts does not take on yours', () => {
+  const mine = { existingDebtRaw: '2000', homeLoanFilled: '2000' }
+  assert.equal(mergeRestoredState(mine, { calculated: true, carAId: 'x' }).existingDebtRaw, '')
+  assert.equal(mergeRestoredState(mine, { calculated: true, carAId: 'x', existingDebtRaw: '300' }).existingDebtRaw, '300')
 })

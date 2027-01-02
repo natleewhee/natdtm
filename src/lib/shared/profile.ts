@@ -24,6 +24,8 @@
 // existing flat data migrated into a single profile named "My Numbers".
 
 
+import { stampAge, withAgeToday } from './ages.ts'
+
 /** One profile's tool data, keyed by tool slot (house, drive, ...). */
 export type ProfileData = Record<string, any> & { version?: number }
 export type Profile = {
@@ -84,6 +86,9 @@ const EMPTY: ProfileData = {
   // keeps it. `inputs` only: no other tool reads these. No schema bump, as above.
   afford: null,
   renew: null,
+  // { place: { age, at (ms) } }: when each saved age was given, so it moves on by
+  // itself (src/lib/shared/ages.ts). No schema bump, as above.
+  ageAt: null,
 }
 
 function migrateV1(parsed: ProfileData) {
@@ -357,7 +362,7 @@ function getActiveProfile(store: Store): Profile {
 export function loadMyNumbers(): ProfileData {
   const store = loadStore()
   const active = getActiveProfile(store)
-  return active ? { ...EMPTY, ...active.data } : { ...EMPTY }
+  return active ? withAgeToday({ ...EMPTY, ...active.data }, Date.now()) : { ...EMPTY }
 }
 
 // Writes into the ACTIVE profile's data — every saveXNumbers/
@@ -368,7 +373,8 @@ function save(data: any) {
   const store = loadStore()
   const idx = store.profiles.findIndex((p) => p.id === store.activeProfileId)
   if (idx === -1) return false
-  store.profiles[idx] = { ...store.profiles[idx], data, updatedAt: Date.now() }
+  const now = Date.now()
+  store.profiles[idx] = { ...store.profiles[idx], data: stampAge(data, now), updatedAt: now }
   const ok = saveStore(store)
   if (ok && hasEventTarget()) window.dispatchEvent(new Event(NUMBERS_CHANGE_EVENT))
   return ok

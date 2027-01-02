@@ -8,7 +8,7 @@ import { calc, calcCeiling, resolveJointSharePct, COE_FALLBACK, COE_FALLBACK_AS_
 import { COE_ENDPOINT, CAR_CATALOG_ENDPOINT } from '@/lib/drive/endpoints'
 import { calcUsed } from '@/lib/drive/used-car'
 import { useDebounce } from '@/lib/drive/hooks'
-import { type UsedForm, EMPTY_USED_FORM, sameUsedCar, STORAGE_KEY, serializeToParams, deserializeFromParams, sanitizeState, deserializeFromJSON, mergeRestoredState } from '@/lib/drive/persist'
+import { type UsedForm, EMPTY_USED_FORM, sameUsedCar, STORAGE_KEY, serializeToParams, deserializeFromParams, sanitizeState, deserializeFromJSON, mergeRestoredState, homeLoanDebt } from '@/lib/drive/persist'
 import { loadGarage, saveGarage, makeGarageEntry, addEntry, removeEntry, renameEntry, defaultEntryName } from '@/lib/drive/garage'
 import { loadMyNumbers, saveToolInputs, loadToolInputs } from '@/lib/shared/profile'
 import { SectionDivider, MoneyInput, Segmented, PercentInput } from '@/components/shared/inputs'
@@ -92,6 +92,7 @@ export default function DriveReadyPage() {
   const [down,      setDown]      = useState('')
   const [existingDebtRaw, setExistingDebtRaw] = useState('')
   const [existingDebt,    setExistingDebt]    = useState('')
+  const [homeLoanFilled,  setHomeLoanFilled]  = useState('') // the home instalment last put in that field
   // Joint car loan: when set, only YOUR share of the instalment counts
   // against YOUR TDSR (see resolveJointSharePct/calc.js) — the instalment
   // itself is unchanged, it's just serviced by two incomes. 'income' mode
@@ -185,6 +186,15 @@ export default function DriveReadyPage() {
     const knownSalary = knownBasics(loadMyNumbers()).monthlySalary
     if (!restored.salaryRaw && knownSalary) { setSalaryRaw(knownSalary); setSalary(Number(knownSalary).toLocaleString('en-SG')) }
 
+    // Someone else's link is priced with their debts, not your home loan.
+    const house = loadMyNumbers().house
+    const homeLoan = house?.monthlyInstalment > 0 ? String(Math.round(house.monthlyInstalment)) : ''
+    if (Object.keys(fromUrl).length === 0) {
+      const debt = homeLoanDebt(restored.existingDebtRaw || '', restored.homeLoanFilled, homeLoan)
+      if (debt !== null) { setExistingDebtRaw(debt); setExistingDebt(debt ? Number(debt).toLocaleString('en-SG') : '') }
+    }
+    setHomeLoanFilled(homeLoan)
+
     setHasRestored(true)
   }, [])
 
@@ -200,7 +210,7 @@ export default function DriveReadyPage() {
   // to whichever profile is active, same as every other tool.
   useEffect(() => {
     if (!hasRestored) return
-    const state = { salaryRaw, downRaw, existingDebtRaw, isJointCarLoan, carShareMode, coBorrowerIncomeRaw, manualCarSharePctRaw, tenure, mode, carAId: carA?.id ?? null, carBId: carB?.id ?? null, customPriceA, customPriceB, calculated, conditionA, conditionB, usedFormA, usedFormB }
+    const state = { salaryRaw, downRaw, existingDebtRaw, isJointCarLoan, carShareMode, coBorrowerIncomeRaw, manualCarSharePctRaw, tenure, mode, carAId: carA?.id ?? null, carBId: carB?.id ?? null, customPriceA, customPriceB, calculated, conditionA, conditionB, usedFormA, usedFormB, homeLoanFilled }
     const ok = saveToolInputs('drive', state)
     // Only flash "Saved" when the write actually landed — saveToolInputs
     // returns false on a silently-swallowed quota/private-browsing failure.
@@ -211,7 +221,7 @@ export default function DriveReadyPage() {
     const qs = params.toString()
     window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname)
     try { window.sessionStorage.setItem(MIRROR_KEY, qs ? `?${qs}` : '') } catch {}
-  }, [hasRestored, salaryRaw, downRaw, existingDebtRaw, isJointCarLoan, carShareMode, coBorrowerIncomeRaw, manualCarSharePctRaw, tenure, mode, carA?.id, carB?.id, customPriceA, customPriceB, calculated, conditionA, conditionB, usedFormA, usedFormB])
+  }, [hasRestored, salaryRaw, downRaw, existingDebtRaw, isJointCarLoan, carShareMode, coBorrowerIncomeRaw, manualCarSharePctRaw, tenure, mode, carA?.id, carB?.id, customPriceA, customPriceB, calculated, conditionA, conditionB, usedFormA, usedFormB, homeLoanFilled])
 
   useEffect(() => {
     if (savedTick === 0) return
@@ -276,7 +286,7 @@ export default function DriveReadyPage() {
   const summarizeResult = (r: Record<string,any>|null) => r ? { name: r.car.name, price: r.car.price, monthly: r.monthly, totalCoo: r.totalCoo, verdict: r.verdict, tdsrExceeded: r.tdsrExceeded } : null
 
   const handleSaveToGarage = () => {
-    const inputs = { salaryRaw, downRaw, existingDebtRaw, tenure, mode, carAId: carA?.id ?? null, carBId: carB?.id ?? null, customPriceA, customPriceB, calculated: true }
+    const inputs = { salaryRaw, downRaw, existingDebtRaw, tenure, mode, carAId: carA?.id ?? null, carBId: carB?.id ?? null, customPriceA, customPriceB, calculated: true, homeLoanFilled }
     const summary = { carA: summarizeResult(rA), carB: summarizeResult(rB) }
     const name = defaultEntryName(carA?.name, mode === 'compare' ? carB?.name : null)
     const next = addEntry(garage, makeGarageEntry({ name, inputs, summary }))
@@ -284,7 +294,7 @@ export default function DriveReadyPage() {
     saveGarage(next)
   }
 
-  const handleLoadFromGarage = (entry: Record<string, any>) => { applyRestoredState(entry.inputs) }
+  const handleLoadFromGarage = (entry: Record<string, any>) => { applyRestoredState(entry.inputs); setHomeLoanFilled(entry.inputs.homeLoanFilled ?? '') }
 
   const handleDeleteFromGarage = (id: string) => {
     const next = removeEntry(garage, id)
@@ -388,7 +398,7 @@ export default function DriveReadyPage() {
               >
               <div>
                 <MoneyInput grouped id="debt-input" label="Existing Monthly Debt Payments (optional)" value={existingDebt} onChange={handleExistingDebt}
-                  hint="Other loans, credit cards and so on. They count against the bank's 55% TDSR limit alongside this car's instalment."/>
+                  hint={`${homeLoanFilled && existingDebtRaw === homeLoanFilled ? 'Filled with your home loan instalment. Add any other loans' : 'Home loan, other loans, credit cards and so on'}. They count against the bank's 55% TDSR limit alongside this car's instalment.`}/>
               </div>
 
               <div style={{marginTop:16}}>
