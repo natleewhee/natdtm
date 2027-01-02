@@ -17,7 +17,7 @@
 // and Node runtimes without a filesystem read.
 
 import { getSupabaseReadClient } from '@/lib/shared/supabase'
-import { dbRowToCar } from '@/lib/drive/carCatalog'
+import { mergeCatalog } from '@/lib/drive/carCatalog'
 import { repriceForToday } from '@/lib/drive/calc'
 import bundledCars from '../../../../../public/data/cars.json'
 
@@ -30,8 +30,6 @@ function latestOf(dates: any[]) {
   if (valid.length === 0) return null
   return new Date(Math.max(...valid.map((d) => d.getTime()))).toISOString()
 }
-
-const bundledById = new Map<string, Record<string, any>>(bundledCars.cars.map((c: Record<string, any>) => [c.id, c]))
 
 export async function GET() {
   const supabase = getSupabaseReadClient()
@@ -71,17 +69,8 @@ export async function GET() {
 
   return Response.json({
     source: 'supabase',
-    // The bundled snapshot says which car each id is: the table has no column
-    // for the COE category or the month a price was quoted for, and its names
-    // only follow cars.json after the next refresh. Prices come from the table.
-    cars: data.map((row) => {
-      const bundled = bundledById.get(row.id)
-      const car = dbRowToCar(row)
-      if (!bundled) return repriceForToday(car)
-      const { name, short, type, vesBand, coe, pricedFor } = bundled
-      return repriceForToday({ ...car, name, short, type, vesBand, coe, pricedFor })
-    }),
-    updatedAt: latestOf(data.map(row => row.updated_at)),
+    cars: mergeCatalog(data, bundledCars.cars, bundledCars._meta?.updated ?? '').map((c) => repriceForToday(c)),
+    updatedAt: latestOf([...data.map(row => row.updated_at), bundledCars._meta?.updated]),
     checkedAt: new Date().toISOString(),
   })
 }

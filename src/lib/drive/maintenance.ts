@@ -21,6 +21,7 @@ export const MAINTENANCE_BY_BRAND: Record<string, any> = {
   xpeng:      { label: 'Xpeng',          annualService: 400,  tier: 'chinese_ev'},
   zeekr:      { label: 'Zeekr',          annualService: 400,  tier: 'chinese_ev'},
   gac:        { label: 'GAC Aion',       annualService: 380,  tier: 'chinese_ev'},
+  leapmotor:  { label: 'Leapmotor',      annualService: 400,  tier: 'chinese_ev'},
   deepal:     { label: 'Deepal',         annualService: 380,  tier: 'chinese_ev'},
   smart:      { label: 'smart',          annualService: 500,  tier: 'chinese_ev'},
   chery:      { label: 'Chery',          annualService: 420,  tier: 'chinese_ev'},

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { deflateSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import {
-  buildPriceMaps, matchToId, isLowCoverage, MIN_COVERAGE, getPdfNumbers, extractPdfText,
+  MATCH_TERMS, buildPriceMaps, matchToId, isLowCoverage, MIN_COVERAGE, getPdfNumbers, extractPdfText,
   parseLTARows,
 } from './lta-parse.ts'
 
@@ -260,15 +260,37 @@ test('Oct 2026 layout: a row with no distributor quote (four dashes) is skipped'
 // Each of these LTA names used to land on a different car's catalog id
 // (Oct 2026 dry run): a cheaper sibling won the "cheapest trim" pick.
 test('matchToId: sibling models no longer borrow another car id', () => {
-  assert.equal(matchToId('honda step wgn 2.0 e:hev spada'), null)
+  assert.equal(matchToId('honda step wgn 2.0 e:hev spada'), 'stepwgn')
   assert.equal(matchToId('honda zr-v 2.0 e:hev'), 'zrv')
   assert.equal(matchToId('kia ev5 earth long range'), null)
   assert.equal(matchToId('subaru solterra xt'), null)
   assert.equal(matchToId('toyota lexus lm350h luxury'), null)
-  assert.equal(matchToId('nissan kicks premium plus 1.2l e-power'), null)
-  assert.equal(matchToId('byd seal 6 premium'), null)
-  assert.equal(matchToId('byd sealion 8 dynamic dm-i'), null)
+  assert.equal(matchToId('nissan kicks premium plus 1.2l e-power'), 'nisankicks')
+  assert.equal(matchToId('byd seal 6 premium'), 'bydseal6')
+  assert.equal(matchToId('byd sealion 8 dynamic dm-i'), 'bydsealion8')
   assert.equal(matchToId('byd seal premium'), 'bydseal')
-  assert.equal(matchToId('byd denza d9 elite'), null)
+  assert.equal(matchToId('byd denza d9 elite'), 'denzad9')
   assert.equal(matchToId('volvo es90 plus'), null)
+})
+
+// Nov 2026 list: the cheapest row used to price a car of another name.
+test('matchToId: a car is priced only by its own model', () => {
+  const cases: Record<string, string | null> = {
+    'suzuki jimny 1.5 glx at': 'suzujimny', 'suzuki vitara 1.5 hybrid': 'suzuvitara', 'suzuki e_vitara (49kwh)': 'suzuevitara',
+    'honda civic 2.0l dohc i-vtec e:hev': 'civic',
+    'b.m.w. 116 mspt aled': 'bmw118', 'b.m.w. 216 gc mspt aled': 'bmw216', 'b.m.w. 216i active tourer inspiring': 'bmw216at',
+    'b.m.w. x1 sdrive16 mspt aled': 'bmwx1', 'b.m.w. x2 sdrive16 mspt aled': 'bmwx2', 'b.m.w. ix2 edrive20 mspt aled': 'bmwix2',
+    'mercedes benz cla 180 progressive ln': 'mera200', 'mercedes benz cla 200 progressive ln': 'mercla200ev', 'mercedes benz cla 200 amg ln sport': 'mercla200',
+    'mercedes benz amg cle 53 coupe psr': null, 'mercedes benz glb 200 progressive ev': 'merglbev',
+    'byd seal 6 dynamic dm-i': 'bydseal6dmi', 'byd seal 6 premium dmi': 'bydseal6dmi', 'byd seal 6 dynamic': 'bydseal6', 'byd sealion 6 dmi': 'bydsealion6',
+    'xpeng x9 pro': null, 'mini jcw countryman all4': null, 'toyota lexus rx500 hev f-sport': null,
+  }
+  for (const [name, id] of Object.entries(cases)) assert.equal(matchToId(name), id, name)
+})
+
+test('every match term belongs to a car in the catalogue', () => {
+  const { cars } = JSON.parse(readFileSync(new URL('../../../public/data/cars.json', import.meta.url), 'utf8'))
+  const ids = new Set(cars.map((c: { id: string }) => c.id))
+  assert.equal(ids.size, cars.length)
+  assert.deepEqual(Object.keys(MATCH_TERMS).filter((id) => !ids.has(id)), [])
 })

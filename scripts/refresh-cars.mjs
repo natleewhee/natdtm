@@ -28,7 +28,7 @@ import {
   getPdfNumbers, extractPdfText, parseLTARows, buildPriceMaps, matchToId, isLowCoverage, MIN_COVERAGE,
 } from '../src/lib/drive/lta-parse.ts'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { withCategoryAndLoan } from '../src/lib/drive/calc.ts'
+import { withCategoryAndLoan, withRebateBand } from '../src/lib/drive/calc.ts'
 import { carToDbRow } from '../src/lib/drive/carCatalog.ts'
 import { getSupabaseWriteClient } from '../src/lib/shared/supabase.ts'
 
@@ -210,8 +210,9 @@ async function main() {
       car.omv = omvMap[car.id]
       changed = true
     }
-    if (vesMap[car.id] !== undefined && vesMap[car.id] !== car.ves) {
-      car.ves = vesMap[car.id]
+    const banded = withRebateBand(car, vesMap[car.id])
+    if (banded !== car) {
+      Object.assign(car, banded)
       changed = true
     }
     // The COE category comes from LTA's own column for the trim that sets the

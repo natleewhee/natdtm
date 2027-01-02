@@ -1,7 +1,7 @@
 // src/lib/drive/carCatalog.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dbRowToCar, carToDbRow } from './carCatalog.ts'
+import { dbRowToCar, carToDbRow, mergeCatalog } from './carCatalog.ts'
 
 const DB_ROW = {
   id: 'sealion7', name: 'BYD Sealion 7', short: 'Sealion 7', type: 'Electric SUV',
@@ -48,4 +48,13 @@ test('carToDbRow: a Tesla with subtotalExCOE round-trips that field', () => {
 test('dbRowToCar -> carToDbRow round-trips without loss for a fully-populated row', () => {
   const roundTripped = carToDbRow(dbRowToCar(DB_ROW))
   assert.deepEqual(roundTripped, DB_ROW)
+})
+
+test('mergeCatalog: identity from the file, the later price, and cars the table lacks', () => {
+  const file = [{ ...APP_CAR, name: 'Renamed', price: 270000, coe: 'Cat A', pricedFor: '2026-11' }, { ...APP_CAR, id: 'new' }]
+  const older = mergeCatalog([{ ...DB_ROW, updated_at: '2026-12-28T04:00:00Z' }], file, '2026-12-28')
+  assert.deepEqual(older.map((c) => [c.id, c.name, c.price, c.coe]), [['sealion7', 'Renamed', 270000, 'Cat A'], ['new', APP_CAR.name, APP_CAR.price, undefined]])
+  const later = mergeCatalog([{ ...DB_ROW, updated_at: '2027-01-04T04:00:00Z' }], file, '2026-12-28')
+  assert.deepEqual([later[0].name, later[0].price, later[0].coe], ['Renamed', 265388, 'Cat A'])
+  assert.equal(mergeCatalog([{ ...DB_ROW, id: 'gone' }], file, '2026-12-28')[0].id, 'gone')
 })
