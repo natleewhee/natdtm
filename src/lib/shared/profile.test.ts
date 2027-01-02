@@ -21,7 +21,7 @@ const {
   saveToolInputs, loadToolInputs,
   clearHouseNumbers, clearDriveNumbers, clearRetireNumbers, clearFlowNumbers,
   listProfiles, createProfile, renameProfile, deleteProfile, setActiveProfile, getActiveProfileId,
-  exportProfiles, importProfiles,
+  exportProfiles, importProfiles, previewImport,
   MAX_PROFILES, clearSynced, clearActiveProfile,
 } = await import('./profile.ts')
 
@@ -838,4 +838,95 @@ test('clearSynced drops the synced figures and keeps the saved form', () => {
   saveHouseNumbers({ propertyValue: 1 })
   clearSynced('house')
   assert.equal(loadMyNumbers().house, null)
+})
+
+// ─── saved cars travel, and one profile sent alone is added ───────────
+
+const KEY = 'ndtm_my_numbers_v1'
+const garageOf = (id: string) => JSON.parse(window.localStorage.getItem(`driveready:garage:v1:${id}`) ?? '[]')
+const one = (dump: string, i: number) => {
+  const s = JSON.parse(dump)
+  return JSON.stringify({ ...s, partial: true, activeProfileId: s.profiles[i].id, profiles: [s.profiles[i]] })
+}
+
+test('a backup carries DriveReady\'s saved scenarios and restores them under the new ids', () => {
+  window.localStorage.removeItem(KEY)
+  saveToolInputs('tax', { monthlySalary: '9000' })
+  const id = getActiveProfileId()!
+  window.localStorage.setItem(`driveready:garage:v1:${id}`, JSON.stringify([{ id: 'g1', inputs: {} }]))
+  const dump = exportProfiles()
+  assert.equal(importProfiles(dump).ok, true)
+  const now = getActiveProfileId()!
+  assert.notEqual(now, id)
+  assert.deepEqual(garageOf(now).map((g: any) => g.id), ['g1'])
+  assert.deepEqual(garageOf(id), [], 'the old copy is not left behind')
+  window.localStorage.removeItem(`driveready:garage:v1:${now}`)
+})
+
+test('a backup from before saved scenarios were included keeps the ones on this device', () => {
+  window.localStorage.removeItem(KEY)
+  saveToolInputs('tax', { monthlySalary: '9000' })
+  window.localStorage.setItem(`driveready:garage:v1:${getActiveProfileId()}`, JSON.stringify([{ id: 'g1', inputs: {} }]))
+  const old = JSON.parse(exportProfiles())
+  for (const p of old.profiles) delete p.garage
+  assert.equal(importProfiles(JSON.stringify(old)).ok, true)
+  assert.deepEqual(garageOf(getActiveProfileId()!).map((g: any) => g.id), ['g1'])
+  window.localStorage.removeItem(`driveready:garage:v1:${getActiveProfileId()}`)
+})
+
+test('a one-profile link that holds several is refused', () => {
+  window.localStorage.removeItem(KEY)
+  createProfile('B')
+  const before = window.localStorage.getItem(KEY)
+  assert.equal(importProfiles(JSON.stringify({ ...JSON.parse(exportProfiles()), partial: true })).ok, false)
+  assert.equal(window.localStorage.getItem(KEY), before)
+})
+
+test('profiles sent one at a time all arrive, and sending one again updates it', () => {
+  window.localStorage.removeItem(KEY)
+  saveToolInputs('tax', { monthlySalary: '1' })
+  createProfile('Joint'); saveToolInputs('tax', { monthlySalary: '2' })
+  createProfile('Mum'); saveToolInputs('tax', { monthlySalary: '3' })
+  const dump = exportProfiles()
+
+  window.localStorage.removeItem(KEY) // a new phone, with its one empty profile
+  for (const i of [0, 1, 2]) {
+    assert.deepEqual(previewImport(one(dump, i)), { kind: 'add' })
+    assert.equal(importProfiles(one(dump, i)).ok, true)
+  }
+  assert.deepEqual(listProfiles().map((p) => p.name), ['My Numbers', 'Joint', 'Mum'])
+
+  const edited = JSON.parse(dump)
+  edited.profiles[1].data.tax.inputs.monthlySalary = '22'
+  assert.deepEqual(previewImport(one(JSON.stringify(edited), 1)), { kind: 'update', updates: 'Joint' })
+  importProfiles(one(JSON.stringify(edited), 1))
+  assert.deepEqual(loadToolInputs('tax'), { monthlySalary: '22' })
+  assert.equal(listProfiles().length, 3)
+
+  // And back from the phone to the laptop it came from.
+  const phone = exportProfiles()
+  window.localStorage.setItem(KEY, dump)
+  assert.deepEqual(previewImport(one(phone, 1)), { kind: 'update', updates: 'Joint' })
+})
+
+test('one profile sent to a full device changes nothing and says what to do', () => {
+  window.localStorage.removeItem(KEY)
+  for (const [i, n] of ['A', 'B', 'C'].entries()) { if (i) createProfile(n); saveToolInputs('tax', { monthlySalary: n }) }
+  const before = window.localStorage.getItem(KEY)
+  const stranger = JSON.stringify({ schemaVersion: 1, partial: true, activeProfileId: 'z', profiles: [{ id: 'z', name: 'Z', data: { version: 8, tax: { inputs: {} } } }] })
+  assert.equal(previewImport(stranger).kind, 'full')
+  const res = importProfiles(stranger)
+  assert.equal(res.ok, false)
+  assert.match(String(res.error), /already has 3 profiles/)
+  assert.equal(window.localStorage.getItem(KEY), before)
+  window.localStorage.removeItem(KEY)
+})
+
+test('a full import names only the profiles that hold numbers', () => {
+  window.localStorage.removeItem(KEY)
+  const dump = exportProfiles()
+  assert.deepEqual(previewImport(dump), { kind: 'replace', replaces: [] })
+  saveToolInputs('tax', { monthlySalary: '1' })
+  assert.deepEqual(previewImport(dump), { kind: 'replace', replaces: ['My Numbers'] })
+  window.localStorage.removeItem(KEY)
 })

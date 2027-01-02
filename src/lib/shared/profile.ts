@@ -26,7 +26,11 @@
 
 /** One profile's tool data, keyed by tool slot (house, drive, ...). */
 export type ProfileData = Record<string, any> & { version?: number }
-export type Profile = { id: string; name: string; createdAt: number; updatedAt: number; data: ProfileData }
+export type Profile = {
+  id: string; name: string; createdAt: number; updatedAt: number; data: ProfileData
+  /** The id this profile had where it was first made, so sending it again updates it instead of adding a copy. */
+  sourceId?: string
+}
 export type Store = { schemaVersion: number; activeProfileId: string | null; profiles: Profile[] }
 
 const STORAGE_KEY = 'ndtm_my_numbers_v1' // key name predates the v2 schema bump and the profiles wrapper; left as-is, the `version`/`schemaVersion` fields inside are what's versioned
@@ -314,6 +318,7 @@ function loadStore(): Store {
         name: p.name || DEFAULT_PROFILE_NAME,
         createdAt: p.createdAt || Date.now(),
         updatedAt: p.updatedAt || Date.now(),
+        ...(typeof p.sourceId === 'string' ? { sourceId: p.sourceId } : {}),
         data: { ...EMPTY, ...(migrateInnerData(p.data) || {}) },
       }))
       .slice(0, MAX_PROFILES)
@@ -373,11 +378,63 @@ function save(data: any) {
 
 // Serialises every profile (the raw wrapper store) to a pretty JSON
 // string for a "download my numbers" file. Nothing is sent anywhere.
+// DriveReady's saved scenarios live outside the store, under the profile's
+// id, so each profile carries its own along as `garage`.
 export function exportProfiles() {
-  return JSON.stringify(loadStore(), null, 2)
+  const store = loadStore()
+  return JSON.stringify({
+    ...store,
+    profiles: store.profiles.map((p) => ({ ...p, garage: readGarage(p.id) })),
+  }, null, 2)
 }
 
-// Replaces all local profiles with the contents of an exported file.
+const garageKey = (id: string) => `driveready:garage:v1:${id}`
+
+function readGarage(id: string): unknown[] {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(garageKey(id)) ?? '[]')
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+const origin = (p: { id?: string, sourceId?: string }) => p.sourceId ?? p.id
+
+/** Whether a profile holds nothing at all, like the one every new browser starts with. */
+const isBlank = (p: Profile) => Object.entries(p.data).every(([k, v]) => k === 'version' || v == null) && readGarage(p.id).length === 0
+
+/** Where a single sent profile goes: over its earlier copy, into an empty profile, in a free place, or nowhere. */
+function placeFor(store: Store, incoming: { id?: string, sourceId?: string }): { at: number, kind: 'update' | 'add' } | null {
+  const same = origin(incoming) ? store.profiles.findIndex((p) => origin(p) === origin(incoming)) : -1
+  if (same !== -1) return { at: same, kind: 'update' }
+  const blank = store.profiles.findIndex(isBlank)
+  if (blank !== -1) return { at: blank, kind: 'add' }
+  return store.profiles.length < MAX_PROFILES ? { at: store.profiles.length, kind: 'add' } : null
+}
+
+const FULL = `This device already has ${MAX_PROFILES} profiles. Delete one from the profile menu, then open the link again.`
+
+/**
+ * What importing this text would do to the profiles already here, for the
+ * confirm screen. `replaces` and `updates` name profiles that hold numbers
+ * and would be overwritten.
+ */
+export function previewImport(text: string): { kind: 'replace', replaces: string[] } | { kind: 'update', updates: string } | { kind: 'add' } | { kind: 'full', error: string } {
+  const store = loadStore()
+  let parsed
+  try { parsed = JSON.parse(text) } catch { parsed = null }
+  if (isWrapped(parsed) && (parsed as any).partial === true && parsed.profiles.length === 1) {
+    const place = placeFor(store, parsed.profiles[0])
+    if (!place) return { kind: 'full', error: FULL }
+    return place.kind === 'update' ? { kind: 'update', updates: store.profiles[place.at].name } : { kind: 'add' }
+  }
+  return { kind: 'replace', replaces: store.profiles.filter((p) => !isBlank(p)).map((p) => p.name) }
+}
+
+// Replaces all local profiles with the contents of an exported file. A file
+// marked `partial` (one profile sent on its own, because all of them don't
+// fit in one QR code) is added to the profiles here instead.
 // Accepts both the wrapped shape exportProfiles() writes and a bare
 // pre-profiles flat payload (mirrors loadStore's own dual-shape read).
 // Each profile's inner data is migrated to the current version.
@@ -409,13 +466,22 @@ export function importProfiles(text: string) {
 
   let profiles
   let activeIndex = 0
+  const garages = new Map<string, unknown[]>()
   try {
     if (isWrapped(parsed)) {
+      if ((parsed as any).partial === true && parsed.profiles.length !== 1) throw new Error('This link is damaged. Make a new one.')
       const src = parsed.profiles.filter((p) => p && typeof p === 'object')
       // ids are regenerated on import, so remember which POSITION was active.
       const i = src.findIndex((p) => p.id === parsed.activeProfileId)
       activeIndex = i === -1 ? 0 : i
-      profiles = src.map((p) => makeProfile(p.name, { ...EMPTY, ...migrateOrThrow(p.data) }))
+      // A fresh id makes an open page remount instead of saving its old form
+      // back over what was imported; sourceId remembers which profile it was.
+      profiles = src.map((p) => {
+        const made: Profile = makeProfile(p.name, { ...EMPTY, ...migrateOrThrow(p.data) })
+        if (typeof origin(p) === 'string') made.sourceId = origin(p)
+        if (Array.isArray((p as any).garage)) garages.set(made.id, (p as any).garage)
+        return made
+      })
     } else if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       // A bare pre-profiles flat payload — wrap it into one profile.
       profiles = [makeProfile(DEFAULT_PROFILE_NAME, { ...EMPTY, ...migrateOrThrow(parsed) })]
@@ -430,12 +496,39 @@ export function importProfiles(text: string) {
     return { ok: false, imported: 0, truncated: 0, error: 'No profiles found in the file.' }
   }
 
+  const before = loadStore()
   const truncated = Math.max(0, profiles.length - MAX_PROFILES)
-  const kept = profiles.slice(0, MAX_PROFILES)
+  let kept = profiles.slice(0, MAX_PROFILES)
   const active = kept[activeIndex] || kept[0]
-  const store = { schemaVersion: 1, activeProfileId: active.id, profiles: kept }
-  const ok = saveStore(store)
-  if (ok) notifyProfileChange()
+  let all = kept
+  if ((parsed as any).partial === true) {
+    kept = [active]
+    const place = placeFor(before, active)
+    if (!place) return { ok: false, imported: 0, truncated: 0, error: FULL }
+    all = [...before.profiles]
+    all[place.at] = active
+  }
+  // Files made before backups carried saved scenarios don't mention them, so
+  // the ones this device has for the same profile move over to its new copy.
+  for (const p of kept) {
+    const had = garages.has(p.id) ? undefined : before.profiles.find((b) => origin(b) === origin(p))
+    if (had) garages.set(p.id, readGarage(had.id))
+  }
+  // Saved scenarios go in first: if the profiles then can't be written,
+  // nothing that was here has been touched.
+  const garageOk = kept.every((p) => {
+    const garage = garages.get(p.id)
+    if (!garage || garage.length === 0) return true
+    try { window.localStorage.setItem(garageKey(p.id), JSON.stringify(garage)); return true } catch { return false }
+  })
+  const ok = garageOk && saveStore({ schemaVersion: 1, activeProfileId: active.id, profiles: all })
+  if (ok) {
+    removeKeys(before.profiles.filter((p) => !all.includes(p)).flatMap((p) => profileKeys(p.id)))
+    clearSessionKeys()
+    notifyProfileChange()
+  } else {
+    removeKeys(kept.map((p) => garageKey(p.id)))
+  }
   return {
     ok,
     imported: ok ? kept.length : 0,
@@ -487,7 +580,7 @@ export function renameProfile(id: string, name: string) {
 
 // Numbers kept outside the store under a profile's id: DriveReady's saved
 // scenarios (src/lib/drive/garage.ts) and the pre-v7 score history.
-const profileKeys = (id: string) => [`driveready:garage:v1:${id}`, `${LEGACY_HISTORY_KEY}:${id}`]
+const profileKeys = (id: string) => [garageKey(id), `${LEGACY_HISTORY_KEY}:${id}`]
 
 // Numbers kept under one key for the whole browser. The first two are
 // pre-profiles leftovers that would otherwise be adopted into the emptied
@@ -496,6 +589,7 @@ const UNSCOPED_KEYS = [LEGACY_HISTORY_KEY, 'driveready:inputs:v1', 'iga_action_p
 // InsureCheck's answers and result for this visit, which its results page
 // would save straight back into the profile.
 const SESSION_KEYS = ['iga_inputs', 'iga_result', 'iga_prev_score', 'iga_recheck']
+const clearSessionKeys = () => { for (const k of SESSION_KEYS) { try { window.sessionStorage.removeItem(k) } catch { /* ignore */ } } }
 
 /**
  * Empty the active profile: every tool's numbers, form inputs, history and
@@ -514,7 +608,7 @@ export function clearActiveProfile(): boolean {
   store.activeProfileId = fresh.id
   if (!saveStore(store)) return false
   removeKeys([...profileKeys(old.id), ...UNSCOPED_KEYS])
-  for (const k of SESSION_KEYS) { try { window.sessionStorage.removeItem(k) } catch { /* ignore */ } }
+  clearSessionKeys()
   notifyProfileChange()
   return true
 }

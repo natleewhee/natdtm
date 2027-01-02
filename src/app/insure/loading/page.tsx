@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { calculateScore, generateInsights } from '@/lib/insure/calc'
 import { appendScoreHistory } from '@/lib/insure/scoreHistory'
+import { getActiveProfileId } from '@/lib/shared/profile'
 
 const MESSAGES = [
   'Checking your coverage gaps…',
@@ -27,7 +28,7 @@ export default function LoadingPage() {
         if (prevRaw) {
           const prev = JSON.parse(prevRaw)
           const prevScore = prev?.result?.finalScore
-          if (typeof prevScore === 'number') {
+          if (typeof prevScore === 'number' && (!prev.profileId || prev.profileId === getActiveProfileId())) {
             sessionStorage.setItem('iga_prev_score', String(prevScore))
           }
         }
@@ -35,7 +36,7 @@ export default function LoadingPage() {
   
       const result = calculateScore(inputs)
       const insights = generateInsights(result)
-      sessionStorage.setItem('iga_result', JSON.stringify({ result, insights }))
+      sessionStorage.setItem('iga_result', JSON.stringify({ result, insights, profileId: getActiveProfileId() }))
       appendScoreHistory(result.finalScore)
     } catch {
       router.replace('/insure/check')

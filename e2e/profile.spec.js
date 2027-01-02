@@ -66,3 +66,22 @@ test('clearing from /me confirms it and brings the home page back to its first-v
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Set up my numbers' })).toBeVisible()
 })
+
+test('an InsureCheck result stays with the profile it was worked out for', async ({ page }) => {
+  await page.goto('/me')
+  await page.evaluate(() => sessionStorage.setItem('iga_inputs', JSON.stringify({
+    age: 35, annualIncome: 90000, outstandingDebt: 0, dependents: 1, monthlyPremium: 450, deathCoverage: 500000,
+    tpdCoverage: 500000, ciCoverage: 100000, hospitalPlan: 'private', disabilityIncome: 0, gender: 'female', smoker: false,
+  })))
+  await page.goto('/insure/loading')
+  await expect(page).toHaveURL(/\/insure\/results$/)
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('ndtm_my_numbers_v1')).profiles.map((p) => p.data.insure?.monthlyPremium ?? null))
+  await expect.poll(saved).toEqual([450])
+
+  await page.getByTitle('Switch profile').click()
+  await page.getByRole('button', { name: '+ New profile' }).click()
+  await page.getByPlaceholder(/^Profile \d$/).fill('Mum')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page).toHaveURL(/\/insure\/check/)
+  expect(await saved()).toEqual([450, null])
+})
