@@ -129,6 +129,7 @@ export function sanitizeState(parsed: any) {
   if (typeof parsed.customPriceA === 'string' && /^\d*$/.test(parsed.customPriceA)) out.customPriceA = parsed.customPriceA
   if (typeof parsed.customPriceB === 'string' && /^\d*$/.test(parsed.customPriceB)) out.customPriceB = parsed.customPriceB
   if (typeof parsed.calculated === 'boolean') out.calculated = parsed.calculated
+  if (typeof parsed.homeLoanFilled === 'string' && /^\d*$/.test(parsed.homeLoanFilled)) out.homeLoanFilled = parsed.homeLoanFilled
   for (const slot of ['A', 'B']) {
     if (parsed[`condition${slot}`] === 'used' || parsed[`condition${slot}`] === 'new') out[`condition${slot}`] = parsed[`condition${slot}`]
     const used = sanitizeUsedForm(parsed[`usedForm${slot}`])
@@ -146,6 +147,17 @@ export function deserializeFromJSON(raw: string|null) {
   }
 }
 
+/**
+ * The home instalment to count as existing debt when DriveReady opens, since
+ * a bank counts it towards TDSR. `filled` is what was put there last time:
+ * a figure still showing it follows your home loan, one you typed or cleared
+ * stays. `null` means leave the field as it is.
+ */
+export function homeLoanDebt(debtRaw: string, filled: string | undefined, homeLoan: string): string | null {
+  const untouched = filled ? debtRaw === filled : debtRaw === ''
+  return untouched && debtRaw !== homeLoan ? homeLoan : null
+}
+
 // Merge storage (base) and URL (override) restorations — URL wins, since
 // following a shared link is a more deliberate signal than a stale local
 // session, but only for keys the URL actually specifies.
@@ -153,6 +165,8 @@ export function mergeRestoredState(fromStorage: Record<string, any>, fromUrl: Re
   const out: Record<string, any> = { ...fromStorage, ...fromUrl }
   // An answer shared without its car (a used one) must not show yours instead.
   if (fromUrl.calculated && !fromUrl.carAId) Object.assign(out, { conditionA: 'new', carAId: null, customPriceA: '', calculated: false })
+  // A link leaves out debts when there are none; yours would change its answer.
+  if (fromUrl.calculated && !fromUrl.existingDebtRaw) out.existingDebtRaw = ''
   // A link that names a new car shows that car, not the used one typed here.
   if (fromUrl.carAId) out.conditionA = 'new'
   if (fromUrl.carBId) out.conditionB = 'new'

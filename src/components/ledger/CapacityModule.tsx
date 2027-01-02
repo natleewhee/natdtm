@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState, type SetStateAction } from 'react'
 import { C } from '@/lib/shared/theme'
 import { SGD, parseMoney } from '@/lib/shared/money'
 import { buildMonthlyFlow, quickLivingExpenses, detailedLivingExpenses, backSolveLivingExpenses, reconciliationGap, buildTwelveMonthSchedule, trueSavingsRate, cashSavingsRate, fixedCostRatio, runwayMonths, emergencyFundTarget, DEFAULT_MA_HEALTH_PREMIUM } from '@/lib/ledger/capacity/calc'
+import { openCapacity, newerElsewhere } from '@/lib/ledger/capacity/synced'
 import { loadMyNumbers, saveFlowNumbers, saveFlowInputs, loadFlowInputs } from '@/lib/shared/profile'
 import { MoneyInput, NumberInput, PercentInput, SectionDivider, Segmented, Toggle } from '@/components/shared/inputs'
 import CapacityResults from './CapacityResults'
@@ -52,6 +53,20 @@ const CATEGORY_FIELDS = [
 
 const MONTH_OPTIONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
   .map((label, value) => ({ label, value: String(value) }))
+
+const NEWER_LABELS: Record<string, string> = { outstandingBalance: 'owed', monthlyInstalment: 'a month', cpfServicing: 'a month from CPF', carInstalment: 'a month' }
+
+/** Offers another tool's figure where the one here differs, instead of changing what was typed. */
+function UseNewer({ tool, newer, onUse }: { tool: string; newer: Record<string, string>; onUse: () => void }) {
+  const parts = Object.entries(newer).map(([k, v]) => `${SGD(Number(v))} ${NEWER_LABELS[k]}`)
+  if (parts.length === 0) return null
+  return (
+    <p style={{ marginTop: 4, fontSize: C.xs, color: C.muted }}>
+      {tool} has {parts.join(', ')}.{' '}
+      <button type="button" onClick={onUse} style={{ background: 'none', border: 'none', padding: '8px 0', color: C.accent, fontWeight: 700, fontSize: C.xs, fontFamily: C.fontBody, textDecoration: 'underline', cursor: 'pointer' }}>Use {parts.length > 1 ? 'these' : 'this'}</button>
+    </p>
+  )
+}
 
 // onCapacityChange: called after every write to the shared `flow` slot
 // (livingExpenses/monthlySurplus), so a host page holding its own copy of
@@ -109,6 +124,8 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
   const [taxPaymentMode, setTaxPaymentMode] = useState('lump') // 'lump' | 'monthly' (GIRO)
   const [taxDueMonth, setTaxDueMonth] = useState('3')
   const [lumpyItems, setLumpyItems] = useState<any[]>([])
+  // The other tools' figures this form was last filled with.
+  const [synced, setSynced] = useState<Record<string, string>>({})
 
   const [calculated, setCalculated] = useState(false)
   const [restoredFromSave, setRestoredFromSave] = useState(false)
@@ -119,86 +136,46 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
   // "Saved ✓" showing continuously through a fast typing burst.
   const [savedTick, setSavedTick] = useState(0)
 
-  // On mount: if this profile has an autosaved Capacity session, restore
-  // it exactly as typed and skip the cross-tool auto-fill entirely — an
-  // autosave represents a deliberate edit (including any manual overrides
-  // of a synced figure) and should win over guessing fresh from other
-  // tools every time. Only a profile that's never opened this module
-  // before falls through to the original auto-fill-from-other-tools
-  // behavior. Nothing is sent anywhere; see src/lib/shared/profile.ts.
+  // On mount: what this profile last had here, with the figures nobody has
+  // typed over moved to what the other tools say now (see openCapacity).
   useEffect(() => {
     const saved = loadFlowInputs()
-    if (saved) {
-      if (saved.age != null) setAge(saved.age)
-      if (saved.salary != null) setSalary(saved.salary)
-      setSalaryPrefilled(!!saved.salaryPrefilled)
-      setHasHouse(!!saved.hasHouse)
-      setHouseSource(saved.houseSource || 'manual')
-      setOutstandingBalance(saved.outstandingBalance || '')
-      setRate(saved.rate || '2.60')
-      setMonthlyInstalment(saved.monthlyInstalment || '')
-      setCpfServicing(saved.cpfServicing || '')
-      setHasJointLoan(!!saved.hasJointLoan)
-      setYourSharePct(saved.yourSharePct || '50')
-      setHasCar(!!saved.hasCar)
-      setCarSource(saved.carSource || 'manual')
-      setCarInstalment(saved.carInstalment || '')
-      setInsuranceSource(saved.insuranceSource || 'manual')
-      setInsurancePremium(saved.insurancePremium || '')
-      setInsuranceFrequency(saved.insuranceFrequency || 'monthly')
-      setMaHealthPremium(saved.maHealthPremium ?? String(DEFAULT_MA_HEALTH_PREMIUM))
-      setMaHealthFrequency(saved.maHealthFrequency || 'monthly')
-      setInvestMonthly(saved.investMonthly || '')
-      setTaxSource(saved.taxSource || 'manual')
-      setAnnualTax(saved.annualTax || '')
-      setLivingMode(saved.livingMode || 'quick')
-      setQuickAmount(saved.quickAmount || '')
-      setCategories(saved.categories || Object.fromEntries(CATEGORY_FIELDS.map(f => [f.key, ''])))
-      setBackStart(saved.backStart || '')
-      setBackEnd(saved.backEnd || '')
-      setBackMonths(saved.backMonths || '12')
-      setShowReconcile(!!saved.showReconcile)
-      setLiquidSavings(saved.liquidSavings || '')
-      setTaxPaymentMode(saved.taxPaymentMode || 'lump')
-      setTaxDueMonth(saved.taxDueMonth || '3')
-      setLumpyItems(Array.isArray(saved.lumpyItems) ? saved.lumpyItems : [])
-      setRestoredFromSave(true)
-      setHasRestored(true)
-      return
-    }
-
-    const myNumbers = loadMyNumbers()
-    const { house, drive, retire, insure, tax, flow } = myNumbers
-
-    const knownSalary = retire?.salary || drive?.salary || 0
-    if (knownSalary > 0) { setSalary(String(Math.round(knownSalary))); setSalaryPrefilled(true) }
-    if (tax?.age) setAge(String(Math.round(tax.age)))
-
-    if (house) {
-      setHasHouse(true)
-      setHouseSource('auto')
-      if (house.outstandingBalance != null) setOutstandingBalance(String(Math.round(house.outstandingBalance)))
-      if (house.rate != null) setRate(String(house.rate))
-      if (house.monthlyInstalment != null) setMonthlyInstalment(String(Math.round(house.monthlyInstalment)))
-      if (house.cpfServicing != null) setCpfServicing(String(Math.round(house.cpfServicing)))
-    }
-    if (drive?.monthlyInstalment) {
-      setHasCar(true)
-      setCarSource('auto')
-      setCarInstalment(String(Math.round(drive.monthlyInstalment)))
-    }
-    if (insure?.monthlyPremium) {
-      setInsuranceSource('auto')
-      setInsurancePremium(String(Math.round(insure.monthlyPremium)))
-      setInsuranceFrequency('monthly') // InsureCheck always syncs a monthly figure
-    }
-    if (tax?.annualTax != null) {
-      setTaxSource('auto')
-      setAnnualTax(String(Math.round(tax.annualTax)))
-    }
-    // From /start. Without these, the first Calculate here would save them as blank.
-    if (flow?.livingExpenses > 0) setQuickAmount(String(Math.round(flow.livingExpenses)))
-    if (flow?.liquidSavings > 0) setLiquidSavings(String(Math.round(flow.liquidSavings)))
+    const form = openCapacity(saved, loadMyNumbers())
+    if (form.age != null) setAge(form.age)
+    if (form.salary != null) setSalary(form.salary)
+    setSalaryPrefilled(!!form.salaryPrefilled)
+    setHasHouse(!!form.hasHouse)
+    setHouseSource(form.houseSource || 'manual')
+    setOutstandingBalance(form.outstandingBalance || '')
+    setRate(form.rate || '2.60')
+    setMonthlyInstalment(form.monthlyInstalment || '')
+    setCpfServicing(form.cpfServicing || '')
+    setHasJointLoan(!!form.hasJointLoan)
+    setYourSharePct(form.yourSharePct || '50')
+    setHasCar(!!form.hasCar)
+    setCarSource(form.carSource || 'manual')
+    setCarInstalment(form.carInstalment || '')
+    setInsuranceSource(form.insuranceSource || 'manual')
+    setInsurancePremium(form.insurancePremium || '')
+    setInsuranceFrequency(form.insuranceFrequency || 'monthly')
+    setMaHealthPremium(form.maHealthPremium ?? String(DEFAULT_MA_HEALTH_PREMIUM))
+    setMaHealthFrequency(form.maHealthFrequency || 'monthly')
+    setInvestMonthly(form.investMonthly || '')
+    setTaxSource(form.taxSource || 'manual')
+    setAnnualTax(form.annualTax || '')
+    setLivingMode(form.livingMode || 'quick')
+    setQuickAmount(form.quickAmount || '')
+    setCategories(form.categories || Object.fromEntries(CATEGORY_FIELDS.map(f => [f.key, ''])))
+    setBackStart(form.backStart || '')
+    setBackEnd(form.backEnd || '')
+    setBackMonths(form.backMonths || '12')
+    setShowReconcile(!!form.showReconcile)
+    setLiquidSavings(form.liquidSavings || '')
+    setTaxPaymentMode(form.taxPaymentMode || 'lump')
+    setTaxDueMonth(form.taxDueMonth || '3')
+    setLumpyItems(Array.isArray(form.lumpyItems) ? form.lumpyItems : [])
+    setSynced(form.synced)
+    setRestoredFromSave(!!saved)
     setHasRestored(true)
   }, [])
 
@@ -217,7 +194,7 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
       taxSource, annualTax,
       livingMode, quickAmount, categories, backStart, backEnd, backMonths, showReconcile,
       liquidSavings,
-      taxPaymentMode, taxDueMonth, lumpyItems,
+      taxPaymentMode, taxDueMonth, lumpyItems, synced,
     })
     // Only flash "Saved" when the write actually landed — see tax/page.js.
     if (ok) {
@@ -232,7 +209,7 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
     taxSource, annualTax,
     livingMode, quickAmount, categories, backStart, backEnd, backMonths, showReconcile,
     liquidSavings,
-    taxPaymentMode, taxDueMonth, lumpyItems,
+    taxPaymentMode, taxDueMonth, lumpyItems, synced,
   ])
 
   useEffect(() => {
@@ -383,6 +360,9 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed off primitives via flow.nodes.living.value/flow.surplus, not the flow object identity (rebuilt every render)
   }, [calculated, flow?.nodes.living.value, flow?.surplus, metrics?.trueSavings, metrics?.cashSavings, metrics?.runway, liquidSavings, house?.monthlyInstalment, house?.cpfServicing])
 
+  const newerHouse = newerElsewhere({ synced, outstandingBalance, monthlyInstalment, cpfServicing }, ['outstandingBalance', 'monthlyInstalment', 'cpfServicing'])
+  const newerCar = newerElsewhere({ synced, carInstalment }, ['carInstalment'])
+
   const addLumpyItem = () => setLumpyItems(items => [...items, { id: nextLumpyId(), label: '', amount: '', month: '0', type: 'expense' }])
   const updateLumpyItem = (id: any, patch: Record<string, any>) => setLumpyItems(items => items.map(i => i.id === id ? { ...i, ...patch } : i))
   const removeLumpyItem = (id: any) => setLumpyItems(items => items.filter(i => i.id !== id))
@@ -417,6 +397,11 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
           {houseSource === 'auto' && (
             <p style={{ marginTop: 8, fontSize: C.xs, color: C.faint }}>Synced from HouseMuch. Edit freely; this won&apos;t change what&apos;s saved there.</p>
           )}
+          {houseSource === 'auto' && !hasJointLoan && <UseNewer tool="HouseMuch" newer={newerHouse} onUse={() => {
+            if (newerHouse.outstandingBalance) setOutstandingBalance(newerHouse.outstandingBalance)
+            if (newerHouse.monthlyInstalment) setMonthlyInstalment(newerHouse.monthlyInstalment)
+            if (newerHouse.cpfServicing) setCpfServicing(newerHouse.cpfServicing)
+          }} />}
 
           <div style={{ marginTop: 14 }}>
             <Toggle active={hasJointLoan} onClick={() => setHasJointLoan(j => !j)}>This is a joint loan</Toggle>
@@ -468,6 +453,7 @@ export default function CapacityModule({ onCapacityChange }: { onCapacityChange?
           {carSource === 'auto' && (
             <p style={{ marginTop: 8, fontSize: C.xs, color: C.faint }}>Synced from DriveReady. Edit freely.</p>
           )}
+          {carSource === 'auto' && <UseNewer tool="DriveReady" newer={newerCar} onUse={() => setCarInstalment(newerCar.carInstalment)} />}
         </>
       )}
 
