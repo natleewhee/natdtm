@@ -1,7 +1,10 @@
 name: CI
 
-# Lint, unit tests, production build, and the Playwright suite on every
-# push and PR. Mirrors the setup-node block in refresh-data.yml (Node 22).
+# Lint, unit tests, production build, and the Playwright suite on every PR
+# and every push to main. Branch pushes don't run it, or each PR would show
+# every check (and every failure) twice. When a change is meant to alter a
+# page in e2e/visual.spec.js, push the branch, run this workflow on it with
+# update_visual_baselines, then open the PR. Mirrors the setup-node block in refresh-data.yml (Node 22).
 #
 # Branch protection (repo Settings -> Branches) should require `unit`,
 # `build`, and `e2e`. Leave `visual` OUT of the required set: it runs a
@@ -12,6 +15,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:

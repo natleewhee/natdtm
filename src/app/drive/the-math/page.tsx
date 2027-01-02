@@ -218,8 +218,8 @@ COE dataset when available, or the last-known fallback premium
 otherwise, matched to your car's own category. LTA sets it by size and
 power (Cat A: up to 1,600cc and 97kW, or 110kW if fully electric; Cat B:
 anything above). We take it from LTA's price list, or from the maker's
-specs for a car that isn't on it. For a used car
-with no category chosen, we guess: Cat A up to S$20,000 OMV.
+specs for a car that isn't on it. For a used car with no category
+chosen, we guess: Cat A up to S$20,000 OMV.
 
 A used car gets back a share of what its own COE cost, so for one of
 those we use the average premium in the month its COE started (or that
