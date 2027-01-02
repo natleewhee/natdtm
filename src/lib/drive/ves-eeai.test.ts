@@ -35,6 +35,16 @@ test('every car in cars.json has a band whose 2026 VES matches its stored value'
   }
 })
 
+test('withRebateBand: a rebate in the price list means band A, whatever amount is printed', async () => {
+  const { withRebateBand } = await import('./calc.ts')
+  const a = { id: 'bydatto1', vesBand: 'A', ves: 22_500 }
+  assert.equal(withRebateBand(a, 14_388), a) // cut to the car's own tax
+  assert.equal(withRebateBand(a, 20_000), a) // the 2027 amount
+  assert.deepEqual(withRebateBand({ id: 'x', vesBand: 'B', ves: 0 }, 20_000), { id: 'x', vesBand: 'A', ves: 22_500 })
+  const c1 = { id: 'y', vesBand: 'C1', ves: -7_500 }
+  assert.equal(withRebateBand(c1, undefined), c1)
+})
+
 test('government costs use the band, so a C2 car carries the S$22,500 surcharge', () => {
   const car = { omv: 60_000, ves: -15_000, vesBand: 'C2', coe: 'Cat B', rateTier: 'ice', type: 'SUV · Petrol' }
   const g = calcGovtCosts(car, 100_000)

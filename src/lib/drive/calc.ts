@@ -116,6 +116,17 @@ export function vesForBand(band: string, registeredOn: Date|string|number = new 
   return v === undefined ? null : v
 }
 
+/**
+ * A catalogue car after LTA's list shows a VES rebate for it. Only band A
+ * earns one, so that settles the band. The printed amount isn't kept: it is
+ * cut to the tax on a cheap car and changes each year, while `ves` is the
+ * band's 2026 figure and the date decides the rest (vesForBand).
+ */
+export function withRebateBand<T extends Record<string, any>>(car: T, rebate: number | undefined): T {
+  if (!((rebate ?? 0) > 0) || car.vesBand === 'A') return car
+  return { ...car, vesBand: 'A', ves: VES_SCHEDULE[0].bands.A }
+}
+
 const MS_PER_YEAR = 365.25 * 86_400_000
 
 /**
