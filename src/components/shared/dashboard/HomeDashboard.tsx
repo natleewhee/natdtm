@@ -28,6 +28,7 @@ import ToolIcon from '@/components/shared/ToolIcon'
 import RetiredNotice from './RetiredNotice'
 import CarCheck from './CarCheck'
 import SavedNote from './SavedNote'
+import KopiConverter from '@/components/shared/KopiConverter'
 import { needsOwnerCheck } from '@/lib/drive/owned'
 
 const SERVER = '\u0000server'
@@ -153,6 +154,7 @@ function NewVisitorHero() {
           ))}
         </div>
         {nextStep && <p className="dash-sample-next"><strong>Next step:</strong> {nextStep.title}</p>}
+        <Link href="/town" className="me-link">See this household as a 3D town →</Link>
       </div>
     </section>
   )
@@ -212,6 +214,7 @@ export default function HomeDashboard() {
       {carToCheck && <CarCheck label={carToCheck.label} />}
       <div className="dash-hero">
         {netWorth && (
+          <div className="dash-hero-col">
           <Link href={netValue == null ? '/start' : history.length >= 2 ? '/me/history' : getTool(netWorth.toolId)!.route} className="dash-hero-worth">
             <span className="dash-hero-label">{netWorth.label}</span>
             {netValue != null
@@ -223,6 +226,8 @@ export default function HomeDashboard() {
             {netWorth.checked && <span className="dash-tile-checked">Checked {netWorth.checked}</span>}
             {history.length >= 2 && <span className="dash-hero-more">See how your net worth has moved →</span>}
           </Link>
+          {!hide && (netWorth.value ?? 0) > 0 && <KopiConverter amount={netWorth.value} what="Your net worth" />}
+          </div>
         )}
         {nextStep && (
           <div className="dash-next" role="group" aria-label="Your next step">
@@ -249,6 +254,13 @@ export default function HomeDashboard() {
           <span className="dash-plan-copy">Sell the flat, buy a car, upgrade: see what each one does to these numbers first.</span>
         </span>
         <span className="dash-plan-cta">Plan it in MyLedger →</span>
+      </Link>
+      <Link href="/town" className="dash-plan">
+        <span>
+          <span className="dash-plan-title">See it all as a town</span>
+          <span className="dash-plan-copy">Your home, CPF and savings as buildings in a small 3D Singapore. Just for fun.</span>
+        </span>
+        <span className="dash-plan-cta">Visit your money town →</span>
       </Link>
       {backup && (
         <p className="dash-backup">

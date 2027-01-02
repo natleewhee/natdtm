@@ -144,6 +144,23 @@ sent to a server.
   in layouts; `components/shared/OgCard.tsx` draws each tool's
   `opengraph-image`.
 
+## Money town and the Kopi converter
+
+Two optional extras. Neither sits between a visitor and an answer.
+
+- **Money town** (`/town`): `lib/town/model.ts` (pure, tested) turns the
+  active profile into building heights and captions through MyLedger's
+  engine; `components/town/stage.ts` draws them with three.js from shapes in
+  code. Only `TownView` loads the stage, with `import()`, so `three` must
+  never be imported anywhere else (an e2e test checks the home page does not
+  download it). The canvas is decoration: the list beside it carries every
+  fact, and is all that shows without WebGL. Drawing stops while the scene is
+  off screen or the tab is hidden; with reduced motion it draws only when
+  something changes.
+- **Kopi converter** (`components/shared/KopiConverter.tsx`): pass
+  `ResultHero` an `amount` to offer it. Prices are in `lib/shared/kopi.ts`,
+  for scale only; no engine reads them.
+
 ## The "math" convention
 
 Every vertical has a `/<tool>/the-math` page that walks through its

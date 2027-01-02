@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react'
 import VerdictBadge from './VerdictBadge'
+import KopiConverter from './KopiConverter'
 
 // The first thing on every result screen: the answer in one plain sentence,
 // what it means in one more, then the figure behind it. Tables, assumptions
 // and charts come after, folded, in ExploreSections.
-export default function ResultHero({ verdictLabel, verdictBg, verdictColor, headline, sentence, valueLabel, value }: {
+export default function ResultHero({ verdictLabel, verdictBg, verdictColor, headline, sentence, valueLabel, value, amount }: {
   verdictLabel?: string; verdictBg?: string; verdictColor?: string
   headline: ReactNode; sentence?: ReactNode; valueLabel?: string; value?: string
+  /** The figure as a number: offers it in kopi too. */
+  amount?: number | null
 }) {
   return (
     <div className="result-hero">
@@ -19,6 +22,7 @@ export default function ResultHero({ verdictLabel, verdictBg, verdictColor, head
           <span className="result-figure-value">{value}</span>
         </p>
       )}
+      {valueLabel && <KopiConverter amount={amount} what={valueLabel} />}
     </div>
   )
 }

@@ -1012,3 +1012,63 @@ main { min-height: 60vh; }
   .ror-pair { grid-template-columns: minmax(0, 1fr); }
   .ror-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ── Kopi converter (src/components/shared/KopiConverter.tsx) ── */
+.kopi { margin-top: 14px; text-align: center; }
+.kopi-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: max(36px, var(--tap-min)); padding: 0 14px;
+  border-radius: 999px; border: 1.5px solid var(--color-border); background: none;
+  color: var(--color-accent-text); font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.kopi-btn:hover { border-color: var(--color-accent); }
+.kopi-panel { max-width: 420px; margin: 12px auto 0; padding: 16px 18px; border-radius: 14px; background: var(--color-accent-bg); color: var(--color-text); text-align: left; }
+.kopi-what { font-size: 14px; margin-bottom: 10px; }
+.kopi-list { list-style: none; display: grid; gap: 10px; }
+.kopi-list li { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.4; }
+.kopi-list strong { font-family: var(--font-mono); font-weight: 600; }
+.kopi-emoji { font-size: 20px; line-height: 1.1; }
+.kopi-habit { display: block; font-size: 13px; }
+.kopi-note { margin-top: 12px; font-size: 12px; }
+.dash-hero-col { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.dash-hero-col .dash-hero-worth { flex: 0 1 auto; }
+.dash-hero-col .kopi, .drive-kopi .kopi { text-align: left; }
+.dash-hero-col .kopi-panel, .drive-kopi .kopi-panel { margin-left: 0; }
+.drive-kopi { margin-bottom: 16px; }
+
+/* ── Money town (src/app/town) ── */
+.town-wrap { max-width: 1080px; margin: 0 auto; padding: 32px 24px 80px; }
+.town-lead { font-size: 15.5px; color: var(--color-muted); margin: 6px 0 18px; }
+.town-lead a { color: var(--color-accent-text); font-weight: 600; }
+.town-lead strong { color: var(--color-text); font-family: var(--font-mono); font-weight: 600; }
+.town-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr); gap: 20px; align-items: start; }
+.town-view { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--color-border); background: linear-gradient(#191b2c, #33293a 70%, var(--color-surface)); }
+[data-theme="light"] .town-view { background: linear-gradient(#cfe6f2, #f3ead9); }
+.town-scene { position: relative; height: min(62vh, 520px); min-height: 320px; }
+.town-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+.town-canvas:active { cursor: grabbing; }
+.town-label {
+  position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; white-space: nowrap;
+  padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border);
+}
+.town-label--empty { border-style: dashed; color: var(--color-muted); }
+.town-label--on { background: var(--color-accent); color: var(--color-primary-text); border-color: var(--color-accent); }
+.town-status { position: absolute; inset: auto 16px 16px; text-align: center; font-size: 14px; padding: 8px 12px; border-radius: 10px; background: var(--color-surface); color: var(--color-text); }
+.town-view[data-state="failed"] .town-scene { height: 0; min-height: 72px; }
+.town-view[data-state="failed"] .town-label, .town-view[data-state="failed"] .town-canvas { display: none; }
+.town-hint { margin-top: 10px; font-size: 13px; color: var(--color-muted); }
+.town-list { list-style: none; display: grid; border-bottom: 1px solid var(--color-border); }
+.town-item { border-top: 1px solid var(--color-border); }
+.town-item > button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 4px;
+  background: none; border: none; color: var(--color-text); font-size: 15px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.town-item > button > :first-child { flex: 1; }
+.town-item-tag { font-size: 12px; font-weight: 600; color: var(--color-muted); }
+.town-item--on .fold-chevron { transform: rotate(180deg); }
+.town-item-body { padding: 0 4px 12px; font-size: 14.5px; line-height: 1.55; color: var(--color-muted); }
+@media (max-width: 800px) {
+  .town-wrap { padding: 20px 16px 110px; }
+  .town-grid { grid-template-columns: minmax(0, 1fr); }
+  .town-scene { height: min(52vh, 420px); }
+}
