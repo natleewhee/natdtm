@@ -5,6 +5,7 @@ import { C, RATE_TIERS } from '@/lib/drive/theme'
 import { parseMoneyOrNull } from '@/lib/shared/money'
 import { MAINTENANCE_BY_BRAND } from '@/lib/drive/maintenance'
 import type { UsedForm } from '@/lib/drive/persist'
+import { omvToLtv } from '@/lib/drive/calc'
 import { coePaidFor } from '@/lib/drive/coe-history'
 import { SGD } from '@/lib/shared/money'
 import { useCoeHistory } from './useCoeHistory'
@@ -31,7 +32,7 @@ export function UsedCarForm({ slot, form, onForm, onChange }: { slot?: any; form
   // "1.2m" into "12m". parseMoneyOrNull is applied fresh wherever the actual
   // number is needed; the field only snaps to a clean formatted number
   // on blur, once typing is done.
-  const { priceText, omvText, ageNow, monthsRemaining, mileage, brandKey, rateTier, isElectric } = form
+  const { priceText, omvText, ageNow, monthsRemaining, mileage, brandKey, rateTier, isElectric, coeCat } = form
   const change = <K extends keyof UsedForm>(key: K) => (v: UsedForm[K]) => onForm({ ...form, [key]: v })
   const setPriceText = change('priceText'), setOmvText = change('omvText'), setAgeNow = change('ageNow')
   const setMonthsRemaining = change('monthsRemaining'), setMileage = change('mileage'), setBrandKey = change('brandKey')
@@ -39,7 +40,7 @@ export function UsedCarForm({ slot, form, onForm, onChange }: { slot?: any; form
 
   const history = useCoeHistory()
   const coePaid = history ? coePaidFor(history, { monthsRemaining, ageYears: ageNow }) : null
-  const coeCat = (parseMoneyOrNull(omvText) ?? 0) <= 20000 ? 'catA' : 'catB'
+  const coeKey = (coeCat || omvToLtv(parseMoneyOrNull(omvText)).coe) === 'Cat A' ? 'catA' : 'catB'
 
   const blurPrice = () => { const p = parseMoneyOrNull(priceText)?.toLocaleString('en-SG'); if (p && p !== priceText) onForm({ ...form, priceText: p }) }
   const blurOmv = () => { const p = parseMoneyOrNull(omvText)?.toLocaleString('en-SG'); if (p && p !== omvText) onForm({ ...form, omvText: p }) }
@@ -52,12 +53,12 @@ export function UsedCarForm({ slot, form, onForm, onChange }: { slot?: any; form
       price, omv, ves: 0, ageNow, monthsRemaining, mileage, brandKey, rateTier,
       type: isElectric ? 'Electric' : '',
       name: `Used car (${BRAND_OPTIONS.find(b => b.key === brandKey)?.label ?? brandKey})`,
-      short: 'Used car', coePaid,
+      short: 'Used car', coePaid, coe: coeCat || undefined,
     })
     // onChange intentionally omitted — it's a fresh closure each render from
     // the parent and including it would re-fire this effect every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [priceText, omvText, ageNow, monthsRemaining, mileage, brandKey, rateTier, isElectric, history])
+  }, [priceText, omvText, ageNow, monthsRemaining, mileage, brandKey, rateTier, isElectric, coeCat, history])
 
   const ageAtExpiry = ageNow + monthsRemaining / 12
   const canGetPARF = ageAtExpiry <= 10
@@ -88,10 +89,10 @@ export function UsedCarForm({ slot, form, onForm, onChange }: { slot?: any; form
               onChange={e => setOmvText(e.target.value)} onBlur={blurOmv} placeholder="0"
               style={{width:'100%',background:C.surface,border:`1.5px solid ${omvText?C.accent:C.border}`,borderRadius:C.r,padding:'11px 12px 11px 36px',color:C.primary,fontSize:C.lg,fontFamily:C.fontMono,fontWeight:500,outline:'none'}}/>
           </div>
-          <p style={{marginTop:5,fontSize:C.xs,color:C.muted,lineHeight:1.5}}>From the log card or OneMotoring; determines Cat A/B and PARF</p>
+          <p style={{marginTop:5,fontSize:C.xs,color:C.muted,lineHeight:1.5}}>From the log card or OneMotoring; sets the loan limit and PARF</p>
         </div>
         <Slider id={`used-age-${slot}`} showRange={false} label="Age of car now" value={ageNow} onChange={setAgeNow} min={1} max={10} unit=" years"/>
-        <Slider id={`used-coe-months-${slot}`} showRange={false} label="COE months remaining" value={monthsRemaining} onChange={setMonthsRemaining} min={1} max={119} unit=" months" hint={coePaid && omvText ? `Check the log card or OneMotoring. A COE from ${coePaid.month} cost about ${SGD(coePaid.fiveYear ? coePaid[coeCat] / 2 : coePaid[coeCat])}, which sets what you get back` : 'Check the log card or OneMotoring'}/>
+        <Slider id={`used-coe-months-${slot}`} showRange={false} label="COE months remaining" value={monthsRemaining} onChange={setMonthsRemaining} min={1} max={119} unit=" months" hint={coePaid && omvText ? `Check the log card or OneMotoring. A COE from ${coePaid.month} cost about ${SGD(coePaid.fiveYear ? coePaid[coeKey] / 2 : coePaid[coeKey])}, which sets what you get back` : 'Check the log card or OneMotoring'}/>
         <Slider id={`used-mileage-${slot}`} showRange={false} label="Mileage" value={mileage} onChange={setMileage} min={10000} max={200000} step={5000} unit=" km" hint="Higher mileage raises the maintenance estimate"/>
         <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',gap:12}}>
           <div>
@@ -108,6 +109,15 @@ export function UsedCarForm({ slot, form, onForm, onChange }: { slot?: any; form
               {RATE_TIERS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
             </select>
           </div>
+        </div>
+        <div>
+          <label htmlFor={`used-coe-cat-${slot}`} style={{fontSize:C.sm,fontWeight:600,color:C.primary,display:'block',marginBottom:6}}>COE category</label>
+          <select id={`used-coe-cat-${slot}`} value={coeCat} onChange={e => change('coeCat')(e.target.value as UsedForm['coeCat'])}
+            style={{width:'100%',padding:'10px 12px',border:`1.5px solid ${C.border}`,borderRadius:C.r,fontSize:C.sm,color:C.primary,fontFamily:C.fontBody,background:C.surface,outline:'none'}}>
+            <option value="">Not sure (guess from OMV)</option>
+            <option value="Cat A">Cat A: up to 1,600cc and 97kW, or EV up to 110kW</option>
+            <option value="Cat B">Cat B: anything bigger or more powerful</option>
+          </select>
         </div>
         {rateTier === 'green' && (
           <label style={{display:'flex',alignItems:'center',gap:8,fontSize:C.xs,color:C.muted,cursor:'pointer'}}>

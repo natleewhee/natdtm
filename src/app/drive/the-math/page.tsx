@@ -123,8 +123,8 @@ export default function TheMathPage() {
           <BodyText>We use MAS loan-to-value (LTV) rules which depend on the car&apos;s Open Market Value (OMV).</BodyText>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
             {[
-              { label: 'Cat A (OMV ≤ S$20,000)',  loan: '70% max loan', down: '30% min downpayment', example: 'Most sedans, MPVs, smaller SUVs' },
-              { label: 'Cat B (OMV > S$20,000)',   loan: '60% max loan', down: '40% min downpayment', example: 'Larger SUVs, performance cars' },
+              { label: 'OMV up to S$20,000',  loan: '70% max loan', down: '30% min downpayment', example: 'Smaller mass-market cars' },
+              { label: 'OMV above S$20,000',   loan: '60% max loan', down: '40% min downpayment', example: 'Most other cars, including most EVs' },
             ].map(row => (
               <div key={row.label} style={{ padding: '12px 16px', background: C.surface, borderRadius: 10, border: `1px solid ${C.border}` }}>
                 <p style={{ margin: '0 0 4px', fontWeight: 600, fontSize: 14, color: C.primary }}>{row.label}</p>
@@ -215,8 +215,11 @@ PARF schedule: earlier cars (COE before that exercise; the S$60,000 cap
 COE paid is NOT estimated by subtracting costs from price. It's taken
 directly: the live Cat A/B premium from data.gov.sg's mirror of LTA's
 COE dataset when available, or the last-known fallback premium
-otherwise, matched to your car's own category (Cat A: OMV ≤ S$20,000,
-Cat B: above).
+otherwise, matched to your car's own category. LTA sets it by size and
+power (Cat A: up to 1,600cc and 97kW, or 110kW if fully electric; Cat B:
+anything above). We take it from LTA's price list, or from the maker's
+specs for a car that isn't on it. For a used car
+with no category chosen, we guess: Cat A up to S$20,000 OMV.
 
 A used car gets back a share of what its own COE cost, so for one of
 those we use the average premium in the month its COE started (or that

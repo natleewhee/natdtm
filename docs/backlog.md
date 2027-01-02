@@ -217,11 +217,12 @@ form fields.
 
 Still open:
 
-- **DriveReady guesses the COE category from OMV.** `omvToLtv` in
-  `src/lib/drive/calc.ts` treats OMV up to S$20,000 as Cat A. The 70%/60% loan
-  cap does follow OMV, but LTA sets the category by engine size and power
-  (Cat A: up to 1,600cc and 97kW, or up to 110kW for a fully electric car), so
-  some cars may be priced with the wrong COE.
+- ~~**DriveReady guesses the COE category from OMV.**~~ Fixed: `coe` in
+  `public/data/cars.json` is the real category, refreshed from LTA's price list.
+- **Some catalogue cars take the price of a different model.** `MATCH_TERMS` in
+  `src/lib/drive/lta-parse.ts` maps, for example, the Jimny to "Suzuki Vitara
+  Hybrid" and the 116 to "BMW 118i". Their names need to follow the row that
+  sets the price.
 
 ## New-year pass (2027-01-01)
 

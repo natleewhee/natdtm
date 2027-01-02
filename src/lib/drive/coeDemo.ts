@@ -3,7 +3,7 @@
 // OMV, price, emissions band and COE category stay in step with the weekly
 // refresh instead of being typed into the page. Pure.
 
-import { COE_FALLBACK, omvToLtv } from './calc.ts'
+import { COE_FALLBACK, withCategoryAndLoan } from './calc.ts'
 
 export const COE_DEMO_IDS = ['corolla', 'freed', 'sealion7', 'harrier', 'bmw320'] as const
 
@@ -23,12 +23,12 @@ export function pickDemoCars(catalog: any): DemoCar[] {
   if (picked.length === 0) picked = list.filter(valid).slice(0, COE_DEMO_IDS.length)
   const out: DemoCar[] = []
   for (const c of picked) {
-    const coe = c.coe === 'Cat A' ? 'Cat A' : 'Cat B'
+    const { coe, loanCap } = withCategoryAndLoan(c)
     out.push({
       id: c.id, name: c.name, omv: Number(c.omv), rateTier: c.rateTier ?? 'ice', type: c.type ?? '',
       vesBand: c.vesBand ?? null, ves: Number(c.ves) || 0, coe, tenure: 7,
       basePrice: Number(c.price) - (coe === 'Cat A' ? COE_FALLBACK.catA : COE_FALLBACK.catB),
-      loanCap: omvToLtv(Number(c.omv)).loanCap,
+      loanCap,
     })
   }
   return out

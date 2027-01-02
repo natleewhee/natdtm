@@ -18,7 +18,7 @@ export function AffordabilityCeilingCard({ salary, down, tenure, existingDebt = 
     if (shouldShow) { const t = setTimeout(() => setVisible(true), 80); return () => clearTimeout(t) }
   }, [shouldShow, tenure])
   if (!salary || !down || !ceiling) return null
-  const maxCeil = Math.max(ceiling.catA, ceiling.catB)
+  const maxCeil = Math.max(ceiling.loan70, ceiling.loan60)
   return (
     <div style={{background:C.surface,border:`1.5px solid ${C.accent}`,borderRadius:C.rL,overflow:'hidden',marginBottom:20,opacity:visible?1:0,transform:visible?'translateY(0)':'translateY(8px)',transition:'opacity 0.4s,transform 0.4s',boxShadow:`${C.shadowMd},0 0 0 1px ${C.accent}22`}}>
       <div style={{background:`linear-gradient(135deg,${C.ndtm} 0%,${C.ndtmMid} 100%)`,padding:'16px 22px',display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}>
@@ -30,8 +30,8 @@ export function AffordabilityCeilingCard({ salary, down, tenure, existingDebt = 
         </div>
         <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
           {[
-            { label:'Cat A ceiling', val:SGD(ceiling.catA), sub:'OMV ≤ S$20k' },
-            { label:'Cat B ceiling', val:SGD(ceiling.catB), sub:'OMV > S$20k' },
+            { label:'OMV up to S$20k', val:SGD(ceiling.loan70), sub:'70% max loan' },
+            { label:'OMV above S$20k', val:SGD(ceiling.loan60), sub:'60% max loan' },
           ].map(({ label, val, sub }) => (
             <div key={label} style={{background:'rgba(255,255,255,0.08)',border:'1px solid rgba(255,255,255,0.12)',borderRadius:C.r,padding:'10px 14px',textAlign:'center'}}>
               <div style={{fontSize:C.xs,color:'rgba(255,255,255,0.55)',marginBottom:3}}>{label}</div>

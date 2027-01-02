@@ -63,7 +63,7 @@ export const MATCH_TERMS = {
   kiastonic:   ['stonic'],
   kiaseltos:   ['seltos'],
   kiaev6:      ['kia ev6'],
-  kianiro:     ['niro hybrid', 'niro ev', 'niro sg2'],
+  kianiro:     ['niro hybrid'],
   kiasorento:  ['sorento'],
   kiacarnival: ['carnival'],
   kiaev9:      ['kia ev9'],
@@ -78,7 +78,7 @@ export const MATCH_TERMS = {
   bmwi5:       ['b.m.w. i5'],
   bmwx5:       ['b.m.w. x5'],
   bmwix:       ['b.m.w. ix xdrive'],
-  mera200:     ['mercedes benz a200', 'mercedes benz b180', 'mercedes benz cla 180'],
+  mera200:     ['mercedes benz cla 180'],
   merc200:     ['mercedes benz c180', 'mercedes benz c200', 'mercedes benz cle'],
   mere200:     ['mercedes benz e200'],
   merglb:      ['mercedes benz glb 180'],
@@ -96,7 +96,7 @@ export const MATCH_TERMS = {
   audie6:      ['audi a6 e-tron'],
   vwgolf:      ['volkswagen golf'],
   vwtiguan:    ['volkswagen tiguan'],
-  vwpassat:    ['volkswagen t-cross'],
+  vwpassat:    ['volkswagen passat'],
   vwid4:       ['volkswagen id.4', 'volkswagen id.buzz'],
   vwid3:       ['volkswagen id.3'],
   vwid7:       ['volkswagen id.7'],
@@ -122,7 +122,7 @@ export const MATCH_TERMS = {
   nisanserena: ['nissan serena e-power'],
   nisannote:   ['nissan note e-power'],
   nisanleaf:   ['nissan leaf'],
-  nisanariya:  ['nissan ariya', 'nissan qashqai'],
+  nisanariya:  ['nissan ariya'],
   nisanxtrail: ['nissan x-trail'],
   subarufore:  ['subaru forester'],
   subaruout:   ['subaru outback'],
@@ -134,9 +134,9 @@ export const MATCH_TERMS = {
   lexuses:     ['toyota lexus es'],
   lexusrz:     ['toyota lexus rz'],
   lexuslx:     ['toyota lexus lx'],
-  mgzs:        ['m.g. mgzs', 'm.g. zs ev', 'm.g. mgs6'],
+  mgzs:        ['m.g. mgzs', 'm.g. zs ev'],
   mg4:         ['m.g. mg4'],
-  mghsev:      ['m.g. mgs5', 'm.g. im5', 'm.g. im6'],
+  mghsev:      ['m.g. hs'],
   xpengG6:     ['xpeng g6'],
   xpengG9:     ['xpeng g9', 'xpeng x9'],
   xpengP7:     ['xpeng p7'],
@@ -317,10 +317,10 @@ export function extractPdfText(buffer: Buffer|Uint8Array): string {
  * the larger of two consecutive large numbers near the end of the row)
  * to recover each car's name and cost figures from the table layout.
  * @param {string} text - Extracted PDF text (see {@link extractPdfText}).
- * @returns {Array<{name: string, sellingPrice: number, omv: (number|null), vesAmount: number, rowNum: number}>}
+ * @returns {Array<{name: string, sellingPrice: number, omv: (number|null), vesAmount: number, rowNum: number, coe: ('Cat A'|'Cat B'|null)}>}
  *   Parsed rows.
  */
-export function parseLTARows(text: string): Array<{name: string, sellingPrice: number, omv: (number|null), vesAmount: number, rowNum: number}> {
+export function parseLTARows(text: string): Array<{name: string, sellingPrice: number, omv: (number|null), vesAmount: number, rowNum: number, coe: ('Cat A'|'Cat B'|null)}> {
   const results = []
   const lines = text.split('\n')
 
@@ -386,11 +386,13 @@ export function parseLTARows(text: string): Array<{name: string, sellingPrice: n
     const tokens = content.split(/\s+/)
     let nameTokens = []
     let foundCOECat = false
+    let coe: 'Cat A' | 'Cat B' | null = null
     for (let i = 0; i < tokens.length; i++) {
       if ((tokens[i] === 'A' || tokens[i] === 'B') && !foundCOECat) {
         const next = tokens[i+1]
         if (next && /^\d/.test(next)) {
           foundCOECat = true
+          coe = tokens[i] === 'A' ? 'Cat A' : 'Cat B'
           break
         }
       }
@@ -432,7 +434,7 @@ export function parseLTARows(text: string): Array<{name: string, sellingPrice: n
       }
     }
 
-    results.push({ name, sellingPrice, omv, vesAmount, rowNum })
+    results.push({ name, sellingPrice, omv, vesAmount, rowNum, coe })
   }
 
   return results
@@ -499,12 +501,13 @@ export function isLowCoverage(matchedCars: number): boolean {
  * holding a previous, more expensive trim's figures.
  * @param {Array<object>} rows - Parsed LTA rows (see {@link parseLTARows}).
  * @param {object} [matchTerms=MATCH_TERMS] - Map of internal car ID to match-term substrings.
- * @returns {{priceMap: object, omvMap: object, vesMap: object}} Per-car-ID maps of selling price, OMV, and VES.
+ * @returns {{priceMap: object, omvMap: object, vesMap: object, coeMap: object}} Per-car-ID maps of selling price, OMV, VES and COE category.
  */
-export function buildPriceMaps(rows: Array<Record<string, any>>, matchTerms: Record<string, any> = MATCH_TERMS): {priceMap: Record<string, any>, omvMap: Record<string, any>, vesMap: Record<string, any>} {
+export function buildPriceMaps(rows: Array<Record<string, any>>, matchTerms: Record<string, any> = MATCH_TERMS): {priceMap: Record<string, any>, omvMap: Record<string, any>, vesMap: Record<string, any>, coeMap: Record<string, string>} {
   const priceMap: Record<string, any> = {}
   const omvMap: Record<string, any> = {}
   const vesMap: Record<string, any> = {}
+  const coeMap: Record<string, string> = {}
 
   for (const row of rows) {
     const id = matchToId(row.name, matchTerms)
@@ -515,8 +518,10 @@ export function buildPriceMaps(rows: Array<Record<string, any>>, matchTerms: Rec
       else delete omvMap[id]
       if (row.vesAmount) vesMap[id] = row.vesAmount
       else delete vesMap[id]
+      if (row.coe) coeMap[id] = row.coe
+      else delete coeMap[id]
     }
   }
 
-  return { priceMap, omvMap, vesMap }
+  return { priceMap, omvMap, vesMap, coeMap }
 }

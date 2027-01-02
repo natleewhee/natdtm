@@ -12,9 +12,11 @@ export const STORAGE_KEY = 'driveready:inputs:v1'
 export type UsedForm = {
   priceText: string; omvText: string; ageNow: number; monthsRemaining: number
   mileage: number; brandKey: string; rateTier: string; isElectric: boolean
+  /** From the log card; '' means not sure, so it is guessed from the OMV. */
+  coeCat: '' | 'Cat A' | 'Cat B'
 }
 export const EMPTY_USED_FORM: UsedForm = {
-  priceText: '', omvText: '', ageNow: 5, monthsRemaining: 60, mileage: 60000, brandKey: 'toyota', rateTier: 'ice', isElectric: false,
+  priceText: '', omvText: '', ageNow: 5, monthsRemaining: 60, mileage: 60000, brandKey: 'toyota', rateTier: 'ice', isElectric: false, coeCat: '',
 }
 
 /** Whether two forms describe the same car, however the amounts are typed. */
@@ -27,6 +29,7 @@ function sanitizeUsedForm(raw: any): UsedForm | null {
   for (const k of Object.keys(out)) {
     if (typeof raw[k] === typeof out[k] && !Number.isNaN(raw[k])) out[k] = raw[k]
   }
+  if (out.coeCat !== 'Cat A' && out.coeCat !== 'Cat B') out.coeCat = ''
   return out as UsedForm
 }
 

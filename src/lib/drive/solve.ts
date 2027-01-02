@@ -110,7 +110,7 @@ export function solveMinTenureNeeded(salary: number, down: number, car: Record<s
  * @returns {{extraDown: (number|null), minTenure: (number|null), ceiling: (object|null)}}
  *   The bundled adjustment suggestions.
  */
-export function suggestAdjustments(salary: number, down: number, tenure: number, car: Record<string, any>, liveCOE?: Record<string, any> | null, existingDebt: number = 0, calcFn: ((...args: any[]) => any) = calc, mySharePct: number = 100): {extraDown: (number|null), minTenure: (number|null), ceiling: (Record<string, any>|null)} {
+export function suggestAdjustments(salary: number, down: number, tenure: number, car: Record<string, any>, liveCOE?: Record<string, any> | null, existingDebt: number = 0, calcFn: ((...args: any[]) => any) = calc, mySharePct: number = 100): {extraDown: (number|null), minTenure: (number|null), ceiling: ReturnType<typeof calcCeiling>} {
   return {
     extraDown: solveExtraDownNeeded(salary, down, tenure, car, liveCOE, existingDebt, 0.30, calcFn, mySharePct),
     minTenure: solveMinTenureNeeded(salary, down, car, liveCOE, existingDebt, 0.30, calcFn, mySharePct),

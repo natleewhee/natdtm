@@ -31,7 +31,7 @@ function latestOf(dates: any[]) {
   return new Date(Math.max(...valid.map((d) => d.getTime()))).toISOString()
 }
 
-const pricedForById = new Map<string, string | undefined>(bundledCars.cars.map((c: Record<string, any>) => [c.id, c.pricedFor]))
+const bundledById = new Map<string, Record<string, any>>(bundledCars.cars.map((c: Record<string, any>) => [c.id, c]))
 
 export async function GET() {
   const supabase = getSupabaseReadClient()
@@ -71,9 +71,16 @@ export async function GET() {
 
   return Response.json({
     source: 'supabase',
-    // The table has no column for the month a price was quoted for, so it
-    // comes from the bundled snapshot, which the same refresh job writes.
-    cars: data.map((row) => repriceForToday({ ...dbRowToCar(row), pricedFor: pricedForById.get(row.id) })),
+    // The bundled snapshot says which car each id is: the table has no column
+    // for the COE category or the month a price was quoted for, and its names
+    // only follow cars.json after the next refresh. Prices come from the table.
+    cars: data.map((row) => {
+      const bundled = bundledById.get(row.id)
+      const car = dbRowToCar(row)
+      if (!bundled) return repriceForToday(car)
+      const { name, short, type, vesBand, coe, pricedFor } = bundled
+      return repriceForToday({ ...car, name, short, type, vesBand, coe, pricedFor })
+    }),
     updatedAt: latestOf(data.map(row => row.updated_at)),
     checkedAt: new Date().toISOString(),
   })

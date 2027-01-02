@@ -44,6 +44,17 @@ test('buildPriceMaps keeps the cheapest trim per car', () => {
   assert.equal(omvMap.byddolphin, 20000)
 })
 
+test('the COE category is read from its own column and follows the cheapest trim', () => {
+  const rows = parseLTARows([
+    '12 B.M.W. 116 MSPT ALED A 1499 90 P 151 C1 30000 9000 34000 7500 0 350 130001 80000 210000 - 260000 - 50000',
+    '61 BYD SEALION 7 DYNAMIC A 100 E 70 A 35439 10000 41000 -22500 -7500 350 130001 70000 200000 - 271388 - 71388',
+    '63 BYD SEALION 7 PREMIUM ER B 230 E 70 A 36283 10000 42000 -22500 -7500 350 130001 71000 201000 - 286388 - 85388',
+  ].join('\n'))
+  assert.deepEqual(rows.map((r) => r.coe), ['Cat A', 'Cat A', 'Cat B'])
+  assert.deepEqual(buildPriceMaps(rows).coeMap, { bmw118: 'Cat A', sealion7: 'Cat A' })
+  assert.deepEqual(buildPriceMaps([...rows].reverse()).coeMap, { bmw118: 'Cat A', sealion7: 'Cat A' })
+})
+
 test('buildPriceMaps ignores rows that fail to match a known car', () => {
   const rows = [{ name: 'Totally Unknown Vehicle XYZ', sellingPrice: 99999, omv: 1000 }]
   const { priceMap } = buildPriceMaps(rows)

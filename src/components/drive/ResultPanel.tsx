@@ -143,7 +143,7 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
             {!canDown ? (
               <p style={{fontSize:C.sm,color:C.text,lineHeight:1.75,margin:0}}>
                 You&apos;re short <strong style={{color:C.primary}}>{SGD(shortfall)}</strong> of the minimum downpayment ({100-car.loanCap}% of price). This car isn&apos;t financeable at your current cash on hand, regardless of tenure.
-                {suggestions.ceiling && down > 0 && <> At your current salary and cash, your affordability ceiling is roughly <strong style={{color:C.primary}}>{SGD(Math.max(suggestions.ceiling.catA, suggestions.ceiling.catB))}</strong>, worth looking at cars in that range.</>}
+                {suggestions.ceiling && down > 0 && <> At your current salary and cash, your affordability ceiling is roughly <strong style={{color:C.primary}}>{SGD(Math.max(suggestions.ceiling.loan70, suggestions.ceiling.loan60))}</strong>, worth looking at cars in that range.</>}
               </p>
             ) : (
               <div style={{display:'flex',flexDirection:'column',gap:8}}>
@@ -159,7 +159,7 @@ export function ResultPanel({ r, tenure, visible, slim=false }: { r?: any; tenur
                 )}
                 {suggestions.extraDown == null && suggestions.minTenure == null && suggestions.ceiling && down > 0 && (
                   <p style={{fontSize:C.sm,color:C.text,lineHeight:1.6,margin:0}}>
-                    Neither more cash down nor a longer tenure alone gets this to Affordable within a 7-year loan. Your current affordability ceiling is roughly <strong style={{color:C.primary}}>{SGD(Math.max(suggestions.ceiling.catA, suggestions.ceiling.catB))}</strong>, worth comparing against a lower-priced car.
+                    Neither more cash down nor a longer tenure alone gets this to Affordable within a 7-year loan. Your current affordability ceiling is roughly <strong style={{color:C.primary}}>{SGD(Math.max(suggestions.ceiling.loan70, suggestions.ceiling.loan60))}</strong>, worth comparing against a lower-priced car.
                   </p>
                 )}
               </div>

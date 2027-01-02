@@ -10,7 +10,7 @@
 import { SGD } from './money.ts'
 import { calcSale } from '../house/calc.ts'
 import { calcRetirement } from '../retire/calc.ts'
-import { calc, omvToLtv } from '../drive/calc.ts'
+import { calc, withCategoryAndLoan } from '../drive/calc.ts'
 
 const n = (s: string | number | undefined) => Number(String(s ?? '').replace(/,/g, '')) || 0
 
@@ -66,7 +66,7 @@ export function retireExpected(fx: any) {
 
 export function driveExpected(fx: any) {
   const d = fx.drive
-  const car = { ...d.car, ...omvToLtv(d.car.omv) }
+  const car = withCategoryAndLoan(d.car)
   const r: any = calc(n(d.inputs['Monthly Gross Salary']), n(d.inputs['Cash Downpayment']), d.tenure, car, { catA: d.coe.catA, catB: d.coe.catB }, 0, 100)
   // The stat boxes show whole dollars with en-SG grouping.
   const whole = (x: number) => `S$${Math.round(x).toLocaleString('en-SG')}`

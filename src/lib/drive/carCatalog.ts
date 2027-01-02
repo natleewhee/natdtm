@@ -8,11 +8,9 @@
 // (scripts/refresh-cars.mjs) can't drift into two different ideas of what
 // a "car" looks like.
 //
-// Deliberately does NOT map coe/loanCap — those are derived from omv via
-// omvToLtv() in calc.js, not stored. dbRowToCar's output already matches
-// what page.js's allCars map does to every car regardless of source
-// (`{ ...car, ...omvToLtv(car.omv) }`), so leaving them out here is
-// consistent with that, not a gap.
+// Deliberately does NOT map coe/loanCap. loanCap is derived from omv by
+// withCategoryAndLoan() in calc.ts, and the COE category has no column: the
+// API route adds it from cars.json by id.
 
 export function dbRowToCar(row: Record<string, any>) {
   const car: Record<string, any> = {

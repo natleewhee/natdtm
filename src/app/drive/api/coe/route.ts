@@ -1,6 +1,6 @@
 // src/app/drive/api/coe/route.ts
 // Fetches latest COE premiums for the calculator.
-// Cat A = OMV ≤ S$20,000 | Cat B = OMV > S$20,000
+// Cat A = up to 1,600cc and 97kW (110kW if fully electric) | Cat B = above
 // LTA updates this after every bidding exercise (~2x per month)
 //
 // Source: data.gov.sg's mirror of LTA's own "COE Bidding Results / Prices"
