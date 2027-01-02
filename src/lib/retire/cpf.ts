@@ -272,8 +272,9 @@ export function monthlyCpfInterest(balances: {oa: number, sa: number, ma: number
 
 // Retirement Sum Topping-Up (RSTU): voluntary cash top-ups go straight
 // into SA (or RA, from 55) rather than being split across accounts, and
-// are only accepted up to the prevailing Full Retirement Sum (FRS) — CPF
-// rejects (returns) any top-up beyond that. The FRS itself rises each
+// are only accepted up to the prevailing Full Retirement Sum (FRS) below
+// 55, and the current year's Enhanced Retirement Sum (twice the FRS) from
+// 55 — CPF rejects (returns) any top-up beyond that. The FRS itself rises each
 // year on a pre-announced schedule (~3.5% p.a. historically), which
 // matters a lot over a multi-decade projection — modeled here as a
 // steady growth rate off a labeled base year rather than frozen at
@@ -292,6 +293,18 @@ export const CPF_FRS_GROWTH_RATE = 0.035
 export function prevailingFRS(year: number): number {
   const yearsFromBase = Math.max(0, year - CPF_FRS_BASE_YEAR)
   return CPF_FRS_BASE * Math.pow(1 + CPF_FRS_GROWTH_RATE, yearsFromBase)
+}
+
+/** The Enhanced Retirement Sum is twice the year's FRS. It isn't frozen at 55. */
+export const CPF_ERS_MULTIPLE = 2
+
+/**
+ * The most a top-up can bring SA (below 55) or the RA (from 55) to.
+ * @param age - Age when topping up.
+ * @param year - Calendar year of the top-up.
+ */
+export function topUpCeiling(age: number, year: number): number {
+  return prevailingFRS(year) * (age >= 55 ? CPF_ERS_MULTIPLE : 1)
 }
 
 // Basic Healthcare Sum (BHS): the cap on MediSave. Contributions that

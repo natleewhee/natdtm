@@ -45,6 +45,7 @@ test('options that are close are named, and a dearer one is not called equal', a
 
 test('DriveReady with no cash says how much is needed', async ({ page }) => {
   await page.goto('/drive?carA=mazdacx5')
+  await page.waitForLoadState('networkidle') // typing before the page is live is lost
   await page.locator('#salary-input').fill('7000')
   await page.locator('#down-input').fill('0')
   await page.getByRole('button', { name: /Check if I can afford/ }).click()

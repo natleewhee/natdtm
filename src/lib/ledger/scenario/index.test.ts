@@ -225,6 +225,70 @@ test('a current loan lasting past retirement adds no step-up', () => {
   assert.equal(a.band.base, b.band.base)
 })
 
+const MORTGAGED = { ...BASE_STATE, currentMortgage: { monthly: 1_500, yearsLeft: 12 } }
+const run = (state: Record<string, any>, moves: any[] = [], retire: Record<string, any> = RETIRE) => runScenario(state, { label: 'x', moves }, BUNDLES, retire, REFERENCE)
+const sellIn = (year: number) => ({ type: 'sell-property', year, inputs: { ...SALE_INPUTS, saleDate: `${2026 + year}-01-01` } })
+
+test('a home loan that ends before retirement frees its instalment', () => {
+  assert.ok(run(MORTGAGED).band.base > baseline().band.base)
+  assert.equal(run({ ...BASE_STATE, currentMortgage: { monthly: 1_500, yearsLeft: 30 } }).band.base, baseline().band.base)
+})
+
+// Nothing grows and nothing else moves, so what is invested at 65 counts
+// exactly how many months each payment was free.
+const FLAT = { conservative: { equityReturn: 0 }, base: { equityReturn: 0 }, optimistic: { equityReturn: 0 } }
+const NO_CPF = { ...RETIRE, salary: 0, annualBonus: 0, housingOaMonthly: 0, housingOaUntilAge: null, investmentMonthly: 10_000 }
+const EMPTY = { startingOA: 0, startingSA: 0, startingMA: 0, investmentStart: 0, startingCash: 5_000_000, property: BASE_STATE.property }
+const invested = (state: Record<string, any>, moves: any[] = [], retire = {}) =>
+  runScenario({ ...EMPTY, ...state }, { label: 'x', moves }, FLAT, { ...NO_CPF, ...retire }, 0).assetMix.liquid - 10_000 * 300
+const OWED = { currentMortgage: { monthly: 1_500, yearsLeft: 12 } }
+// A sale with its CPF refund out of the way.
+const sellPlain = (year: number, purchaseDate = '2014-01-01') => ({ type: 'sell-property', year, inputs: { ...SALE_INPUTS, cpfOutlay: 0, purchaseDate, saleDate: `${2026 + year}-01-01` } })
+const buyIn = (year: number, tenure: number) => ({ type: 'buy-property', year, inputs: { newPrice: 600_000, newLoanAmount: 300_000, newLoanTenure: tenure, newMortgageRate: 0, absd: 0, otherFees: 0 } })
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1, `${a} vs ${b}`)
+
+test('today\'s home loan is freed once: when it ends, or at the sale if that comes first', () => {
+  near(invested(OWED), 1_500 * 12 * 13)
+  near(invested(OWED, [sellPlain(3)]), 1_500 * 12 * 22)
+  for (const year of [12, 13, 20]) near(invested(OWED, [sellPlain(year)]), 1_500 * 12 * 13)
+  near(invested({ currentMortgage: { monthly: 1_500, yearsLeft: 0.4 } }), 1_500 * 12 * 24)
+  near(invested({ currentMortgage: { monthly: 1_500, yearsLeft: 20, paidOff: true } }), 1_500 * 12 * 25)
+  near(invested({ currentMortgage: { monthly: 1_500, yearsLeft: 0 } }), 0)
+})
+
+test('selling a home whose loan CPF pays frees no cash and stops the draw on OA', () => {
+  const cpfPaid = { currentMortgage: { monthly: 0, yearsLeft: 20 }, startingOA: 300_000 }
+  const sold = runScenario({ ...EMPTY, ...cpfPaid }, { label: 'x', moves: [{ ...sellPlain(2), inputs: { ...sellPlain(2).inputs, loanTaken: 0 } }] }, FLAT, { ...NO_CPF, housingOaMonthly: 1_000, housingOaUntilAge: 60 }, 0)
+  const kept = runScenario({ ...EMPTY, ...cpfPaid }, { label: 'x', moves: [] }, FLAT, { ...NO_CPF, housingOaMonthly: 1_000, housingOaUntilAge: 60 }, 0)
+  assert.ok(sold.assetMix.liquid > kept.assetMix.liquid + 1_000 * 12 * 18, 'eighteen more years of OA kept')
+  assert.ok(!sold.warnings.some((w) => w.warning === 'investment-shortfall'))
+})
+
+test('buying first and then selling the old home keeps the two loans apart', () => {
+  const r = invested(OWED, [buyIn(2, 10), sellPlain(3)])
+  near(r, -2_500 * 12 * 10 + 1_500 * 12 * 22)
+  const mix = runScenario({ ...EMPTY, ...OWED }, { label: 'x', moves: [buyIn(2, 10), sellPlain(3)] }, FLAT, NO_CPF, 0).assetMix
+  assert.equal(Math.round(mix.property), 600_000, 'the new home is still owned')
+})
+
+test('a home bought and sold along the way costs its instalment only while it was held', () => {
+  near(invested(OWED, [sellPlain(1), buyIn(2, 20), sellPlain(7, '2028-01-01')]), 1_500 * 12 * 24 - 1_250 * 12 * 5)
+  near(invested(OWED, [sellPlain(1), buyIn(2, 4), sellPlain(9, '2028-01-01')]), 1_500 * 12 * 24 - 6_250 * 12 * 4)
+})
+
+test('a bought home frees its instalment at the end of its loan, unless it is sold before', () => {
+  const buy = (tenure: number) => ({ type: 'buy-property', year: 1, inputs: { newPrice: 600_000, newLoanAmount: 300_000, newLoanTenure: tenure, newMortgageRate: 3, absd: 0, otherFees: 0 } })
+  const ends = run(BASE_STATE, [buy(10)])
+  assert.ok(!ends.warnings.some((w) => w.warning === 'payoff-after-retirement'))
+  assert.ok(run(BASE_STATE, [buy(30)]).warnings.some((w) => w.warning === 'payoff-after-retirement'))
+})
+
+test('a freed payment first covers what someone overspends today', () => {
+  assert.equal(run({ ...MORTGAGED, monthlyShortfall: 1_500 }).band.base, baseline().band.base)
+  // A sale first, a small loan later: the sale covers the gap, not the loan.
+  near(invested({ ...OWED, monthlyShortfall: 1_200, currentLoans: { monthly: 500, yearsLeft: 5 } }, [sellPlain(2)]), 300 * 12 * 23 + 500 * 12 * 20)
+})
+
 // ─── Perf ──────────────────────────────────────────────────────────────
 
 test('a full 9-run recompute (baseline + 2 scenarios x 3 bundles) is well under budget', () => {

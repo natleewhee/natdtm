@@ -337,7 +337,12 @@ const rstuFrozenAt55 = simulateAccumulation({
   currentAge: 55, retirementAge: 65, currentYear: thisYear2,
   salary: 0, startingSA: frsAt55 - 50_000, rstuAmount: 10_000, rstuFrequency: 'annual',
 })
-assert('RSTU room stays gated by the age-55 frozen FRS, not the higher later prevailing figure', rstuFrozenAt55.saFinal < frsTenYearsLater)
+assert('From 55, top-ups go past the FRS: all ten are credited, up to the Enhanced Retirement Sum', rstuFrozenAt55.saFinal > frsAt55 + 50_000 && rstuFrozenAt55.rstuCappedAtAge === null)
+const atErs = simulateAccumulation({
+  currentAge: 57, retirementAge: 58, currentYear: 2026,
+  salary: 0, startingSA: 2 * prevailingFRS(2026), rstuAmount: 1_000, rstuFrequency: 'monthly',
+})
+assert('From 55, top-ups stop at the year’s Enhanced Retirement Sum', atErs.rstuCappedAtAge === 57)
 
 // ─── Bonus escalates with salary growth ──────────────────────────────────
 // Isolate the bonus-escalation effect specifically: salary is 0 in both
@@ -381,21 +386,21 @@ assert(
 assert('frozenFRS is echoed in the result once age 55 is crossed', approx(charOmitted.frozenFRS, prevailingFRS(2026 + 10), 0.01))
 assert('frozenBHS is echoed in the result once age 65 is crossed', approx(charOmitted.frozenBHS, prevailingBHS(2026 + 20), 0.01))
 
-// The new lever works: an injected frozenFRS gates RSTU room instead of
-// the engine deriving it from the (later) start year. Two segments of a
+// The new lever works: an injected frozenFRS sets how far contributions
+// fill the RA, instead of the engine deriving it from the (later) start year. Two segments of a
 // run starting at 57 — one continuing the age-55 freeze, one not.
 const frs55 = prevailingFRS(2026)
 const contInjected = simulateAccumulation({
   currentAge: 57, retirementAge: 67, currentYear: 2028,
-  salary: 0, startingSA: frs55 - 30_000, rstuAmount: 12_000, rstuFrequency: 'annual',
+  salary: 8_000, startingSA: frs55 - 30_000,
   frozenFRS: frs55,
 })
 const contDerived = simulateAccumulation({
   currentAge: 57, retirementAge: 67, currentYear: 2028,
-  salary: 0, startingSA: frs55 - 30_000, rstuAmount: 12_000, rstuFrequency: 'annual',
+  salary: 8_000, startingSA: frs55 - 30_000,
 })
 assert(
-  'An injected frozenFRS caps RSTU room lower than letting the engine re-derive it from a later start year',
+  'An injected frozenFRS fills the RA to a lower sum than letting the engine re-derive it from a later start year',
   contInjected.saFinal < contDerived.saFinal,
 )
 assert('The injected frozenFRS is the one echoed back', approx(contInjected.frozenFRS, frs55, 0.01))

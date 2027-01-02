@@ -426,7 +426,7 @@ export default function RetireWellPage() {
                 </div>
                 <MoneyInput
                   id="rstu-amount" label={rstuFrequency === 'annual' ? 'Annual RSTU top-up' : 'Monthly RSTU top-up'}
-                  hint="Capped at the prevailing Full Retirement Sum (see the math)"
+                  hint="Capped at the year's Full Retirement Sum, or twice that from 55 (see the math)"
                   value={rstuAmount} onChange={(e: any) => setRstuAmount(e.target.value)}
                 />
               </div>

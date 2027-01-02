@@ -86,6 +86,8 @@ export function projectSegmented(baseState: Record<string, any> = {}, moves: any
   let investment = Number(baseState.investmentStart) || 0
   let cash = Number(baseState.startingCash) || 0
   let frozenFRS = null
+  // The RA at 65, when the projection goes past it.
+  let saAt65: number | null = null
   let frozenBHS = null
   // Advanced by one *= (1 + growthRate) per elapsed year, mirroring
   // simulateAccumulation's own escalation step exactly so a no-op
@@ -145,6 +147,7 @@ export function projectSegmented(baseState: Record<string, any> = {}, moves: any
       })
       oa = res.oaFinal
       sa = res.saFinal
+      if (currentAge + b >= 65) saAt65 ??= res.timeline.find((t: any) => t.age >= 65 - 0.05)?.sa ?? null
       ma = res.maFinal
       investment = res.investmentFinal
       frozenFRS = res.frozenFRS
@@ -166,7 +169,7 @@ export function projectSegmented(baseState: Record<string, any> = {}, moves: any
     investmentFinal: investment,
     cashFinal: cash,
     minCash, minInvestment,
-    frozenFRS, frozenBHS,
+    frozenFRS, frozenBHS, saAt65,
     segments,
   }
 }
