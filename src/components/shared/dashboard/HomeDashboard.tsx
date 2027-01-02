@@ -227,6 +227,7 @@ export default function HomeDashboard() {
             {history.length >= 2 && <span className="dash-hero-more">See how your net worth has moved →</span>}
           </Link>
           {!hide && (netWorth.value ?? 0) > 0 && <KopiConverter amount={netWorth.value} what="Your net worth" />}
+          {goalLine && <Link href="/penalty" className="me-link"><span aria-hidden="true">⚽&nbsp;</span> Take a shot at your goal →</Link>}
           </div>
         )}
         {nextStep && (

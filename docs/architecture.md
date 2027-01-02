@@ -151,15 +151,34 @@ Two optional extras. Neither sits between a visitor and an answer.
 - **Money town** (`/town`): `lib/town/model.ts` (pure, tested) turns the
   active profile into building heights and captions through MyLedger's
   engine; `components/town/stage.ts` draws them with three.js from shapes in
-  code. Only `TownView` loads the stage, with `import()`, so `three` must
-  never be imported anywhere else (an e2e test checks the home page does not
-  download it). The canvas is decoration: the list beside it carries every
+  code. Only `TownView` loads the stage, with `import()`. `three` is only
+  ever imported by a `stage.ts` and by `components/stage3d/`, never by a page
+  (e2e tests check the home page and a RetireWell answer don't download it). The canvas is decoration: the list beside it carries every
   fact, and is all that shows without WebGL. Drawing stops while the scene is
   off screen or the tab is hidden; with reduced motion it draws only when
   something changes.
 - **Kopi converter** (`components/shared/KopiConverter.tsx`): pass
   `ResultHero` an `amount` to offer it. Prices are in `lib/shared/kopi.ts`,
   for scale only; no engine reads them.
+
+## Future You and the penalty kick
+
+Two more optional extras, sharing one 3D figure. They follow Money town's
+rules: closed or on their own page, read-only, said in words as well as
+drawn, and loaded with `import()` only when opened.
+
+- `components/stage3d/`: `kit.ts` (renderer, lights, draw loop, clean-up)
+  and `person.ts` (the figure: poses, clothes, looks, ageing). The chosen
+  look is `lib/shared/look.ts`, in its own browser key; it is not part of a
+  profile, a backup or a transfer link.
+- **Future You** (`components/future/`): `lib/future/model.ts` reads
+  `calcRetirement`'s result and picks the scene for an age. It computes no
+  money of its own, so it can't disagree with the verdict above it.
+- **Penalty kick** (`/penalty`): `lib/penalty/model.ts` places the ball by
+  progress to the net worth goal and decides each shot; the stage reads the
+  swipe and plays it back. Three buttons do the same as a swipe. While
+  numbers are hidden the ball goes to a practice spot, because its place
+  would give the progress away.
 
 ## The "math" convention
 

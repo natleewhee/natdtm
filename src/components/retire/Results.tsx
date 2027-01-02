@@ -6,6 +6,7 @@ import { SRS_RETIREMENT_AGE } from '@/lib/retire/srs'
 import ResultHero from '@/components/shared/ResultHero'
 import NextStep from '@/components/shared/NextStep'
 import ExploreSection from '@/components/shared/ExploreSection'
+import FutureYou from '@/components/future/FutureYou'
 import SaveResultImage from '@/components/shared/SaveResultImage'
 
 function Row({ label, value, tone, bold, indent }: { label?: any; value?: any; tone?: any; bold?: any; indent?: any; }) {
@@ -81,6 +82,7 @@ export default function RetireResults({ result, srs }: { result?: any; srs?: any
         valueLabel={onTrack ? 'To spare at retirement' : locked ? 'More investments needed' : 'Short at retirement'} value={headline}
         amount={locked ? extraAtRetirement : gap}
       />
+      <FutureYou result={result} />
 
       {shortfallAge != null && (
         <div data-testid="cpf-locked" style={{ background: C.redBg, border: `1px solid ${C.red}55`, borderRadius: C.rL, padding: '16px 18px', margin: '20px 0' }}>

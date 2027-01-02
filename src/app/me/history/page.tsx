@@ -72,6 +72,7 @@ function GoalCard({ goal, progress, mask }: { goal: number | null, progress: Goa
             <div className="goal-fill" style={{ width: `${pct}%` }} />
           </div>
           <p className="me-hint">{goalLine(progress, mask)}</p>
+          <Link href="/penalty" className="me-link"><span aria-hidden="true">⚽&nbsp;</span> Take a penalty at it, just for fun →</Link>
         </div>
       )}
       {goal != null && !progress && (
